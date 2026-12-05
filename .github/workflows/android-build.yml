@@ -92,9 +92,8 @@ jobs:
             ## Xenet ${{ github.ref_name }}
 
             ### What's new
-            - **Fixed Periodic VPN Disconnects:** removed overly sensitive `onCapabilitiesChanged` network callback (which fired on routine Wi-Fi/4G signal/RSSI changes), added 2-second offline debounce, and allocated fresh local ports on reconnect to prevent port collisions.
-            - **Stable Long-Running Connections:** keeps the tunnel solid while still pausing cleanly when internet genuinely drops (e.g. phone calls) and auto-reconnecting when internet returns.
-            - **Seamless In-Place Updates:** signed with the permanent release certificate (`13:8A:0B:09:E6:7A:5A:52:64:B3:B9:61:0B:96:E7:02:6C:63:E4:AD:CB:5B:8B:C0:DD:DE:01:73:2B:AC:08:E2`) — updates directly over `v1.3`/`v1.4`/`v1.5` without uninstalling.
+            - **On/Off Toggle for Iran / Anti-DPI Mode:** in **Connection Settings**, Anti-DPI now clearly displays its live status (`ON` / `OFF`) and can be toggled on or off anytime with a single tap without resetting your other settings.
+            - **Seamless In-Place Updates:** signed with the permanent release certificate (`13:8A:0B:09:E6:7A:5A:52:64:B3:B9:61:0B:96:E7:02:6C:63:E4:AD:CB:5B:8B:C0:DD:DE:01:73:2B:AC:08:E2`) — updates directly over `v1.3`–`v1.6` without uninstalling.
 
             ### Choose your APK
             - **Universal:** recommended if you are unsure of your phone's architecture.

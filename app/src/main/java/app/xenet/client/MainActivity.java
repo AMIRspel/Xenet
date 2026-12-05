@@ -255,14 +255,27 @@ public final class MainActivity extends Activity {
  private void connectionSettings(){
   ConnectionOptions o;
   try{o=new ConnectionOptions(data==null?null:data.optJSONObject("options"));}catch(Exception e){try{o=ConnectionOptions.defaults();}catch(Exception ignored){return;}}
+  final boolean antiDpiOn=o.fragment.equals("tlshello")&&o.mtu==1280&&o.keepAlive.equals("on");
   final String netSub="DNS "+o.dns+" · MTU "+o.mtu+" · Keep-Alive "+(o.keepAlive.equals("on")?"On":"Config");
   final String muxSub="Mux "+(o.mux.equals("on")?"On ("+o.concurrency+")":o.mux.equals("off")?"Off":"Config")+" · Fragment "+(o.fragment.equals("tlshello")?"On ("+o.fragmentSize+")":"Config");
   final String recSub="Auto-reconnect "+(o.reconnect?"On":"Off")+" · "+o.retryCount+" retries · "+(o.pingTimeout/1000)+"s ping";
   sheet("Connection settings",(b,d)->{
-   add(b,settingsCard(R.drawable.ic_bolt,"Iran / Anti-DPI Preset","MTU 1280 · TLS Fragment (50–100) · Keep-Alive · 5 retries","Apply",true,()->{
-    if(!canEdit())return;d.dismiss();
-    try{JSONObject patch=Parser.obj("dns","1.1.1.1","mtu",1280,"keepAlive","on","fragment","tlshello","fragmentSize","50-100","fragmentDelay","1-3","reconnect",true,"retryCount",5,"retryDelay",1000,"pingTimeout",4000);edit(x->x.put("options",ConnectionOptions.merge(x.optJSONObject("options"),patch)),FeedbackPolicy.Event.CONNECTION_SAVED);}catch(Exception e){showError(e);}
-   }),-1,-2,0);
+   add(b,settingsCard(
+    R.drawable.ic_bolt,
+    "Iran / Anti-DPI Mode",
+    antiDpiOn?"Active · MTU 1280 · TLS Fragment (50–100) · Keep-Alive":"Off · Tap to enable MTU 1280, TLS Fragment & Keep-Alive",
+    antiDpiOn?"ON":"OFF",
+    antiDpiOn,
+    ()->{
+     if(!canEdit())return;d.dismiss();
+     try{
+      JSONObject patch=antiDpiOn
+       ?Parser.obj("mtu",1400,"keepAlive","config","fragment","config","fragmentSize","100-200","fragmentDelay","10-20")
+       :Parser.obj("dns","1.1.1.1","mtu",1280,"keepAlive","on","fragment","tlshello","fragmentSize","50-100","fragmentDelay","1-3","reconnect",true,"retryCount",5,"retryDelay",1000,"pingTimeout",4000);
+      edit(x->x.put("options",ConnectionOptions.merge(x.optJSONObject("options"),patch)),FeedbackPolicy.Event.CONNECTION_SAVED);
+     }catch(Exception e){showError(e);}
+    }
+   ),-1,-2,0);
    gap(b,16);
    add(b,text("ADVANCED TUNING",12,true,muted),-1,-2,0);
    gap(b,10);
