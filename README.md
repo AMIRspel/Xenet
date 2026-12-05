@@ -11,7 +11,7 @@ Manage subscriptions, run real proxy speed & latency tests, smart-connect to the
 [![License: GPL-3.0](https://img.shields.io/badge/License-GPL--3.0-blue.svg?style=flat-square)](LICENSE)
 [![Android 5.0+](https://img.shields.io/badge/Android-5.0%2B%20(API%2021)-3DDC84?style=flat-square)](https://github.com/AMIRspel/Xenet/releases/latest)
 
-[Download Latest APK](https://github.com/AMIRspel/Xenet/releases/latest) · [Telegram Channel](https://t.me/XenetVPN) · [Support](https://t.me/XenetSup) · [Telegram Bot](https://t.me/XenetBot)
+[**فارسی (Persian README)**](README.fa.md) · [Download Latest APK](https://github.com/AMIRspel/Xenet/releases/latest) · [Telegram Channel](https://t.me/XenetVPN) · [Support](https://t.me/XenetSup) · [Telegram Bot](https://t.me/XenetBot)
 
 </div>
 
