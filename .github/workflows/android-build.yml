@@ -28,10 +28,33 @@ jobs:
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v4
 
+      - name: Configure release signing
+        id: signing
+        env:
+          KEYSTORE_B64: ${{ secrets.XENET_KEYSTORE_B64 }}
+          KEYSTORE_PASS: ${{ secrets.XENET_KEYSTORE_PASSWORD }}
+        run: |
+          if [[ -n "$KEYSTORE_B64" && -n "$KEYSTORE_PASS" ]]; then
+            mkdir -p signing
+            printf '%s' "$KEYSTORE_B64" | base64 -d > signing/xenet-v1.jks
+            printf '%s' "$KEYSTORE_PASS" > signing/password.txt
+            echo "signed=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "signed=false" >> "$GITHUB_OUTPUT"
+          fi
+
       - name: Run unit tests, lint, and build APKs
         run: |
           chmod +x ./gradlew
-          ./gradlew :app:testReleaseUnitTest :app:lintRelease :app:assembleDebug --stacktrace
+          if [[ "${{ steps.signing.outputs.signed }}" == "true" ]]; then
+            ./gradlew :app:testReleaseUnitTest :app:lintRelease :app:assembleRelease --stacktrace
+          else
+            ./gradlew :app:testReleaseUnitTest :app:lintRelease :app:assembleDebug --stacktrace
+          fi
+
+      - name: Clean signing material
+        if: always()
+        run: rm -rf signing
 
       - name: Package APKs and checksums
         run: |
@@ -40,9 +63,16 @@ jobs:
           if [[ "${GITHUB_REF_TYPE}" != "tag" ]]; then
             VER="dev"
           fi
-          cp app/build/outputs/apk/debug/app-universal-debug.apk "dist/Xenet-${VER}-universal.apk"
-          cp app/build/outputs/apk/debug/app-arm64-v8a-debug.apk "dist/Xenet-${VER}-arm64-v8a.apk"
-          cp app/build/outputs/apk/debug/app-armeabi-v7a-debug.apk "dist/Xenet-${VER}-armeabi-v7a.apk"
+          if [[ "${{ steps.signing.outputs.signed }}" == "true" ]]; then
+            SRC="app/build/outputs/apk/release"
+            SUFFIX="release"
+          else
+            SRC="app/build/outputs/apk/debug"
+            SUFFIX="debug"
+          fi
+          cp "${SRC}/app-universal-${SUFFIX}.apk" "dist/Xenet-${VER}-universal.apk"
+          cp "${SRC}/app-arm64-v8a-${SUFFIX}.apk" "dist/Xenet-${VER}-arm64-v8a.apk"
+          cp "${SRC}/app-armeabi-v7a-${SUFFIX}.apk" "dist/Xenet-${VER}-armeabi-v7a.apk"
           (cd dist && sha256sum Xenet-*.apk > SHA256SUMS.txt)
           ls -lh dist/
 
@@ -62,17 +92,18 @@ jobs:
             ## Xenet ${{ github.ref_name }}
 
             ### What's new
-            - **Smart Auto-Connect (⚡):** tap the lightning button on any subscription or config group to run a fast parallel ping test and automatically connect to the best working server.
-            - **Full Internet & VPN Speed Test (Settings):** measures Ping, Download, and Upload speeds — testing **With VPN** first and then **Without VPN (Direct)** when connected (or Direct-only when disconnected) — plus a one-tap **Copy report** button.
-            - **Performance Boost:** 3× faster parallel Real Ping testing, batched encrypted disk writes, 16 KiB Xray connection buffers, `http`/`tls`/`quic` sniffing, and 32 KiB stream read buffers.
-            - **Real Ping, Improved Real Test & Persistent Results:** real proxy latency through Xray, quality ratings, detailed long-press reports, and test results that stay saved across app restarts until subscription update.
+            - **Faster & Smarter Auto-Connect (⚡):** 5× parallel Real Ping across your group followed by a quick speed check on the top 3 lowest-ping servers, picking the best balance of speed and latency automatically.
+            - **High-Accuracy Internet & VPN Speed Test:** median ping + jitter across multiple warm probes, 3-stream sustained download (excluding TCP slow-start warmup), pre-warmed 2-stream sustained upload, plus detected route/ISP and IP — with one-tap **Copy report**.
+            - **Sleek Auto-Dismiss In-App Notices:** redesigned floating pill notification placed cleanly above the bottom dock that smoothly fades out after a few seconds.
+            - **Redesigned App Routing & Instant Apply:** 3-tab mode selector (`All apps` / `Bypass VPN` / `Only VPN`), real app icons, switches, chosen-first sorting, and automatic VPN reconnect on save so routing changes take effect immediately.
+            - **Consistent Release Signing for In-Place Updates:** signed with a permanent release key so future versions (`v1.4+`) update directly over `v1.3` without uninstalling.
 
             ### Choose your APK
             - **Universal:** recommended if you are unsure of your phone's architecture.
             - **ARM64:** for 64-bit ARM devices.
             - **ARMv7:** for 32-bit ARM devices.
 
-            > Note: CI-built APKs are signed with the Android debug key. If you have an earlier release signed with a different key, uninstall it before installing this APK.
+            > Note: Because `v1.1`/`v1.2` used ephemeral debug keys, uninstall `v1.2` once before installing `v1.3`. From `v1.3` onward, all releases share the same signing certificate (`13:8A:0B:09:E6:7A:5A:52:64:B3:B9:61:0B:96:E7:02:6C:63:E4:AD:CB:5B:8B:C0:DD:DE:01:73:2B:AC:08:E2`) and update seamlessly in place.
 
             Check `SHA256SUMS.txt` to verify your download.
 

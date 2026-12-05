@@ -76,10 +76,10 @@ Powered by Xray-core (`AndroidLibXrayLite`):
 ```
 
 - **Application ID:** `app.xenet.client.v1`
-- **Current Version:** `1.2` (`versionCode 103`)
-- **Automated CI:** Every push runs JVM unit tests (**143 tests**), Android Lint, and builds APKs via [GitHub Actions](.github/workflows/android-build.yml).
+- **Current Version:** `1.3` (`versionCode 104`)
+- **Automated CI & Signed Releases:** Every push runs JVM unit tests (**144 tests**), Android Lint, and builds consistently signed Release APKs via [GitHub Actions](.github/workflows/android-build.yml) so updates install directly over previous releases (`v1.3+`) without uninstalling.
 
-> **Note on APK signing:** CI-built APKs are signed with the Android debug key. If you previously installed a release signed with a different local key, uninstall it before installing a CI release APK.
+> **Signing certificate SHA-256 (`v1.3+`):** `13:8A:0B:09:E6:7A:5A:52:64:B3:B9:61:0B:96:E7:02:6C:63:E4:AD:CB:5B:8B:C0:DD:DE:01:73:2B:AC:08:E2`
 
 ---
 

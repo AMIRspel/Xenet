@@ -1,37 +1,45 @@
 package app.xenet.client;
 import android.content.Context;import android.net.*;import android.os.Build;
-import okhttp3.*;import org.json.*;import java.io.*;import java.net.*;import java.text.SimpleDateFormat;import java.util.*;import java.util.concurrent.*;
-/** Tests both VPN and direct internet (ping, download, upload) and builds a shareable report. */
+import okhttp3.*;import org.json.*;import java.io.*;import java.net.*;import java.text.SimpleDateFormat;import java.util.*;import java.util.concurrent.*;import java.util.concurrent.atomic.*;
+/** High-accuracy VPN & direct internet speed test (median ping, jitter, multi-stream download/upload, ISP/IP, and copyable report). */
 public final class NetDiagnostics {
  public static final String DIRECT_PRIMARY="https://cp.cloudflare.com/generate_204";
  public static final String DIRECT_FALLBACK="https://www.gstatic.com/generate_204";
  public static final String DIRECT_HTTP_FALLBACK="http://captive.apple.com/hotspot-detect.html";
  public static final String UPLOAD_URL="https://speed.cloudflare.com/__up";
- private static final int DIAG_DOWN_BYTES=4*1024*1024;
- private static final long DIAG_DOWN_MS=4000;
+ public static final String META_URL="https://speed.cloudflare.com/meta";
+ private static final int STREAM_DOWN_BYTES=25*1024*1024;
+ private static final long DOWN_WARMUP_MS=1000;
+ private static final long DOWN_MEASURE_MS=5000;
+ private static final long UP_MEASURE_MS=5000;
 
  public static final class ProbeResult {
   public final boolean ok,tested;
-  public final long latencyMs;
+  public final long latencyMs,jitterMs;
   public final double downloadMbps,uploadMbps;
-  public final String networkType,endpoint,error,detail;
+  public final String networkType,endpoint,error,detail,ip,isp;
   public ProbeResult(boolean tested,boolean ok,long latencyMs,String networkType,String endpoint,String error,String detail){
-   this(tested,ok,latencyMs,-1,-1,networkType,endpoint,error,detail);
+   this(tested,ok,latencyMs,-1,-1,-1,networkType,endpoint,error,detail,"","");
   }
   public ProbeResult(boolean tested,boolean ok,long latencyMs,double downloadMbps,double uploadMbps,String networkType,String endpoint,String error,String detail){
-   this.tested=tested;this.ok=ok;this.latencyMs=latencyMs;
+   this(tested,ok,latencyMs,-1,downloadMbps,uploadMbps,networkType,endpoint,error,detail,"","");
+  }
+  public ProbeResult(boolean tested,boolean ok,long latencyMs,long jitterMs,double downloadMbps,double uploadMbps,String networkType,String endpoint,String error,String detail,String ip,String isp){
+   this.tested=tested;this.ok=ok;this.latencyMs=latencyMs;this.jitterMs=jitterMs;
    this.downloadMbps=downloadMbps;this.uploadMbps=uploadMbps;
    this.networkType=networkType==null?"":networkType;
    this.endpoint=endpoint==null?"":endpoint;
    this.error=error==null?"":error;
    this.detail=detail==null?"":detail;
+   this.ip=ip==null?"":ip;
+   this.isp=isp==null?"":isp;
   }
   public JSONObject json()throws Exception {
-   return Parser.obj("tested",tested,"ok",ok,"latencyMs",latencyMs,"downloadMbps",downloadMbps,"uploadMbps",uploadMbps,"networkType",networkType,"endpoint",endpoint,"error",error,"detail",detail);
+   return Parser.obj("tested",tested,"ok",ok,"latencyMs",latencyMs,"jitterMs",jitterMs,"downloadMbps",downloadMbps,"uploadMbps",uploadMbps,"networkType",networkType,"endpoint",endpoint,"error",error,"detail",detail,"ip",ip,"isp",isp);
   }
   public static ProbeResult from(JSONObject o){
    if(o==null)return new ProbeResult(false,false,-1,"","","","");
-   return new ProbeResult(o.optBoolean("tested",false),o.optBoolean("ok",false),o.optLong("latencyMs",-1),o.optDouble("downloadMbps",-1),o.optDouble("uploadMbps",-1),o.optString("networkType"),o.optString("endpoint"),o.optString("error"),o.optString("detail"));
+   return new ProbeResult(o.optBoolean("tested",false),o.optBoolean("ok",false),o.optLong("latencyMs",-1),o.optLong("jitterMs",-1),o.optDouble("downloadMbps",-1),o.optDouble("uploadMbps",-1),o.optString("networkType"),o.optString("endpoint"),o.optString("error"),o.optString("detail"),o.optString("ip"),o.optString("isp"));
   }
  }
 
@@ -74,13 +82,13 @@ public final class NetDiagnostics {
  }
 
  private static OkHttpClient directClient(Network targetNet,int timeoutMs){
-  int ioTimeout=Math.max(timeoutMs,4000);
+  int ioTimeout=Math.max(timeoutMs,6000);
   return Net.CLIENT.newBuilder()
    .proxy(java.net.Proxy.NO_PROXY)
    .connectTimeout(ioTimeout,TimeUnit.MILLISECONDS)
    .readTimeout(ioTimeout,TimeUnit.MILLISECONDS)
    .writeTimeout(ioTimeout,TimeUnit.MILLISECONDS)
-   .callTimeout(ioTimeout+4000,TimeUnit.MILLISECONDS)
+   .callTimeout(ioTimeout+8000,TimeUnit.MILLISECONDS)
    .socketFactory(targetNet.getSocketFactory())
    .dns(hostname->{
     InetAddress[] addrs=targetNet.getAllByName(hostname);
@@ -91,139 +99,210 @@ public final class NetDiagnostics {
  }
 
  private static OkHttpClient proxyClient(int httpPort,int timeoutMs){
-  int ioTimeout=Math.max(timeoutMs,4500);
+  int ioTimeout=Math.max(timeoutMs,6000);
   return Net.CLIENT.newBuilder()
    .proxy(new java.net.Proxy(java.net.Proxy.Type.HTTP,new InetSocketAddress("127.0.0.1",httpPort)))
    .connectTimeout(ioTimeout,TimeUnit.MILLISECONDS)
    .readTimeout(ioTimeout,TimeUnit.MILLISECONDS)
    .writeTimeout(ioTimeout,TimeUnit.MILLISECONDS)
-   .callTimeout(ioTimeout+5000,TimeUnit.MILLISECONDS)
+   .callTimeout(ioTimeout+8000,TimeUnit.MILLISECONDS)
    .build();
  }
 
- /** Probe direct internet bypassing VPN (ping only). */
- public static ProbeResult probeDirect(Context context,int timeoutMs){
-  return probeDirectInternal(context,timeoutMs,false);
- }
-
- /** Full direct internet speed test bypassing VPN (ping + download + upload). */
- public static ProbeResult probeDirectFull(Context context,int timeoutMs){
-  return probeDirectInternal(context,timeoutMs,true);
- }
+ public static ProbeResult probeDirect(Context context,int timeoutMs){return probeDirectInternal(context,timeoutMs,false);}
+ public static ProbeResult probeDirectFull(Context context,int timeoutMs){return probeDirectInternal(context,timeoutMs,true);}
 
  private static ProbeResult probeDirectInternal(Context context,int timeoutMs,boolean withSpeed){
   PhysicalNet phys=findPhysicalNetwork(context);
   if(phys.network==null){
-   return new ProbeResult(true,false,-1,-1,-1,"Offline","","OFFLINE","No active Wi-Fi or mobile network detected.");
+   return new ProbeResult(true,false,-1,-1,-1,-1,"Offline","","OFFLINE","No active Wi-Fi or mobile network detected.","","");
   }
   OkHttpClient client=directClient(phys.network,timeoutMs);
   try {
    ProbeResult ping=runDirectPing(client,phys.type);
    if(!ping.ok||!withSpeed)return ping;
-   double down=measureDownload(client);
-   double up=measureUpload(client);
-   return new ProbeResult(true,true,ping.latencyMs,down,up,ping.networkType,ping.endpoint,ping.error,ping.detail);
+   String[] meta=fetchMeta(client);
+   double down=measureDownloadAccurate(client);
+   double up=measureUploadAccurate(client);
+   return new ProbeResult(true,true,ping.latencyMs,ping.jitterMs,down,up,ping.networkType,ping.endpoint,ping.error,ping.detail,meta[0],meta[1]);
   } finally {
    client.connectionPool().evictAll();
   }
  }
 
  private static ProbeResult runDirectPing(OkHttpClient client,String netType){
-  ProbeResult primary=runSingle(client,DIRECT_PRIMARY,netType,true);
+  ProbeResult primary=runMedianPing(client,DIRECT_PRIMARY,netType);
   if(primary.ok)return primary;
-  ProbeResult second=runSingle(client,DIRECT_FALLBACK,netType,true);
+  ProbeResult second=runMedianPing(client,DIRECT_FALLBACK,netType);
   if(second.ok)return second;
   ProbeResult plain=runSingle(client,DIRECT_HTTP_FALLBACK,netType,false);
   if(plain.ok){
-   return new ProbeResult(true,true,plain.latencyMs,netType,plain.endpoint,"","HTTP reachable (HTTPS direct probes failed: "+primary.error+")");
+   return new ProbeResult(true,true,plain.latencyMs,-1,-1,-1,netType,plain.endpoint,"","HTTP reachable (HTTPS direct probes failed: "+primary.error+")","","");
   }
   return primary;
  }
 
- /** Probe VPN proxy connectivity (ping only). */
- public static ProbeResult probeProxy(int httpPort,int timeoutMs){
-  return probeProxyInternal(httpPort,timeoutMs,false);
- }
-
- /** Full VPN speed test through local Xray HTTP proxy (ping + download + upload). */
- public static ProbeResult probeProxyFull(int httpPort,int timeoutMs){
-  return probeProxyInternal(httpPort,timeoutMs,true);
- }
+ public static ProbeResult probeProxy(int httpPort,int timeoutMs){return probeProxyInternal(httpPort,timeoutMs,false);}
+ public static ProbeResult probeProxyFull(int httpPort,int timeoutMs){return probeProxyInternal(httpPort,timeoutMs,true);}
 
  private static ProbeResult probeProxyInternal(int httpPort,int timeoutMs,boolean withSpeed){
   OkHttpClient client=proxyClient(httpPort,timeoutMs);
   try {
-   ProbeResult ping=runSingle(client,Net.PING_URL_PRIMARY,"VPN",true);
+   ProbeResult ping=runMedianPing(client,Net.PING_URL_PRIMARY,"VPN");
    if(!ping.ok){
-    ProbeResult second=runSingle(client,Net.PING_URL_FALLBACK,"VPN",true);
+    ProbeResult second=runMedianPing(client,Net.PING_URL_FALLBACK,"VPN");
     if(second.ok)ping=second;
    }
    if(!ping.ok||!withSpeed)return ping;
-   double down=measureDownload(client);
-   double up=measureUpload(client);
-   return new ProbeResult(true,true,ping.latencyMs,down,up,ping.networkType,ping.endpoint,ping.error,ping.detail);
+   String[] meta=fetchMeta(client);
+   double down=measureDownloadAccurate(client);
+   double up=measureUploadAccurate(client);
+   return new ProbeResult(true,true,ping.latencyMs,ping.jitterMs,down,up,ping.networkType,ping.endpoint,ping.error,ping.detail,meta[0],meta[1]);
   } finally {
    client.connectionPool().evictAll();
   }
  }
 
- static double measureDownload(OkHttpClient client){
-  double speed=downloadFrom(client,"https://speed.cloudflare.com/__down?bytes="+DIAG_DOWN_BYTES+"&xenet="+System.nanoTime());
+ /** Fetches client IP and ISP/country from Cloudflare meta endpoint to verify routing. */
+ private static String[] fetchMeta(OkHttpClient client){
+  Request req=new Request.Builder().url(META_URL).header("Cache-Control","no-store").header("User-Agent","Xenet/1.0").build();
+  try(Response r=client.newCall(req).execute()){
+   if(!r.isSuccessful()||r.body()==null)return new String[]{"",""};
+   JSONObject o=new JSONObject(r.body().string());
+   String ip=o.optString("clientIp","");
+   String country=o.optString("country","");
+   String org=o.optString("asOrganization","");
+   String isp=country.isEmpty()?org:(org.isEmpty()?country:(country+" · "+org));
+   return new String[]{ip,isp};
+  }catch(Exception ignored){return new String[]{"",""};}
+ }
+
+ /** 1 warmup + 3 measured samples on keep-alive connection -> median ping + jitter. */
+ static ProbeResult runMedianPing(OkHttpClient client,String url,String netType){
+  Request req=new Request.Builder().url(url).header("Cache-Control","no-store").header("User-Agent","Xenet/1.0").build();
+  long warmMs;
+  long t0=System.nanoTime();
+  try(Response r=client.newCall(req).execute()){
+   warmMs=Math.max(1,TimeUnit.NANOSECONDS.toMillis(System.nanoTime()-t0));
+   if(r.code()!=204&&r.code()!=200)return new ProbeResult(true,false,-1,netType,url,"HTTP_"+r.code(),"Server returned HTTP "+r.code());
+  }catch(Exception e){
+   String err=Net.error(e);
+   return new ProbeResult(true,false,-1,netType,url,err,err);
+  }
+  List<Long> samples=new ArrayList<>(3);
+  for(int i=0;i<3;i++){
+   long s=System.nanoTime();
+   try(Response r=client.newCall(req).execute()){
+    if(r.code()==204||r.code()==200)samples.add(Math.max(1,TimeUnit.NANOSECONDS.toMillis(System.nanoTime()-s)));
+   }catch(Exception ignored){}
+  }
+  if(samples.isEmpty()){
+   return new ProbeResult(true,true,warmMs,0,-1,-1,netType,url,"","Reachable","","");
+  }
+  long jitter=computeJitter(samples);
+  Collections.sort(samples);
+  long median=samples.get(samples.size()/2);
+  return new ProbeResult(true,true,median,jitter,-1,-1,netType,url,"","Reachable","","");
+ }
+
+ static long computeJitter(List<Long> samples){
+  if(samples==null||samples.size()<2)return 0;
+  long sum=0;
+  for(int i=1;i<samples.size();i++)sum+=Math.abs(samples.get(i)-samples.get(i-1));
+  return sum/(samples.size()-1);
+ }
+
+ /** 3 parallel streams with 1s TCP slow-start warmup excluded + 5s steady-state measurement. */
+ static double measureDownloadAccurate(OkHttpClient client){
+  double speed=runParallelDownload(client,3,"https://speed.cloudflare.com/__down?bytes="+STREAM_DOWN_BYTES+"&xenet=");
   if(speed>=0)return speed;
-  return downloadFrom(client,Net.REAL_FALLBACK_URL);
+  return runParallelDownload(client,2,Net.REAL_FALLBACK_URL+"?xenet=");
  }
 
- private static double downloadFrom(OkHttpClient client,String url){
-  Request req=new Request.Builder().url(url).header("Accept-Encoding","identity").header("Cache-Control","no-store").header("User-Agent","Xenet/1.0").build();
-  Call call=client.newCall(req);
-  try(Response r=call.execute()){
-   if(r.code()!=200||r.body()==null)return -1;
-   long start=System.nanoTime();
-   long deadline=start+TimeUnit.MILLISECONDS.toNanos(DIAG_DOWN_MS);
-   long count=0;
-   try(InputStream in=r.body().byteStream()){
-    byte[] buf=new byte[32768];
-    while(count<DIAG_DOWN_BYTES&&System.nanoTime()<deadline){
-     int n=in.read(buf,0,(int)Math.min(buf.length,DIAG_DOWN_BYTES-count));
-     if(n<0)break;
-     count+=n;
-    }
-   }
-   long elapsed=System.nanoTime()-start;
-   return Net.mbps(count,elapsed);
-  }catch(Exception e){
-   return -1;
-  }finally{
-   call.cancel();
+ private static double runParallelDownload(OkHttpClient client,int streams,String urlPrefix){
+  ExecutorService pool=Executors.newFixedThreadPool(streams);
+  AtomicLong steadyBytes=new AtomicLong(),totalBytes=new AtomicLong();
+  long startNs=System.nanoTime();
+  long warmupEndNs=startNs+TimeUnit.MILLISECONDS.toNanos(DOWN_WARMUP_MS);
+  long deadlineNs=warmupEndNs+TimeUnit.MILLISECONDS.toNanos(DOWN_MEASURE_MS);
+  CountDownLatch latch=new CountDownLatch(streams);
+  List<Call> calls=Collections.synchronizedList(new ArrayList<>());
+  for(int i=0;i<streams;i++){
+   final int idx=i;
+   pool.execute(()->{
+    Request req=new Request.Builder().url(urlPrefix+System.nanoTime()+"_"+idx).header("Accept-Encoding","identity").header("Cache-Control","no-store").header("User-Agent","Xenet/1.0").build();
+    Call call=client.newCall(req);
+    calls.add(call);
+    try(Response r=call.execute()){
+     if(r.code()!=200||r.body()==null)return;
+     try(InputStream in=r.body().byteStream()){
+      byte[] buf=new byte[32768];
+      while(System.nanoTime()<deadlineNs){
+       int n=in.read(buf);
+       if(n<0)break;
+       long now=System.nanoTime();
+       totalBytes.addAndGet(n);
+       if(now>=warmupEndNs&&now<=deadlineNs)steadyBytes.addAndGet(n);
+      }
+     }
+    }catch(Exception ignored){}
+    finally{call.cancel();latch.countDown();}
+   });
   }
+  try{
+   latch.await(DOWN_WARMUP_MS+DOWN_MEASURE_MS+2500,TimeUnit.MILLISECONDS);
+  }catch(InterruptedException ignored){}
+  finally{
+   for(Call c:calls)c.cancel();
+   pool.shutdownNow();
+  }
+  long endNs=Math.min(System.nanoTime(),deadlineNs);
+  long steady=steadyBytes.get();
+  if(steady>=16384&&endNs>warmupEndNs){
+   return Net.mbps(steady,endNs-warmupEndNs);
+  }
+  long total=totalBytes.get();
+  return total>=16384?Net.mbps(total,Math.max(1,System.nanoTime()-startNs)):-1;
  }
 
- static double measureUpload(OkHttpClient client){
+ /** Pre-warmed 2-stream sustained upload over 5 seconds (eliminates TLS handshake skew). */
+ static double measureUploadAccurate(OkHttpClient client){
   MediaType bin=MediaType.parse("application/octet-stream");
-  double first=uploadBytes(client,bin,512*1024);
-  if(first<0)return -1;
-  if(first>=6.0){
-   double sustained=uploadBytes(client,bin,2*1024*1024);
-   if(sustained>=0)return sustained;
+  // Warm up connection pool first so TLS handshake is not counted as upload time.
+  try(Response warm=client.newCall(new Request.Builder().url(UPLOAD_URL).post(RequestBody.create(bin,new byte[1024])).header("Cache-Control","no-store").header("User-Agent","Xenet/1.0").build()).execute()){
+   if(!warm.isSuccessful())return -1;
+  }catch(Exception e){return -1;}
+  int streams=2;
+  int chunkSize=512*1024;
+  byte[] payload=new byte[chunkSize];
+  ExecutorService pool=Executors.newFixedThreadPool(streams);
+  AtomicLong uploaded=new AtomicLong();
+  long startNs=System.nanoTime();
+  long deadlineNs=startNs+TimeUnit.MILLISECONDS.toNanos(UP_MEASURE_MS);
+  CountDownLatch latch=new CountDownLatch(streams);
+  List<Call> calls=Collections.synchronizedList(new ArrayList<>());
+  for(int i=0;i<streams;i++){
+   pool.execute(()->{
+    try{
+     while(System.nanoTime()<deadlineNs){
+      RequestBody body=RequestBody.create(bin,payload);
+      Request req=new Request.Builder().url(UPLOAD_URL).post(body).header("Cache-Control","no-store").header("User-Agent","Xenet/1.0").build();
+      Call call=client.newCall(req);
+      calls.add(call);
+      try(Response r=call.execute()){
+       if(!r.isSuccessful())break;
+       uploaded.addAndGet(chunkSize);
+      }catch(Exception ignored){break;}
+      finally{calls.remove(call);}
+     }
+    }finally{latch.countDown();}
+   });
   }
-  return first;
- }
-
- private static double uploadBytes(OkHttpClient client,MediaType bin,int size){
-  byte[] payload=new byte[size];
-  RequestBody body=RequestBody.create(bin,payload);
-  Request req=new Request.Builder().url(UPLOAD_URL).post(body).header("Cache-Control","no-store").header("User-Agent","Xenet/1.0").build();
-  Call call=client.newCall(req);
-  long start=System.nanoTime();
-  try(Response r=call.execute()){
-   long elapsed=System.nanoTime()-start;
-   if(!r.isSuccessful())return -1;
-   return Net.mbps(size,elapsed);
-  }catch(Exception e){
-   return -1;
-  }finally{
-   call.cancel();
-  }
+  try{latch.await(UP_MEASURE_MS+4000,TimeUnit.MILLISECONDS);}catch(InterruptedException ignored){}
+  finally{for(Call c:calls)c.cancel();pool.shutdownNow();}
+  long elapsed=Math.max(1,System.nanoTime()-startNs);
+  long total=uploaded.get();
+  return total>=16384?Net.mbps(total,elapsed):-1;
  }
 
  static ProbeResult runSingle(OkHttpClient client,String url,String netType,boolean warmRetry){
@@ -247,7 +326,6 @@ public final class NetDiagnostics {
   }
  }
 
- /** Pure diagnostic verdict combining direct (without VPN) and VPN probe results. */
  public static Verdict diagnose(ProbeResult direct,ProbeResult vpn,boolean vpnConnected,boolean hasServer,boolean otherVpn){
   if(direct!=null&&"OFFLINE".equals(direct.error)){
    return new Verdict("No internet connection","Your device is offline. Check Wi-Fi or mobile data first.");
@@ -274,7 +352,6 @@ public final class NetDiagnostics {
   return new Verdict("Internet connection failed","Direct internet check failed ("+(direct==null?"NETWORK":direct.error)+"). Check your Wi-Fi or mobile data.");
  }
 
- /** Formats a clean, shareable plain-text speed & diagnostics report for clipboard copy. */
  public static String formatReport(String version,String serverName,boolean vpnConnected,ProbeResult vpn,ProbeResult direct,Verdict verdict,long timestampMs){
   SimpleDateFormat fmt=new SimpleDateFormat("yyyy-MM-dd HH:mm:ss",Locale.US);
   StringBuilder sb=new StringBuilder();
@@ -287,8 +364,10 @@ public final class NetDiagnostics {
   if(vpnConnected&&vpn!=null&&vpn.tested){
    sb.append("\n[With VPN]\n");
    if(serverName!=null&&!serverName.isEmpty())sb.append("Server: ").append(serverName).append("\n");
+   if(!vpn.isp.isEmpty())sb.append("Exit: ").append(vpn.isp).append("\n");
+   if(!vpn.ip.isEmpty())sb.append("IP: ").append(vpn.ip).append("\n");
    sb.append("Status: ").append(vpn.ok?"Working":"Failed ("+vpn.error+")").append("\n");
-   if(vpn.latencyMs>=0)sb.append("Ping: ").append(vpn.latencyMs).append(" ms\n");
+   if(vpn.latencyMs>=0)sb.append("Ping: ").append(vpn.latencyMs).append(" ms").append(vpn.jitterMs>=0?" (jitter "+vpn.jitterMs+" ms)":"").append("\n");
    if(vpn.downloadMbps>=0)sb.append(String.format(Locale.US,"Download: %.2f Mbps\n",vpn.downloadMbps));
    if(vpn.uploadMbps>=0)sb.append(String.format(Locale.US,"Upload: %.2f Mbps\n",vpn.uploadMbps));
   }else{
@@ -297,8 +376,10 @@ public final class NetDiagnostics {
   if(direct!=null){
    sb.append("\n[Without VPN (Direct)]\n");
    sb.append("Network: ").append(direct.networkType).append("\n");
+   if(!direct.isp.isEmpty())sb.append("ISP: ").append(direct.isp).append("\n");
+   if(!direct.ip.isEmpty())sb.append("IP: ").append(direct.ip).append("\n");
    sb.append("Status: ").append(direct.ok?"Working":"Failed ("+direct.error+")").append("\n");
-   if(direct.latencyMs>=0)sb.append("Ping: ").append(direct.latencyMs).append(" ms\n");
+   if(direct.latencyMs>=0)sb.append("Ping: ").append(direct.latencyMs).append(" ms").append(direct.jitterMs>=0?" (jitter "+direct.jitterMs+" ms)":"").append("\n");
    if(direct.downloadMbps>=0)sb.append(String.format(Locale.US,"Download: %.2f Mbps\n",direct.downloadMbps));
    if(direct.uploadMbps>=0)sb.append(String.format(Locale.US,"Upload: %.2f Mbps\n",direct.uploadMbps));
   }

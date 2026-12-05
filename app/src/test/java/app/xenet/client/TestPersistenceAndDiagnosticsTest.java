@@ -125,4 +125,13 @@ public class TestPersistenceAndDiagnosticsTest {
   assertTrue(c.getJSONArray("inbounds").getJSONObject(0).getJSONObject("sniffing").getBoolean("enabled"));
   assertTrue(c.getJSONArray("inbounds").getJSONObject(1).getJSONObject("sniffing").getBoolean("enabled"));
  }
+
+ @Test public void smartScoreCombinesSpeedAndPing() {
+  double fastHighSpeed=Net.smartScore(160,30.0);
+  double lowPingSlowSpeed=Net.smartScore(80,1.5);
+  assertTrue(fastHighSpeed>lowPingSlowSpeed);
+  assertTrue(Net.smartScore(100,10.0)>Net.smartScore(400,10.0));
+  assertEquals(-1,Net.smartScore(100,-1),0.001);
+  assertEquals(10,NetDiagnostics.computeJitter(Arrays.asList(100L,115L,110L)));
+ }
 }

@@ -109,14 +109,35 @@ public final class Net {
   long finalPing=probe.ping>=0?probe.ping:speed.ping;
   return new Result(p.id,EngineService.REAL,finalPing,speed.bytes,speed.mbps,speed.error,System.currentTimeMillis());
  }
+ /** Fast 2-second / 1 MiB speed check for Smart Connect finalists (reuses already-measured real ping). */
+ public static Result quickSpeed(Profile p,int httpPort,long knownPing,Tasks tasks,Tasks.Job job,ScheduledExecutorService timer)throws Exception {
+  int bytes=1024*1024;
+  Result speed=measureBounded(p,httpPort,tasks,job,timer,"https://speed.cloudflare.com/__down?bytes="+bytes+"&xenet="+System.nanoTime(),bytes,2000);
+  if(!speed.error.isEmpty()){
+   job.check();
+   Result fb=measureBounded(p,httpPort,tasks,job,timer,REAL_FALLBACK_URL,bytes,2000);
+   if(fb.error.isEmpty())speed=fb;
+  }
+  long finalPing=knownPing>=0?knownPing:speed.ping;
+  return new Result(p.id,EngineService.REAL,finalPing,speed.bytes,speed.mbps,speed.error,System.currentTimeMillis());
+ }
+ /** Combined score for Smart Connect: rewards higher download speed and penalizes higher latency. */
+ public static double smartScore(long pingMs,double mbps){
+  if(mbps<=0||Double.isNaN(mbps)||Double.isInfinite(mbps))return -1;
+  double p=pingMs<0?300.0:Math.max(1.0,pingMs);
+  return mbps/(1.0+p/250.0);
+ }
  /** Package-private endpoint injection for host transport tests, never exposed in UI. */
  static Result measureAt(Profile p,int httpPort,Tasks tasks,Tasks.Job job,ScheduledExecutorService timer,String endpoint)throws Exception {
+  return measureBounded(p,httpPort,tasks,job,timer,endpoint,BYTES,BODY_MS);
+ }
+ private static Result measureBounded(Profile p,int httpPort,Tasks tasks,Tasks.Job job,ScheduledExecutorService timer,String endpoint,int maxBytes,long maxMs)throws Exception {
   job.check();OkHttpClient client=CLIENT.newBuilder().proxy(new Proxy(Proxy.Type.HTTP,new InetSocketAddress("127.0.0.1",httpPort))).build();
   Request req=new Request.Builder().url(endpoint).header("Accept-Encoding","identity").header("Cache-Control","no-store").build();Call call=client.newCall(req);tasks.hook(job,call::cancel);long start=System.nanoTime(),bodyStart=0,count=0,ping=-1;AtomicBoolean deadline=new AtomicBoolean();ScheduledFuture<?> cutoff=null;
   try(Response r=call.execute()){
    job.check();ping=TimeUnit.NANOSECONDS.toMillis(System.nanoTime()-start);if(r.code()!=200)throw new IOException("HTTP_"+r.code());String ct=r.header("Content-Type","").toLowerCase(Locale.ROOT);if(r.body()==null||!(ct.startsWith("application/octet-stream")||ct.startsWith("binary/octet-stream")||ct.startsWith("application/x-binary")))throw new IOException("RESPONSE");
-   bodyStart=System.nanoTime();cutoff=timer.schedule(()->{deadline.set(true);call.cancel();},BODY_MS,TimeUnit.MILLISECONDS);
-   try(InputStream in=r.body().byteStream()){byte[] buf=new byte[32768];while(count<BYTES){job.check();int n=in.read(buf,0,(int)Math.min(buf.length,BYTES-count));if(n<0)break;count+=n;}}
+   bodyStart=System.nanoTime();cutoff=timer.schedule(()->{deadline.set(true);call.cancel();},maxMs,TimeUnit.MILLISECONDS);
+   try(InputStream in=r.body().byteStream()){byte[] buf=new byte[32768];while(count<maxBytes){job.check();int n=in.read(buf,0,(int)Math.min(buf.length,maxBytes-count));if(n<0)break;count+=n;}}
    catch(IOException e){job.check();if(!deadline.get())throw e;}
    job.check();long elapsed=System.nanoTime()-bodyStart;double speed=mbps(count,elapsed);return new Result(p.id,EngineService.REAL,ping,count,speed,speed<0?"SHORT_SAMPLE":"",System.currentTimeMillis());
   }catch(InterruptedException e){throw e;}catch(Exception e){job.check();return new Result(p.id,EngineService.REAL,ping,count,-1,error(e),System.currentTimeMillis());}

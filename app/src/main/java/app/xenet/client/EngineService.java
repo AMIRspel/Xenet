@@ -4,7 +4,8 @@ import go.Seq;import libv2ray.*;import org.json.*;import java.io.*;import java.n
 /** All native/network work lives in :engine; UI never waits on a Future or native stop. */
 public final class EngineService extends VpnService {
  public static final String CONTROL="app.xenet.client.CONTROL",VPN="vpn",REAL="real",PING="ping",SMART="smart",DIAG="diag",STOP="stop",RECONNECT="reconnect";public static final int REGISTER=1,STATE=2,UNREGISTER=3;
- private static final int PING_WORKERS=3;
+ private static final int PING_WORKERS=5;
+ private static final int SMART_TOP_CANDIDATES=3;
  private final Handler main=new Handler(Looper.getMainLooper());private final ExecutorService io=Executors.newSingleThreadExecutor(),closer=Executors.newCachedThreadPool();private final ScheduledExecutorService timer=Executors.newScheduledThreadPool(1);
  private final ReconnectGate reconnectGate=new ReconnectGate();
  private final Tasks tasks=new Tasks(closer);private final List<Messenger> clients=new ArrayList<>();private final Map<String,Net.Result> results=new LinkedHashMap<>();
@@ -31,8 +32,31 @@ public final class EngineService extends VpnService {
     if(hasVpn())throw new IOException("OTHER_VPN");if(target.isEmpty())throw new IOException("NO_PROFILE");
     runParallelPing(job,target,store);
     job.check();
-    Profile best=pickBest(target);
-    if(best==null)throw new IOException("NO_WORKING_SERVER");
+    List<Profile> finalists=pickTopCandidates(target,SMART_TOP_CANDIDATES);
+    if(finalists.isEmpty())throw new IOException("NO_WORKING_SERVER");
+    Profile best=finalists.get(0);
+    if(finalists.size()>1){
+     done=0;total=finalists.size();publish();
+     List<Net.Result> speedBatch=new ArrayList<>();
+     try{
+      for(Profile cand:finalists){
+       job.check();if(hasVpn())throw new IOException("OTHER_VPN");
+       long knownPing=-1;synchronized(results){Net.Result prev=results.get(cand.id);if(prev!=null)knownPing=prev.ping;}
+       Net.Result sr;
+       try{int http=port(),socks=port();while(socks==http)socks=port();startCore(cand,http,socks);job.check();sr=Net.quickSpeed(cand,http,knownPing,tasks,job,timer);}
+       catch(InterruptedException e){throw e;}
+       catch(Exception e){sr=new Net.Result(cand.id,REAL,knownPing,0,-1,Net.error(e),System.currentTimeMillis());}
+       finally{stopCore();}
+       job.check();
+       if(sr.error.isEmpty()){
+        synchronized(results){results.put(cand.id,sr);}
+        speedBatch.add(sr);
+       }
+       done++;publish();
+      }
+     }finally{flushResults(store,speedBatch);}
+     best=pickBestCombined(finalists);
+    }
     final String bestId=best.id;
     try{store.transaction(d->d.put("selected",bestId));}catch(Exception ignored){}
     kind=VPN;state="starting";activeProfileId=best.id;activeProfileName=best.name;publish();
@@ -146,12 +170,27 @@ public final class EngineService extends VpnService {
   synchronized(batch){if(batch.isEmpty())return;copy=new ArrayList<>(batch);batch.clear();}
   try{store.transaction(d->{for(Net.Result r:copy)Store.saveResult(d,r);});}catch(Exception ignored){}
  }
- private Profile pickBest(List<Profile> target){
-  Profile best=null;long bestPing=Long.MAX_VALUE;
+ private List<Profile> pickTopCandidates(List<Profile> target,int limit){
+  List<Profile> working=new ArrayList<>();
+  final Map<String,Long> pings=new HashMap<>();
   synchronized(results){
    for(Profile p:target){
     Net.Result r=results.get(p.id);
-    if(r!=null&&r.error.isEmpty()&&r.ping>=0&&r.ping<bestPing){bestPing=r.ping;best=p;}
+    if(r!=null&&r.error.isEmpty()&&r.ping>=0){working.add(p);pings.put(p.id,r.ping);}
+   }
+  }
+  Collections.sort(working,(a,b)->Long.compare(pings.get(a.id),pings.get(b.id)));
+  return working.size()>limit?new ArrayList<>(working.subList(0,limit)):working;
+ }
+ private Profile pickBestCombined(List<Profile> finalists){
+  Profile best=finalists.get(0);double bestScore=-1;
+  synchronized(results){
+   for(Profile p:finalists){
+    Net.Result r=results.get(p.id);
+    if(r!=null&&r.error.isEmpty()&&r.mbps>0){
+     double s=Net.smartScore(r.ping,r.mbps);
+     if(s>bestScore){bestScore=s;best=p;}
+    }
    }
   }
   return best;
@@ -177,8 +216,11 @@ public final class EngineService extends VpnService {
  private void startVpn(Tasks.Job job,Profile p)throws Exception {
   vpnHttp=port();vpnSocks=port();while(vpnSocks==vpnHttp)vpnSocks=port();
   Builder b=new Builder().setSession("Xenet").setMtu(options.mtu).addAddress("172.19.0.2",30).addAddress("fdfe:dcba:9876::2",126).addRoute("0.0.0.0",0).addRoute("::",0).addDnsServer(options.dns);
+  if(Build.VERSION.SDK_INT>=22)b.setUnderlyingNetworks(null);
+  if(Build.VERSION.SDK_INT>=29)b.setMetered(false);
   Set<String> installed=new HashSet<>();installed.add(getPackageName());for(String name:options.packages)try{getPackageManager().getApplicationInfo(name,0);installed.add(name);}catch(android.content.pm.PackageManager.NameNotFoundException ignored){}
-  AppRoutePolicy route=AppRoutePolicy.resolve(options,getPackageName(),installed);for(String name:route.apps){if(route.allow)b.addAllowedApplication(name);else b.addDisallowedApplication(name);}
+  AppRoutePolicy route=AppRoutePolicy.resolve(options,getPackageName(),installed);
+  for(String name:route.apps){try{if(route.allow)b.addAllowedApplication(name);else b.addDisallowedApplication(name);}catch(android.content.pm.PackageManager.NameNotFoundException ignored){}}
   tun=b.establish();if(tun==null)throw new IOException("VPN_PERMISSION");job.check();startCore(p,vpnHttp,vpnSocks);job.check();launchTunnel(job,vpnSocks);
  }
  private void launchTunnel(Tasks.Job job,int socks)throws Exception {
