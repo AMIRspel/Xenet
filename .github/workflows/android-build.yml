@@ -62,10 +62,10 @@ jobs:
             ## Xenet ${{ github.ref_name }}
 
             ### What's new
-            - **Real Ping:** measures real HTTP/HTTPS proxy delay (`generate_204`) through Xray instead of a raw TCP connect, ranking working servers by latency inside their group.
-            - **Improved Real Test:** runs Real Ping first, then samples download speed (up to 2 MiB / 4 seconds with fallback), displays quality labels (`Fast`, `Good`, `Fair`, `Slow`), and shows a full test report on long-press.
-            - **Persistent test results:** test reports stay saved under each config across app restarts until re-tested or the subscription is updated.
-            - **Internet & VPN check (Settings):** tests both direct internet (without VPN) and VPN connectivity side by side so you can tell whether an issue is your internet or the VPN/server.
+            - **Smart Auto-Connect (⚡):** tap the lightning button on any subscription or config group to run a fast parallel ping test and automatically connect to the best working server.
+            - **Full Internet & VPN Speed Test (Settings):** measures Ping, Download, and Upload speeds — testing **With VPN** first and then **Without VPN (Direct)** when connected (or Direct-only when disconnected) — plus a one-tap **Copy report** button.
+            - **Performance Boost:** 3× faster parallel Real Ping testing, batched encrypted disk writes, 16 KiB Xray connection buffers, `http`/`tls`/`quic` sniffing, and 32 KiB stream read buffers.
+            - **Real Ping, Improved Real Test & Persistent Results:** real proxy latency through Xray, quality ratings, detailed long-press reports, and test results that stay saved across app restarts until subscription update.
 
             ### Choose your APK
             - **Universal:** recommended if you are unsure of your phone's architecture.

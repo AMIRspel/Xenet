@@ -116,7 +116,7 @@ public final class Net {
   try(Response r=call.execute()){
    job.check();ping=TimeUnit.NANOSECONDS.toMillis(System.nanoTime()-start);if(r.code()!=200)throw new IOException("HTTP_"+r.code());String ct=r.header("Content-Type","").toLowerCase(Locale.ROOT);if(r.body()==null||!(ct.startsWith("application/octet-stream")||ct.startsWith("binary/octet-stream")||ct.startsWith("application/x-binary")))throw new IOException("RESPONSE");
    bodyStart=System.nanoTime();cutoff=timer.schedule(()->{deadline.set(true);call.cancel();},BODY_MS,TimeUnit.MILLISECONDS);
-   try(InputStream in=r.body().byteStream()){byte[] buf=new byte[16384];while(count<BYTES){job.check();int n=in.read(buf,0,(int)Math.min(buf.length,BYTES-count));if(n<0)break;count+=n;}}
+   try(InputStream in=r.body().byteStream()){byte[] buf=new byte[32768];while(count<BYTES){job.check();int n=in.read(buf,0,(int)Math.min(buf.length,BYTES-count));if(n<0)break;count+=n;}}
    catch(IOException e){job.check();if(!deadline.get())throw e;}
    job.check();long elapsed=System.nanoTime()-bodyStart;double speed=mbps(count,elapsed);return new Result(p.id,EngineService.REAL,ping,count,speed,speed<0?"SHORT_SAMPLE":"",System.currentTimeMillis());
   }catch(InterruptedException e){throw e;}catch(Exception e){job.check();return new Result(p.id,EngineService.REAL,ping,count,-1,error(e),System.currentTimeMillis());}

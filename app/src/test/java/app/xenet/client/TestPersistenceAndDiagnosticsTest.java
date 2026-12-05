@@ -99,4 +99,30 @@ public class TestPersistenceAndDiagnosticsTest {
   assertTrue(NetDiagnostics.diagnose(directOk,vpnOk,true,true,false).title.contains("working"));
   assertTrue(NetDiagnostics.diagnose(directFail,vpnOk,true,true,false).title.contains("VPN works"));
  }
+
+ @Test public void speedReportFormatIncludesVpnDownloadUploadAndDirect()throws Exception {
+  NetDiagnostics.ProbeResult vpn=new NetDiagnostics.ProbeResult(true,true,145,24.5,9.25,"VPN","https://www.gstatic.com/generate_204","","Reachable");
+  NetDiagnostics.ProbeResult direct=new NetDiagnostics.ProbeResult(true,true,38,48.1,16.4,"Wi-Fi","https://cp.cloudflare.com/generate_204","","Reachable");
+  NetDiagnostics.Verdict v=NetDiagnostics.diagnose(direct,vpn,true,true,false);
+  String report=NetDiagnostics.formatReport("1.2","Germany #1",true,vpn,direct,v,1764940000000L);
+  assertTrue(report.contains("Xenet 1.2"));
+  assertTrue(report.contains("[With VPN]"));
+  assertTrue(report.contains("Server: Germany #1"));
+  assertTrue(report.contains("Download: 24.50 Mbps"));
+  assertTrue(report.contains("Upload: 9.25 Mbps"));
+  assertTrue(report.contains("[Without VPN (Direct)]"));
+  assertTrue(report.contains("Download: 48.10 Mbps"));
+  assertTrue(report.contains("Upload: 16.40 Mbps"));
+  // Round-trip ProbeResult JSON with speeds
+  NetDiagnostics.ProbeResult copy=NetDiagnostics.ProbeResult.from(vpn.json());
+  assertEquals(24.5,copy.downloadMbps,0.001);
+  assertEquals(9.25,copy.uploadMbps,0.001);
+ }
+
+ @Test public void coreConfigIncludesPerformancePolicyAndSniffing()throws Exception {
+  JSONObject c=new JSONObject(CoreConfig.build(p("id",""),21001,21002));
+  assertEquals(16,c.getJSONObject("policy").getJSONObject("levels").getJSONObject("0").getInt("bufferSize"));
+  assertTrue(c.getJSONArray("inbounds").getJSONObject(0).getJSONObject("sniffing").getBoolean("enabled"));
+  assertTrue(c.getJSONArray("inbounds").getJSONObject(1).getJSONObject("sniffing").getBoolean("enabled"));
+ }
 }

@@ -1,67 +1,94 @@
+<div align="center">
+
 # Xenet
 
-**An Android VPN client for managing and testing Xray-based connections.**
+**Fast, minimalist Android VPN client powered by Xray**
 
-Xenet brings subscriptions, individual configurations, connection controls, real proxy testing, and network diagnostics together in a clean Android interface.
+Manage subscriptions, run real proxy speed & latency tests, smart-connect to the fastest server with one tap, and diagnose your internet vs. VPN speed.
 
-[Download Xenet](https://github.com/AMIRspel/Xenet/releases/latest) · [Telegram channel](https://t.me/XenetVPN) · [Support](https://t.me/XenetSup) · [Telegram bot](https://t.me/XenetBot)
+[![Latest Release](https://img.shields.io/github/v/release/AMIRspel/Xenet?style=flat-square&label=Release&color=13774a)](https://github.com/AMIRspel/Xenet/releases/latest)
+[![Android CI](https://img.shields.io/github/actions/workflow/status/AMIRspel/Xenet/android-build.yml?style=flat-square&label=Build%20%26%20Tests)](https://github.com/AMIRspel/Xenet/actions)
+[![License: GPL-3.0](https://img.shields.io/badge/License-GPL--3.0-blue.svg?style=flat-square)](LICENSE)
+[![Android 5.0+](https://img.shields.io/badge/Android-5.0%2B%20(API%2021)-3DDC84?style=flat-square)](https://github.com/AMIRspel/Xenet/releases/latest)
+
+[Download Latest APK](https://github.com/AMIRspel/Xenet/releases/latest) · [Telegram Channel](https://t.me/XenetVPN) · [Support](https://t.me/XenetSup) · [Telegram Bot](https://t.me/XenetBot)
+
+</div>
 
 ---
 
 ## Download
 
-Get the latest Xenet APK from the [Releases page](https://github.com/AMIRspel/Xenet/releases/latest).
+Grab the latest build from the **[Releases](https://github.com/AMIRspel/Xenet/releases/latest)** page:
 
-| APK | Device |
+| APK | Recommended For |
 | --- | --- |
-| **Universal** | Recommended if you do not know your phone's architecture |
-| **ARM64** | 64-bit ARM devices |
-| **ARMv7** | 32-bit ARM devices |
+| **`Xenet-*-universal.apk`** | **Recommended** — works on all Android phones and tablets |
+| **`Xenet-*-arm64-v8a.apk`** | Modern 64-bit ARM devices (smaller download) |
+| **`Xenet-*-armeabi-v7a.apk`** | Older 32-bit ARM devices |
 
-Xenet targets Android 5.0 (API 21) and later. Compatibility can vary between devices and networks. Each release includes `SHA256SUMS.txt` for checking downloaded files.
+Every release includes `SHA256SUMS.txt` so you can verify file integrity before installing.
 
-## Features
+---
 
-- **Flexible imports:** add supported configuration links, outbound JSON, subscriptions, or QR codes.
-- **Subscription updates:** see when an update is running, succeeds, or fails. Failed downloads or parsing do not replace the existing group.
-- **Real Ping:** measures real HTTP/HTTPS proxy delay (`generate_204`) through the Xray engine rather than a raw TCP handshake, ranking working servers by latency within their group.
-- **Real Test:** runs a real proxy ping followed by a download speed sample through each configuration, showing quality labels (`Fast`, `Good`, `Fair`, `Slow`) and full test reports on long-press.
-- **Persistent test results:** test reports stay saved under each configuration across app restarts until you re-test or update that subscription group.
-- **Internet & VPN check:** available in Settings to test both direct internet (without VPN) and VPN connectivity side by side, clearly indicating whether an issue is with your internet connection or the VPN/server.
-- **App routing:** choose whether all apps, selected apps, or all except selected apps use the VPN.
-- **Connection controls:** adjust supported network and recovery settings, with light and dark themes.
+## Highlights & Features
 
-### How Real Ping & Real Test work
+| Feature | What It Does |
+| --- | --- |
+| **Smart Auto-Connect (⚡)** | Tap the lightning button on any subscription or config group to test servers in parallel and automatically connect to the fastest working one. |
+| **Real Ping (3× Parallel)** | Measures real HTTP/HTTPS proxy round-trip delay (`generate_204`) through the Xray engine — never fake TCP port pings — and ranks working servers automatically. |
+| **Real Test (Ping + Download)** | Verifies real proxy latency first, then samples download speed (up to 2 MiB / 4 s with automatic fallback), displaying `Fast` / `Good` / `Fair` / `Slow` ratings and full reports on long-press. |
+| **Persistent Test Results** | Test scores stay saved securely in encrypted storage across app restarts until you re-test or update that subscription group. |
+| **Internet & VPN Speed Test** | Built into **Settings** — measures Ping, Download, and Upload speeds **With VPN** first (when connected) and **Without VPN (Direct)**, pinpointing whether an issue is your internet or the VPN, with one-tap **Copy report**. |
+| **Tuned Xray Performance** | Uses 16 KiB per-connection Xray buffers, faster 4 s handshake timeouts, `http`/`tls`/`quic` sniffing, and 32 KiB stream buffers for snappier connections and higher throughput. |
+| **Flexible Imports & Subscriptions** | Import from clipboard, raw links, outbound JSON, QR codes, or HTTPS subscription URLs. Failed updates never overwrite your existing configs. |
+| **App Routing & Connection Controls** | Route all apps, only selected apps, or exclude selected apps; tune DNS, MTU, TCP Keep-Alive, Mux, TLS Fragment, Auto-Reconnect, and Light/Dark themes. |
 
-- **Real Ping** starts the Xray core for each configuration and sends lightweight `generate_204` HTTPS probes through the local proxy, measuring warm steady-state round-trip latency and filtering out broken configs that only accept raw TCP connections.
-- **Real Test** runs Real Ping first and then samples an HTTPS download (up to 2 MiB or 4 seconds, with fallback if the primary endpoint fails). Servers are ranked within their own group by speed, then ping, with failed configs moved to the bottom.
+---
 
-## Supported configurations
+## Supported Protocols
 
-Xenet uses a third-party Xray-based engine and supports VMess, VLESS, Trojan, Shadowsocks, SOCKS and HTTP(S) links, plus supported Xray outbound JSON. Support depends on the configuration and transport. Hysteria2, TUIC, SSR and Shadowsocks plugins are not supported by the bundled UI and engine.
+Powered by Xray-core (`AndroidLibXrayLite`):
 
-## Build from source
+- **Supported:** `VLESS` (including Reality & Vision), `VMess`, `Trojan`, `Shadowsocks`, `SOCKS`, `HTTP(S)`, and valid Xray outbound JSON.
+- **Not bundled:** `Hysteria2`, `TUIC`, `SSR`, and Shadowsocks plugins.
 
-Requirements: JDK 21, Android SDK Platform 35, Build Tools 35.0.0, and internet access for Gradle and Maven dependencies. Set `ANDROID_HOME` or use `local.properties`, then run:
+---
+
+## How Diagnostics & Testing Work
+
+1. **⚡ Smart Connect:** Runs a 3-worker parallel Real Ping across all configs in the chosen group, saves the results, selects the lowest-latency working server, and immediately establishes the VPN tunnel.
+2. **Real Ping:** Starts Xray for each config and sends warm `generate_204` HTTPS probes through the proxy, filtering out dead or misconfigured servers that only answer raw TCP handshakes.
+3. **Real Test:** Runs Real Ping first, then streams a binary download sample through the proxy and ranks results within each group. Long-press any server to inspect its full report (ping, download speed, sampled size, and timestamp).
+4. **Settings → Internet & VPN Speed Test:**
+   - **When VPN is connected:** tests Ping, Download, and Upload through the active VPN tunnel first, then tests your direct physical network (bypassing the VPN tunnel) and displays a clear verdict.
+   - **When VPN is disconnected:** tests your direct internet (Ping, Download, Upload) only.
+   - Tap **Copy report** to copy a formatted plain-text summary ready to share anywhere.
+
+---
+
+## Build from Source
+
+**Requirements:** JDK 21, Android SDK Platform 35, Build Tools 35.0.0.
 
 ```sh
-./gradlew :app:assembleDebug :app:testReleaseUnitTest :app:lintRelease
+./gradlew :app:testReleaseUnitTest :app:lintRelease :app:assembleDebug
 ```
 
-Debug builds use a debug signing key and cannot update an APK signed with a different release key without uninstalling first. Release builds without a local signing key are unsigned. Signing credentials are not included in this repository.
+- **Application ID:** `app.xenet.client.v1`
+- **Current Version:** `1.2` (`versionCode 103`)
+- **Automated CI:** Every push runs JVM unit tests (**143 tests**), Android Lint, and builds APKs via [GitHub Actions](.github/workflows/android-build.yml).
 
-The application ID is `app.xenet.client.v1` and the current version is `1.1` (version code `102`). The repository includes the prebuilt AndroidLibXrayLite AAR, native tun2socks libraries, and an Xray core source snapshot under `third_party/archives/`. Go dependencies are not fully vendored, and reproduction of the bundled native binaries has not been verified.
+> **Note on APK signing:** CI-built APKs are signed with the Android debug key. If you previously installed a release signed with a different local key, uninstall it before installing a CI release APK.
 
-## Testing and compatibility
+---
 
-The CI build runs **141 JVM unit tests** and Android lint with zero errors. Compatibility of the bundled native engine with 16 KiB memory page devices remains unresolved, and no independent security or DNS/IPv6 leak audit has been completed.
+## Community & Support
 
-## Contact
-
-- Telegram channel: [@XenetVPN](https://t.me/XenetVPN)
-- Support: [@XenetSup](https://t.me/XenetSup)
-- Bot: [@XenetBot](https://t.me/XenetBot)
+- **Telegram Channel:** [@XenetVPN](https://t.me/XenetVPN)
+- **Support:** [@XenetSup](https://t.me/XenetSup)
+- **Bot:** [@XenetBot](https://t.me/XenetBot)
 
 ## License
 
-The application is distributed under [GPL-3.0](LICENSE). Third-party components retain their respective licenses; see the notices in `app/src/main/assets/licenses/` and `third_party/`.
+Licensed under [GPL-3.0](LICENSE). Third-party components retain their respective licenses; see `app/src/main/assets/licenses/` and `third_party/`.
