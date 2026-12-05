@@ -1,7 +1,7 @@
 package app.xenet.client;
 import android.content.Context;import android.os.Build;import android.security.KeyPairGeneratorSpec;import android.security.keystore.KeyGenParameterSpec;import android.security.keystore.KeyProperties;import android.util.AtomicFile;
 import javax.crypto.*;import javax.crypto.spec.*;import javax.security.auth.x500.X500Principal;import java.math.BigInteger;import java.security.*;import java.io.*;import java.nio.channels.*;import java.util.*;import org.json.*;
-/** Encrypted atomic store, at most100 profiles; all methods run on IO workers. */
+/** Encrypted atomic store, at most 100 profiles; all methods run on IO workers. */
 public final class Store {
  public static final int LIMIT=100;private final Context context;private final File file,lock;private final AtomicFile atomic;
  public Store(Context c){context=c.getApplicationContext();file=new File(c.getFilesDir(),"profiles.enc");lock=new File(c.getFilesDir(),"profiles.lock");atomic=new AtomicFile(file);}
@@ -14,18 +14,68 @@ public final class Store {
   return new SecretKeySpec(raw,"AES");
  }
  private JSONObject load()throws Exception {
-  if(!file.exists()&&!new java.io.File(file.getPath()+".bak").exists())return new JSONObject().put("profiles",new JSONArray()).put("groups",new JSONArray()).put("selected","");
+  if(!file.exists()&&!new java.io.File(file.getPath()+".bak").exists())return new JSONObject().put("profiles",new JSONArray()).put("groups",new JSONArray()).put("selected","").put("results",new JSONObject());
   byte[] data;try(FileInputStream in=atomic.openRead()){data=read(in,4*1024*1024);}
   if(data.length<29)throw new IOException("STORE_CORRUPT");byte[] nonce=Arrays.copyOfRange(data,0,12);Cipher c=Cipher.getInstance("AES/GCM/NoPadding");c.init(Cipher.DECRYPT_MODE,key(),new GCMParameterSpec(128,nonce));return new JSONObject(new String(c.doFinal(Arrays.copyOfRange(data,12,data.length)),"UTF-8"));
  }
  private void save(JSONObject data)throws Exception {Cipher c=Cipher.getInstance("AES/GCM/NoPadding");c.init(Cipher.ENCRYPT_MODE,key());byte[] iv=c.getIV();if(iv.length!=12)throw new IOException("KEY_IV");byte[] cipher=c.doFinal(data.toString().getBytes("UTF-8"));FileOutputStream out=null;try{out=atomic.startWrite();out.write(iv);out.write(cipher);atomic.finishWrite(out);}catch(Exception e){if(out!=null)atomic.failWrite(out);throw e;}}
  public interface Change {void apply(JSONObject d)throws Exception;}
  public JSONObject transaction(Change change)throws Exception {synchronized(Store.class){try(RandomAccessFile f=new RandomAccessFile(lock,"rw");FileLock l=f.getChannel().lock()){JSONObject d=load();if(change!=null){change.apply(d);validate(d);save(d);}return d;}}}
- static void validate(JSONObject d)throws Exception {new ConnectionOptions(d.optJSONObject("options"));JSONArray a=d.getJSONArray("profiles");if(a.length()>LIMIT)throw new IllegalArgumentException("LIMIT_100");String selected=d.optString("selected");boolean found=false;for(int i=0;i<a.length();i++)if(a.getJSONObject(i).getString("id").equals(selected))found=true;if(!found)d.put("selected",a.length()==0?"":a.getJSONObject(0).getString("id"));if(d.toString().getBytes("UTF-8").length>4*1024*1024-28)throw new IllegalArgumentException("STORE_TOO_LARGE");}
+ static void validate(JSONObject d)throws Exception {
+  new ConnectionOptions(d.optJSONObject("options"));
+  JSONArray a=d.getJSONArray("profiles");
+  if(a.length()>LIMIT)throw new IllegalArgumentException("LIMIT_100");
+  String selected=d.optString("selected");
+  boolean found=false;
+  Set<String> validIds=new HashSet<>();
+  for(int i=0;i<a.length();i++){
+   String pid=a.getJSONObject(i).getString("id");
+   validIds.add(pid);
+   if(pid.equals(selected))found=true;
+  }
+  if(!found)d.put("selected",a.length()==0?"":a.getJSONObject(0).getString("id"));
+  JSONObject res=d.optJSONObject("results");
+  if(res!=null){
+   List<String> stale=new ArrayList<>();
+   Iterator<String> it=res.keys();
+   while(it.hasNext()){String k=it.next();if(!validIds.contains(k)||res.optJSONObject(k)==null)stale.add(k);}
+   for(String k:stale)res.remove(k);
+  }
+  if(d.toString().getBytes("UTF-8").length>4*1024*1024-28)throw new IllegalArgumentException("STORE_TOO_LARGE");
+ }
  public static void append(JSONObject d,List<Profile> rows)throws Exception {JSONArray a=d.getJSONArray("profiles");if(a.length()+rows.size()>LIMIT)throw new IllegalArgumentException("LIMIT_100");for(Profile p:rows)a.put(p.json());}
  public static void replaceGroup(JSONObject d,String id,String name,String url,List<Profile> rows)throws Exception {
-  JSONArray kept=new JSONArray(),old=d.getJSONArray("profiles");for(int i=0;i<old.length();i++)if(!id.equals(old.getJSONObject(i).optString("group")))kept.put(old.getJSONObject(i));if(kept.length()+rows.size()>LIMIT)throw new IllegalArgumentException("LIMIT_100");for(Profile p:Catalog.retainIds(old,id,rows))kept.put(p.json());
+  JSONArray kept=new JSONArray(),old=d.getJSONArray("profiles");
+  Set<String> clearedIds=new HashSet<>();
+  for(int i=0;i<old.length();i++){
+   JSONObject item=old.getJSONObject(i);
+   if(id.equals(item.optString("group")))clearedIds.add(item.optString("id"));
+   else kept.put(item);
+  }
+  if(kept.length()+rows.size()>LIMIT)throw new IllegalArgumentException("LIMIT_100");
+  List<Profile> retained=Catalog.retainIds(old,id,rows);
+  for(Profile p:retained){clearedIds.add(p.id);kept.put(p.json());}
+  clearResults(d,clearedIds);
   JSONArray groups=new JSONArray(),g=d.getJSONArray("groups");JSONObject replacement=new JSONObject().put("id",id).put("name",name).put("url",url);boolean replaced=false;for(int i=0;i<g.length();i++){if(id.equals(g.getJSONObject(i).getString("id"))){groups.put(replacement);replaced=true;}else groups.put(g.getJSONObject(i));}if(!replaced)groups.put(replacement);d.put("profiles",kept).put("groups",groups);
+ }
+ public static void saveResult(JSONObject d,Net.Result r)throws Exception {
+  if(r==null||r.id==null||r.id.isEmpty())return;
+  JSONObject res=d.optJSONObject("results");
+  if(res==null){res=new JSONObject();d.put("results",res);}
+  res.put(r.id,r.json());
+ }
+ public static void clearResults(JSONObject d,Collection<String> ids){
+  JSONObject res=d.optJSONObject("results");
+  if(res==null||ids==null)return;
+  for(String id:ids)if(id!=null)res.remove(id);
+ }
+ public static Map<String,JSONObject> resultsMap(JSONObject d){
+  Map<String,JSONObject> out=new LinkedHashMap<>();
+  JSONObject res=d==null?null:d.optJSONObject("results");
+  if(res==null)return out;
+  Iterator<String> it=res.keys();
+  while(it.hasNext()){String k=it.next();JSONObject v=res.optJSONObject(k);if(v!=null)out.put(k,v);}
+  return out;
  }
  public static List<Profile> profiles(JSONObject d)throws Exception {List<Profile> out=new ArrayList<>();JSONArray a=d.getJSONArray("profiles");for(int i=0;i<a.length();i++)out.add(Profile.from(a.getJSONObject(i)));return out;}
  static byte[] read(File f,int max)throws Exception{try(FileInputStream in=new FileInputStream(f)){return read(in,max);}}

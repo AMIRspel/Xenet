@@ -1,0 +1,102 @@
+package app.xenet.client;
+import org.junit.*;import static org.junit.Assert.*;import java.io.*;import java.net.*;import java.util.*;import java.util.concurrent.*;import org.json.*;
+public class TestPersistenceAndDiagnosticsTest {
+ Profile p(String id,String group)throws Exception {return new Profile(id,group,id,"example.com",443,"vless","[{\"protocol\":\"vless\"}]");}
+ JSONObject data()throws Exception{return Parser.obj("profiles",new JSONArray(),"groups",new JSONArray(),"selected","","results",new JSONObject());}
+
+ @Test public void realPingRanksByLowestLatencyAfterRealTest()throws Exception {
+  Profile speed=p("speed","g"),fastPing=p("fast","g"),slowPing=p("slow","g"),untested=p("untested","g"),failed=p("failed","g");
+  Map<String,JSONObject> res=new HashMap<>();
+  res.put("speed",Parser.obj("id","speed","kind","real","ping",180,"mbps",12.5,"bytes",2097152,"error",""));
+  res.put("fast",Parser.obj("id","fast","kind","ping","ping",90,"mbps",-1,"bytes",0,"error",""));
+  res.put("slow",Parser.obj("id","slow","kind","ping","ping",320,"mbps",-1,"bytes",0,"error",""));
+  res.put("failed",Parser.obj("id","failed","kind","ping","ping",-1,"mbps",-1,"bytes",0,"error","TIMEOUT"));
+  List<Profile> sorted=SpeedRanker.sort(Arrays.asList(failed,untested,slowPing,fastPing,speed),res);
+  assertEquals("speed",sorted.get(0).id);
+  assertEquals("fast",sorted.get(1).id);
+  assertEquals("slow",sorted.get(2).id);
+  assertEquals("untested",sorted.get(3).id);
+  assertEquals("failed",sorted.get(4).id);
+ }
+
+ @Test public void qualityLabelsCoverSpeedAndPing()throws Exception {
+  assertEquals("Fast",SpeedRanker.qualityLabel(Parser.obj("mbps",20.0,"ping",120,"error","")));
+  assertEquals("Good",SpeedRanker.qualityLabel(Parser.obj("mbps",7.5,"ping",200,"error","")));
+  assertEquals("Fair",SpeedRanker.qualityLabel(Parser.obj("mbps",2.0,"ping",300,"error","")));
+  assertEquals("Slow",SpeedRanker.qualityLabel(Parser.obj("mbps",0.5,"ping",300,"error","")));
+  assertEquals("Fast",SpeedRanker.qualityLabel(Parser.obj("mbps",-1,"ping",110,"error","")));
+  assertEquals("Good",SpeedRanker.qualityLabel(Parser.obj("mbps",-1,"ping",280,"error","")));
+  assertEquals("Fair",SpeedRanker.qualityLabel(Parser.obj("mbps",-1,"ping",600,"error","")));
+  assertEquals("Slow",SpeedRanker.qualityLabel(Parser.obj("mbps",-1,"ping",950,"error","")));
+  assertEquals("",SpeedRanker.qualityLabel(Parser.obj("mbps",-1,"ping",-1,"error","TIMEOUT")));
+ }
+
+ @Test public void persistedResultsSurviveAndClearOnlyOnUpdatedSubscription()throws Exception {
+  JSONObject d=data();
+  Store.append(d,Collections.singletonList(p("manual1","")));
+  Store.replaceGroup(d,"g1","Sub 1","https://example.test/1",Collections.singletonList(p("sub1","g1")));
+  Store.replaceGroup(d,"g2","Sub 2","https://example.test/2",Collections.singletonList(p("sub2","g2")));
+  Store.saveResult(d,new Net.Result("manual1","ping",85,0,-1,"",1000L));
+  Store.saveResult(d,new Net.Result("sub1","real",140,2097152,18.2,"",2000L));
+  Store.saveResult(d,new Net.Result("sub2","ping",210,0,-1,"",3000L));
+  Store.validate(d);
+  assertEquals(3,Store.resultsMap(d).size());
+  // Updating Sub 1 clears Sub 1's cached results even when ID is retained, keeping manual1 and sub2.
+  Store.replaceGroup(d,"g1","Sub 1","https://example.test/1",Collections.singletonList(p("sub1-new","g1")));
+  Store.validate(d);
+  Map<String,JSONObject> after=Store.resultsMap(d);
+  assertFalse(after.containsKey("sub1"));
+  assertTrue(after.containsKey("manual1"));
+  assertTrue(after.containsKey("sub2"));
+  assertEquals(85,after.get("manual1").getLong("ping"));
+ }
+
+ @Test public void validatePrunesDeletedProfileResults()throws Exception {
+  JSONObject d=data();
+  Store.append(d,Arrays.asList(p("a",""),p("b","")));
+  Store.saveResult(d,new Net.Result("a","ping",50,0,-1,"",1000L));
+  Store.saveResult(d,new Net.Result("b","ping",70,0,-1,"",1000L));
+  Catalog.deleteProfile(d,"a");
+  Store.validate(d);
+  Map<String,JSONObject> map=Store.resultsMap(d);
+  assertFalse(map.containsKey("a"));
+  assertTrue(map.containsKey("b"));
+ }
+
+ @Test public void realPingProxyChecksHttpStatus()throws Exception {
+  ServerSocket server=new ServerSocket(0,8,InetAddress.getByName("127.0.0.1"));
+  ExecutorService net=Executors.newCachedThreadPool(),closer=Executors.newCachedThreadPool();
+  try {
+   net.submit(()->{
+    for(int i=0;i<2;i++)try(Socket s=server.accept()){
+     s.setSoTimeout(3000);
+     BufferedReader in=new BufferedReader(new InputStreamReader(s.getInputStream()));
+     String l;while((l=in.readLine())!=null&&!l.isEmpty()){}
+     s.getOutputStream().write("HTTP/1.1 204 No Content\r\nContent-Length: 0\r\nConnection: close\r\n\r\n".getBytes("US-ASCII"));
+     s.getOutputStream().flush();
+    }catch(Exception ignored){break;}
+   });
+   Tasks tasks=new Tasks(closer);
+   Net.Result ok=Net.pingAt(p("x",""),server.getLocalPort(),2000,tasks,tasks.begin("ping"),"http://sample.invalid/generate_204");
+   assertEquals("",ok.error);
+   assertTrue(ok.ping>=1);
+   assertEquals("ping",ok.kind);
+  } finally {
+   server.close();net.shutdownNow();closer.shutdownNow();
+  }
+ }
+
+ @Test public void diagnosticsVerdictsIsolateInternetVsVpn() {
+  NetDiagnostics.ProbeResult offline=new NetDiagnostics.ProbeResult(true,false,-1,"Offline","","OFFLINE","");
+  NetDiagnostics.ProbeResult directOk=new NetDiagnostics.ProbeResult(true,true,42,"Wi-Fi","https://cp.cloudflare.com/generate_204","","Reachable");
+  NetDiagnostics.ProbeResult directFail=new NetDiagnostics.ProbeResult(true,false,-1,"Wi-Fi","","TIMEOUT","");
+  NetDiagnostics.ProbeResult vpnOk=new NetDiagnostics.ProbeResult(true,true,155,"VPN","https://www.gstatic.com/generate_204","","Reachable");
+  NetDiagnostics.ProbeResult vpnFail=new NetDiagnostics.ProbeResult(true,false,-1,"VPN","","TIMEOUT","");
+
+  assertTrue(NetDiagnostics.diagnose(offline,vpnFail,false,true,false).title.contains("No internet"));
+  assertTrue(NetDiagnostics.diagnose(directFail,vpnFail,true,true,false).title.contains("your internet"));
+  assertTrue(NetDiagnostics.diagnose(directOk,vpnFail,true,true,false).title.contains("VPN"));
+  assertTrue(NetDiagnostics.diagnose(directOk,vpnOk,true,true,false).title.contains("working"));
+  assertTrue(NetDiagnostics.diagnose(directFail,vpnOk,true,true,false).title.contains("VPN works"));
+ }
+}
