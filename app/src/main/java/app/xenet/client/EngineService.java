@@ -96,16 +96,18 @@ public final class EngineService extends VpnService {
  }
  private void runVpnLoop(Tasks.Job job,Profile p)throws Exception {
   activeProfileId=p.id;activeProfileName=p.name;watchNetworks();startVpn(job,p);job.check();state="connected";publish();
-  long seen=networkVersion,stable=SystemClock.elapsedRealtime();int attempts=0;
+  long seen=networkVersion,stable=SystemClock.elapsedRealtime();int attempts=0,offlineTicks=0;
   while(!job.cancelled.get()){
    job.check();
    boolean manual=reconnectGate.take();
-   boolean offline=!physicalNetwork();
+   if(!physicalNetwork())offlineTicks++;else offlineTicks=0;
+   boolean offline=offlineTicks>=4;
    boolean failed=tunnelProcess==null||!alive(tunnelProcess)||core==null||!core.getIsRunning();
    long now=SystemClock.elapsedRealtime();
    boolean changed=networkVersion!=seen&&RetryPolicy.settled(now,lastNetworkChange);
    if(offline&&options.reconnect){
-    // Internet dropped (e.g. phone call or signal loss): cleanly stop config until internet returns.
+    // Internet genuinely dropped for 2s+ (e.g. phone call or signal loss): cleanly pause until internet returns.
+    offlineTicks=0;
     stopNativeOnly();
     state="waiting_network";publish();
     while(!physicalNetwork()){pause(job,800);}
@@ -113,16 +115,17 @@ public final class EngineService extends VpnService {
     attempts=0;
     state="reconnecting";publish();
     boolean restored=false;
+    int maxRetries=Math.max(options.retryCount,5);
     while(!restored){
      job.check();
      if(!physicalNetwork()){state="waiting_network";publish();while(!physicalNetwork()){pause(job,800);}pause(job,1500);state="reconnecting";publish();attempts=0;}
-     int delay=RetryPolicy.delayMillis(++attempts,options.retryCount,options.retryDelay);
+     int delay=RetryPolicy.delayMillis(++attempts,maxRetries,options.retryDelay);
      if(delay<0)throw new IOException("RECONNECT_FAILED");
      if(attempts>1)pause(job,delay);
      job.check();
-     try{stopNativeOnly();startCore(p,vpnHttp,vpnSocks);job.check();launchTunnel(job,vpnSocks);restored=true;}
+     try{reconnectNative(job,p);restored=true;}
      catch(InterruptedException stop){throw stop;}
-     catch(Exception retry){if(attempts>=options.retryCount)throw new IOException("RECONNECT_FAILED");}
+     catch(Exception retry){if(attempts>=maxRetries)throw new IOException("RECONNECT_FAILED");}
     }
     job.check();seen=networkVersion;stable=SystemClock.elapsedRealtime();state="connected";publish();
     continue;
@@ -139,7 +142,7 @@ public final class EngineService extends VpnService {
      if(delay<0)throw new IOException("RECONNECT_FAILED");
      if(!(manual&&attempts==1)&&attempts>1)pause(job,delay);
      job.check();
-     try{stopNativeOnly();startCore(p,vpnHttp,vpnSocks);job.check();launchTunnel(job,vpnSocks);restored=true;}
+     try{reconnectNative(job,p);restored=true;}
      catch(InterruptedException stop){throw stop;}
      catch(Exception retry){if(attempts>=options.retryCount)throw new IOException("RECONNECT_FAILED");}
     }
@@ -147,6 +150,13 @@ public final class EngineService extends VpnService {
    }
    pause(job,500);
   }
+ }
+ private void reconnectNative(Tasks.Job job,Profile p)throws Exception {
+  stopNativeOnly();
+  vpnHttp=port();vpnSocks=port();while(vpnSocks==vpnHttp)vpnSocks=port();
+  startCore(p,vpnHttp,vpnSocks);
+  job.check();
+  launchTunnel(job,vpnSocks);
  }
  private void runParallelPing(Tasks.Job job,List<Profile> target,Store store)throws Exception {
   state="testing";done=0;total=target.size();publish();
@@ -250,11 +260,26 @@ public final class EngineService extends VpnService {
   // Last resort: kill only :engine if native cleanup remains stuck. UI process survives.
   main.postDelayed(()->{if(tasks.requiresReset(j)){java.lang.Process p=tunnelProcess;if(p!=null)p.destroy();try{if(tun!=null)tun.close();}catch(Exception ignored){}stopForeground(true);android.os.Process.killProcess(android.os.Process.myPid());}},3000);
  }
- private void stopNativeOnly(){java.lang.Process p=tunnelProcess;tunnelProcess=null;if(p!=null)p.destroy();stopCore();stopProbeCores();}
+ private void stopNativeOnly(){java.lang.Process p=tunnelProcess;tunnelProcess=null;if(p!=null){p.destroy();try{if(Build.VERSION.SDK_INT>=26)p.waitFor(250,TimeUnit.MILLISECONDS);else Thread.sleep(80);}catch(Exception ignored){}}stopCore();stopProbeCores();}
  private void cleanup(){reconnectGate.clear();if(watcher!=null)try{((ConnectivityManager)getSystemService(CONNECTIVITY_SERVICE)).unregisterNetworkCallback(watcher);}catch(Exception ignored){}watcher=null;stopNativeOnly();try{if(tun!=null)tun.close();}catch(Exception ignored){}tun=null;activeProfileId="";activeProfileName="";}
  private void pause(Tasks.Job job,int ms)throws InterruptedException{long end=SystemClock.elapsedRealtime()+ms;while(SystemClock.elapsedRealtime()<end){job.check();Thread.sleep(Math.min(100,Math.max(1,end-SystemClock.elapsedRealtime())));}job.check();}
  private boolean physicalNetwork(){ConnectivityManager cm=(ConnectivityManager)getSystemService(CONNECTIVITY_SERVICE);for(Network n:cm.getAllNetworks()){NetworkCapabilities c=cm.getNetworkCapabilities(n);if(c!=null&&c.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)&&!c.hasTransport(NetworkCapabilities.TRANSPORT_VPN))return true;}return false;}
- private void watchNetworks(){ConnectivityManager cm=(ConnectivityManager)getSystemService(CONNECTIVITY_SERVICE);watcher=new ConnectivityManager.NetworkCallback(){private void changed(){lastNetworkChange=SystemClock.elapsedRealtime();networkVersion++;}public void onAvailable(Network n){changed();}public void onLost(Network n){changed();}public void onCapabilitiesChanged(Network n,NetworkCapabilities c){changed();}};try{cm.registerNetworkCallback(new NetworkRequest.Builder().addCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET).addCapability(NetworkCapabilities.NET_CAPABILITY_NOT_VPN).build(),watcher);}catch(Exception ignored){watcher=null;}}
+ private void watchNetworks(){
+  ConnectivityManager cm=(ConnectivityManager)getSystemService(CONNECTIVITY_SERVICE);
+  watcher=new ConnectivityManager.NetworkCallback(){
+   private String activeNet="";
+   public void onAvailable(Network n){
+    String id=String.valueOf(n);
+    if(activeNet.isEmpty()){activeNet=id;return;}
+    if(!activeNet.equals(id)){activeNet=id;lastNetworkChange=SystemClock.elapsedRealtime();networkVersion++;}
+   }
+   public void onLost(Network n){
+    String id=String.valueOf(n);
+    if(activeNet.equals(id)){activeNet="";lastNetworkChange=SystemClock.elapsedRealtime();networkVersion++;}
+   }
+  };
+  try{cm.registerNetworkCallback(new NetworkRequest.Builder().addCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET).addCapability(NetworkCapabilities.NET_CAPABILITY_NOT_VPN).build(),watcher);}catch(Exception ignored){watcher=null;}
+ }
  private void foreground(){NotificationManager nm=(NotificationManager)getSystemService(NOTIFICATION_SERVICE);if(Build.VERSION.SDK_INT>=26){NotificationChannel ch=new NotificationChannel("xenet_engine","Xenet",NotificationManager.IMPORTANCE_LOW);ch.setSound(null,null);nm.createNotificationChannel(ch);}Intent open=new Intent(this,MainActivity.class);int flags=PendingIntent.FLAG_UPDATE_CURRENT|(Build.VERSION.SDK_INT>=23?PendingIntent.FLAG_IMMUTABLE:0);
   PendingIntent content=PendingIntent.getActivity(this,1,open,flags),stop=PendingIntent.getService(this,2,new Intent(this,EngineService.class).setAction(STOP),flags),reconnect=PendingIntent.getService(this,3,new Intent(this,EngineService.class).setAction(RECONNECT),flags);
   boolean connected=state.equals("connected")&&VPN.equals(kind);String label=state.equals("stopping")?"Stopping…":state.equals("waiting_network")?"Paused (No internet)":state.equals("reconnecting")?"Reconnecting…":state.equals("starting")?"Connecting…":connected?"Connected":DIAG.equals(kind)?"Checking VPN…":SMART.equals(kind)?"Finding fastest server ("+done+"/"+total+")":"Testing "+done+" / "+total;

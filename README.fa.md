@@ -75,7 +75,7 @@
 ```
 
 - **شناسه برنامه:** `app.xenet.client.v1`
-- **نسخه فعلی:** `1.5` (`versionCode 106`)
+- **نسخه فعلی:** `1.6` (`versionCode 107`)
 - **تست و انتشار خودکار:** با هر تغییر روی مخزن، **۱۴۴ تست واحد** و Android Lint از طریق [GitHub Actions](.github/workflows/android-build.yml) اجرا می‌شود.
 
 ---
