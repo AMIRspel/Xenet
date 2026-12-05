@@ -4,7 +4,7 @@ import android.Manifest;import android.app.*;import android.os.*;import android.
 public final class MainActivity extends Activity {
  private final ExecutorService io=Executors.newSingleThreadExecutor();private final Handler main=new Handler(Looper.getMainLooper());
  private final Map<String,Typeface> fonts=new HashMap<>();private final Set<String> collapsed=new HashSet<>();private final Map<String,JSONObject> results=new HashMap<>();private final List<Row> rows=new ArrayList<>();private List<Profile> profiles=new ArrayList<>();private JSONObject data;
- private int scrollState,diagSeq;private boolean pendingRebuild,diagVpnConnected,diagOtherVpn,diagRunning;private long diagTimestamp;private LinearLayout root,diagBody;private InlineNotice homeNotice,sheetNotice;private Dialog currentSheet,diagDialog;private ScrollView sheetScroll;private ListView list;private TextView status,helper,activeLabel;private Power power;private Adapter adapter;private View sectionBlock;private int ink,paper,card,muted,line;private boolean dark,bound,working;private String state="idle",kind="",lastError="",pendingProfile="",pendingSmartScope="",pendingApplyProfile="",updating="",activeName="",diagServerName="",diagStage="";private int done,total,subscriptionProxyPort;private Messenger remote;private Runnable afterPermission;private NetDiagnostics.ProbeResult diagDirect,diagVpn;
+ private int scrollState;private boolean pendingRebuild;private LinearLayout root;private InlineNotice homeNotice,sheetNotice;private Dialog currentSheet;private ScrollView sheetScroll;private ListView list;private TextView status,helper,activeLabel;private Power power;private Adapter adapter;private View sectionBlock;private int ink,paper,card,muted,line;private boolean dark,bound,working;private String state="idle",kind="",lastError="",pendingProfile="",pendingSmartScope="",pendingApplyProfile="",updating="",activeName="";private int done,total,subscriptionProxyPort;private Messenger remote;private Runnable afterPermission;
  private final Messenger receiver=new Messenger(new Handler(Looper.getMainLooper(),m->{if(m.what==EngineService.STATE){Bundle b=m.getData();state=b.getString("state","idle");activeName=b.getString("activeProfileName","");String activeId=b.getString("activeProfileId","");if(data!=null&&!activeId.isEmpty()&&EngineService.VPN.equals(b.getString("kind",""))){try{data.put("selected",activeId);}catch(Exception ignored){}}String next=b.getString("kind","");if(!next.isEmpty())kind=next;done=b.getInt("done");total=b.getInt("total");subscriptionProxyPort=b.getInt("subscriptionProxyPort");String e=b.getString("error","");lastError=e.equals("CANCELLED")||e.equals("BUSY")||EngineService.DIAG.equals(kind)?"":e;try{JSONArray a=new JSONArray(b.getString("results","[]"));for(int i=0;i<a.length();i++){JSONObject r=a.getJSONObject(i);results.put(r.getString("id"),r);}}catch(Exception ignored){}if(state.equals("idle")&&!pendingApplyProfile.isEmpty()){String reconnectId=pendingApplyProfile;pendingApplyProfile="";command(EngineService.VPN,reconnectId,"");}rebuild(true);updateStatus();}return true;}));
  private final SubscriptionJob.Listener subscriptionListener=this::subscriptionChanged;
  private final ServiceConnection connection=new ServiceConnection(){public void onServiceConnected(ComponentName n,IBinder b){remote=new Messenger(b);try{Message m=Message.obtain(null,EngineService.REGISTER);m.replyTo=receiver;remote.send(m);}catch(Exception ignored){}}public void onServiceDisconnected(ComponentName n){remote=null;state="idle";lastError="ENGINE_RESET";updateStatus();}};
@@ -35,7 +35,7 @@ public final class MainActivity extends Activity {
   homeNotice=new InlineNotice(this,ink,card,line,face(false),true);add(root,homeNotice,-1,-2,0);
   LinearLayout dock=col();dock.setPadding(dp(20),dp(10),dp(20),dp(8));add(dock,button("Add Config",R.drawable.ic_server,true,this::addMenu),-1,56,0);gap(dock,8);LinearLayout contacts=row();String[] ids={"XenetVPN","XenetBot","XenetSup"},labels={"Channel","Bot","Support"};int[] icons={R.drawable.ic_channel,R.drawable.ic_bot,R.drawable.ic_support};for(int j=0;j<3;j++){final String id=ids[j];LinearLayout cell=row();cell.setGravity(Gravity.CENTER);cell.setContentDescription(labels[j]+" · @"+id);add(cell,icon(icons[j],muted),18,18,0);add(cell,new View(this),6,1,0);TextView label=text(labels[j],14,true,muted);label.setGravity(Gravity.CENTER);label.setMaxLines(2);add(cell,label,0,-2,1);tap(cell,12,()->openContact(id));add(contacts,cell,0,44,1);}add(dock,contacts,-1,44,0);add(root,dock,-1,-2,0);rebuild(false);updateStatus();if(SubscriptionJob.running())subscriptionBanner(SubscriptionFeedback.running());
  }
- private void updateStatus(){if(status==null)return;String title="Ready to connect",hint=profiles.isEmpty()?"Add a config to get started.":"Select a server, then tap Connect.";switch(state){case "connected":title="You're connected";hint="Tap the button to disconnect.";break;case "reconnecting":title="Reconnecting…";hint="Keeping the tunnel open while the network recovers.";break;case "starting":title=kind.equals(EngineService.VPN)?"Connecting…":kind.equals(EngineService.SMART)?"Finding best server…":kind.equals(EngineService.DIAG)?"Checking VPN…":"Preparing test…";hint="Tap again to cancel.";break;case "testing":title=kind.equals(EngineService.SMART)?"Finding best server…":kind.equals(EngineService.DIAG)?"Checking VPN…":"Testing your servers";hint=kind.equals(EngineService.DIAG)?"Verifying connection through your selected server":done+" of "+total+" checked · tap to stop";break;case "stopping":title="Stopping…";hint="Please wait a moment.";break;}
+ private void updateStatus(){if(status==null)return;String title="Ready to connect",hint=profiles.isEmpty()?"Add a config to get started.":"Select a server, then tap Connect.";switch(state){case "connected":title="You're connected";hint="Tap the button to disconnect.";break;case "waiting_network":title="Waiting for internet…";hint="Paused while offline — will reconnect automatically.";break;case "reconnecting":title="Reconnecting…";hint="Keeping the tunnel open while the network recovers.";break;case "starting":title=kind.equals(EngineService.VPN)?"Connecting…":kind.equals(EngineService.SMART)?"Testing for fastest server…":kind.equals(EngineService.DIAG)?"Checking VPN…":"Preparing test…";hint="Tap again to cancel.";break;case "testing":title=kind.equals(EngineService.SMART)?"Testing for fastest server…":kind.equals(EngineService.DIAG)?"Checking VPN…":"Testing your servers";hint=kind.equals(EngineService.DIAG)?"Verifying connection through your selected server":done+" of "+total+" checked · tap to stop";break;case "stopping":title="Stopping…";hint="Please wait a moment.";break;}
   if(state.equals("idle")&&!lastError.isEmpty()){title="Something needs attention";hint=message(lastError);}status.setText(title);helper.setText(hint);activeLabel.setVisibility((state.equals("connected")||state.equals("reconnecting"))&&!activeName.isEmpty()?View.VISIBLE:View.GONE);activeLabel.setText((state.equals("reconnecting")?"Reconnecting to: ":"Connected to: ")+activeName);sectionBlock.setVisibility(profiles.isEmpty()?View.GONE:View.VISIBLE);power.stateChanged();power.setContentDescription(busy()?"Stop connection or test":"Connect VPN");}
  private interface Edit {void apply(JSONObject d)throws Exception;}
  private void load(){io.execute(()->{try{JSONObject d=new Store(this).transaction(null);apply(d);}catch(Exception e){showError(e);}});}
@@ -183,132 +183,16 @@ public final class MainActivity extends Activity {
   command(EngineService.SMART,"",scope);
  }
  private void openDiagnostics(){
-  Dialog d=sheet("Internet & VPN speed test",(b,dialog)->{
-   diagDialog=dialog;
-   diagBody=col();
-   add(b,diagBody,-1,-2,0);
-  });
-  d.setOnDismissListener(ignored->{
-   if(currentSheet==d){currentSheet=null;sheetNotice=null;sheetScroll=null;}
-   if(diagDialog==d){diagDialog=null;diagBody=null;diagSeq++;diagRunning=false;}
-  });
-  runDiagnostics();
- }
- private void runDiagnostics(){
-  if(diagBody==null||diagDialog==null||!diagDialog.isShowing())return;
-  final int seq=++diagSeq;
-  diagDirect=null;diagVpn=null;diagRunning=true;diagTimestamp=System.currentTimeMillis();
-  diagVpnConnected=state.equals("connected")&&subscriptionProxyPort>0;
-  final int activePort=diagVpnConnected?subscriptionProxyPort:0;
-  diagServerName=diagVpnConnected&&!activeName.isEmpty()?activeName:"";
-  diagOtherVpn=NetDiagnostics.hasOtherVpn(this,diagVpnConnected);
-  diagStage=diagVpnConnected?"Step 1/2: Testing speed with VPN (ping, download, upload)…":"Testing your direct internet speed (ping, download, upload)…";
-  renderDiagnostics();
-  io.execute(()->{
-   if(diagVpnConnected){
-    NetDiagnostics.ProbeResult vpn=NetDiagnostics.probeProxyFull(activePort,5000);
-    main.post(()->{
-     if(isDestroyed()||seq!=diagSeq)return;
-     diagVpn=vpn;
-     diagStage="Step 2/2: Testing your real internet without VPN (ping, download, upload)…";
-     renderDiagnostics();
-    });
-    NetDiagnostics.ProbeResult direct=NetDiagnostics.probeDirectFull(this,4500);
-    main.post(()->{
-     if(isDestroyed()||seq!=diagSeq)return;
-     diagDirect=direct;diagRunning=false;diagTimestamp=System.currentTimeMillis();
-     renderDiagnostics();
-    });
-   }else{
-    NetDiagnostics.ProbeResult direct=NetDiagnostics.probeDirectFull(this,4500);
-    main.post(()->{
-     if(isDestroyed()||seq!=diagSeq)return;
-     diagDirect=direct;
-     diagVpn=new NetDiagnostics.ProbeResult(false,false,-1,"VPN","","","VPN is not connected.");
-     diagRunning=false;diagTimestamp=System.currentTimeMillis();
-     renderDiagnostics();
-    });
-   }
-  });
- }
- private String speedDetail(NetDiagnostics.ProbeResult r,String prefix){
-  StringBuilder sb=new StringBuilder();
-  if(prefix!=null&&!prefix.isEmpty())sb.append(prefix).append("\n");
-  if(!r.isp.isEmpty())sb.append("Route: ").append(r.isp).append("\n");
-  if(!r.ip.isEmpty())sb.append("IP: ").append(r.ip).append("\n");
-  sb.append("Status: ").append(r.ok?"Working":"Failed ("+shortError(r.error)+")");
-  if(r.latencyMs>=0)sb.append("\nPing: ").append(r.latencyMs).append(" ms").append(r.jitterMs>=0?" (jitter "+r.jitterMs+" ms)":"");
-  if(r.ok){
-   sb.append("\nDownload: ").append(r.downloadMbps>=0?String.format(Locale.US,"%.2f Mbps",r.downloadMbps):"Failed");
-   sb.append("\nUpload: ").append(r.uploadMbps>=0?String.format(Locale.US,"%.2f Mbps",r.uploadMbps):"Failed");
-   if(!r.detail.isEmpty()&&!r.detail.equals("Reachable"))sb.append("\n").append(r.detail);
-  }
-  return sb.toString();
- }
- private LinearLayout diagCard(String heading,String badge,String detail){
-  LinearLayout box=col();
-  box.setPadding(dp(16),dp(14),dp(16),dp(14));
-  box.setBackground(outlined(card,line,16));
-  LinearLayout top=row();
-  add(top,text(heading,15,true,ink),0,-2,1);
-  if(!badge.isEmpty())add(top,text(badge,14,true,muted),-2,-2,0);
-  add(box,top,-1,-2,0);
-  if(!detail.isEmpty()){gap(box,6);add(box,text(detail,14,false,muted),-1,-2,0);}
-  return box;
- }
- private void renderDiagnostics(){
-  if(diagBody==null||diagDialog==null||!diagDialog.isShowing())return;
-  diagBody.removeAllViews();
-  NetDiagnostics.Verdict v=null;
-  if(diagRunning){
-   add(diagBody,diagCard("Testing connection…","",diagStage),-1,-2,0);
-   gap(diagBody,12);
-  }else{
-   v=NetDiagnostics.diagnose(diagDirect,diagVpn,diagVpnConnected,false,diagOtherVpn);
-   LinearLayout verdict=col();
-   verdict.setPadding(dp(16),dp(14),dp(16),dp(14));
-   verdict.setBackground(outlined(dark?0xff242b34:0xffedf1f7,line,16));
-   add(verdict,text(v.title,16,true,ink),-1,-2,0);
-   gap(verdict,6);
-   add(verdict,text(v.summary,14,false,muted),-1,-2,0);
-   add(diagBody,verdict,-1,-2,0);
-   gap(diagBody,12);
-  }
-  if(diagVpnConnected&&diagVpn!=null&&diagVpn.tested){
-   String badge=diagVpn.ok?(diagVpn.latencyMs+" ms"):shortError(diagVpn.error);
-   String prefix=diagServerName.isEmpty()?"":"Server: "+diagServerName;
-   add(diagBody,diagCard("With VPN",badge,speedDetail(diagVpn,prefix)),-1,-2,0);
-   gap(diagBody,10);
-  }
-  if(diagDirect!=null){
-   String badge=diagDirect.ok?(diagDirect.latencyMs+" ms"):shortError(diagDirect.error);
-   add(diagBody,diagCard("Without VPN (Direct)",badge,speedDetail(diagDirect,"Network: "+diagDirect.networkType)),-1,-2,0);
-   gap(diagBody,16);
-  }else if(diagRunning&&diagVpnConnected&&diagVpn!=null){
-   add(diagBody,diagCard("Without VPN (Direct)","Testing…","Measuring direct ping, download, and upload…"),-1,-2,0);
-   gap(diagBody,16);
-  }
-  if(!diagRunning){
-   final NetDiagnostics.Verdict finalVerdict=v;
-   add(diagBody,button("Copy report",R.drawable.ic_copy,true,()->{
-    String report=NetDiagnostics.formatReport(appVersion(),diagServerName,diagVpnConnected,diagVpn,diagDirect,finalVerdict,diagTimestamp);
-    ((android.content.ClipboardManager)getSystemService(CLIPBOARD_SERVICE)).setPrimaryClip(ClipData.newPlainText("Xenet Speed Report",report));
-    notice("Speed test report copied.");
-   }),-1,-2,0);
-   gap(diagBody,10);
-   add(diagBody,button("Test again",R.drawable.ic_refresh,false,this::runDiagnostics),-1,-2,0);
-   gap(diagBody,10);
-  }
-  add(diagBody,button("Close",0,false,diagDialog::dismiss),-1,-2,0);
-  ScrollView shown=sheetScroll;
-  Dialog d=diagDialog;
-  if(shown!=null&&d!=null&&d.getWindow()!=null){
-   shown.post(()->{if(d.isShowing()&&d.getWindow()!=null)d.getWindow().setLayout(-1,Math.min(shown.getChildAt(0).getMeasuredHeight(),(int)(root.getHeight()*.88)));});
-  }
+  boolean vpnOn=state.equals("connected")&&subscriptionProxyPort>0;
+  Intent i=new Intent(this,SpeedTestActivity.class)
+   .putExtra(SpeedTestActivity.EXTRA_VPN_CONNECTED,vpnOn)
+   .putExtra(SpeedTestActivity.EXTRA_PROXY_PORT,vpnOn?subscriptionProxyPort:0)
+   .putExtra(SpeedTestActivity.EXTRA_SERVER_NAME,vpnOn?activeName:"");
+  startActivity(i);
  }
  private void setTheme(boolean value,Dialog d){d.dismiss();if(dark!=value)toggleTheme();settings();}
  private Spinner optionPicker(LinearLayout b,String label,String[] values,int selected){gap(b,18);add(b,text(label,15,true,ink),-1,-2,0);gap(b,8);Spinner picker=new Spinner(this);ArrayAdapter<String> items=new ArrayAdapter<String>(this,android.R.layout.simple_spinner_item,values){@Override public View getView(int position,View convert,ViewGroup parent){LinearLayout selected=row();selected.setPadding(dp(14),dp(12),dp(14),dp(12));selected.setMinimumHeight(dp(56));TextView t=text(getItem(position),16,true,ink);MainActivity.this.add(selected,t,0,-2,1);ImageView arrow=icon(R.drawable.ic_right,muted);arrow.setRotation(90);MainActivity.this.add(selected,arrow,18,18,0);return selected;}@Override public View getDropDownView(int position,View convert,ViewGroup parent){TextView t=text(getItem(position),16,false,ink);t.setBackgroundColor(card);t.setPadding(dp(14),dp(14),dp(14),dp(14));t.setMinHeight(dp(52));return t;}};picker.setAdapter(items);picker.setBackground(outlined(card,line,14));picker.setSelection(selected);add(b,picker,-1,-2,0);return picker;}
- private void connectionSettings(){sheet("Connection settings",(b,d)->{add(b,text("Start with the defaults. Advanced changes may help one network and make another slower. Stop the VPN before saving.",14,false,muted),-1,-2,0);gap(b,20);add(b,button("Network & battery",R.drawable.ic_globe,false,()->{d.dismiss();editConnectionSection(0);}),-1,-2,0);gap(b,10);add(b,button("Mux & Fragment",R.drawable.ic_sliders,false,()->{d.dismiss();editConnectionSection(1);}),-1,-2,0);gap(b,10);add(b,button("Recovery & ping tests",R.drawable.ic_refresh,false,()->{d.dismiss();editConnectionSection(2);}),-1,-2,0);gap(b,20);add(b,button("Restore connection defaults",0,false,()->{if(!canEdit())return;d.dismiss();edit(x->{ConnectionOptions current=new ConnectionOptions(x.optJSONObject("options"));x.put("options",ConnectionOptions.defaults().json().put("appMode",current.appMode).put("packages",new JSONArray(current.packages)));},FeedbackPolicy.Event.DEFAULTS_RESTORED);}),-1,-2,0);});}
+ private void connectionSettings(){sheet("Connection settings",(b,d)->{add(b,text("Start with the defaults or apply the Iran / Anti-DPI preset for restricted mobile networks. Stop the VPN before saving.",14,false,muted),-1,-2,0);gap(b,16);add(b,button("Iran / Anti-DPI preset",R.drawable.ic_bolt,true,()->{if(!canEdit())return;d.dismiss();try{JSONObject patch=Parser.obj("dns","1.1.1.1","mtu",1280,"keepAlive","on","fragment","tlshello","fragmentSize","50-100","fragmentDelay","1-3","reconnect",true,"retryCount",5,"retryDelay",1000,"pingTimeout",4000);edit(x->x.put("options",ConnectionOptions.merge(x.optJSONObject("options"),patch)),FeedbackPolicy.Event.CONNECTION_SAVED);}catch(Exception e){showError(e);}}),-1,-2,0);gap(b,14);add(b,button("Network & battery",R.drawable.ic_globe,false,()->{d.dismiss();editConnectionSection(0);}),-1,-2,0);gap(b,10);add(b,button("Mux & Fragment",R.drawable.ic_sliders,false,()->{d.dismiss();editConnectionSection(1);}),-1,-2,0);gap(b,10);add(b,button("Recovery & ping tests",R.drawable.ic_refresh,false,()->{d.dismiss();editConnectionSection(2);}),-1,-2,0);gap(b,16);add(b,button("Restore connection defaults",0,false,()->{if(!canEdit())return;d.dismiss();edit(x->{ConnectionOptions current=new ConnectionOptions(x.optJSONObject("options"));x.put("options",ConnectionOptions.defaults().json().put("appMode",current.appMode).put("packages",new JSONArray(current.packages)));},FeedbackPolicy.Event.DEFAULTS_RESTORED);}),-1,-2,0);});}
  private int index(String[] a,String value){int i=java.util.Arrays.asList(a).indexOf(value);return i<0?0:i;}
  private void saveConnectionPatch(JSONObject patch,Dialog d){if(!canEdit())return;d.dismiss();edit(x->x.put("options",ConnectionOptions.merge(x.optJSONObject("options"),patch)),FeedbackPolicy.Event.CONNECTION_SAVED);}
  private void selection(Spinner picker,Runnable change){picker.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener(){public void onItemSelected(AdapterView<?> a,View v,int i,long id){change.run();}public void onNothingSelected(AdapterView<?> a){}});}
@@ -340,7 +224,7 @@ public final class MainActivity extends Activity {
   @Override public boolean onTouchEvent(MotionEvent e){switch(e.getActionMasked()){case MotionEvent.ACTION_DOWN:setPressed(true);pressTo(.95f);return true;case MotionEvent.ACTION_MOVE:if(e.getX()<0||e.getY()<0||e.getX()>getWidth()||e.getY()>getHeight()){setPressed(false);pressTo(1f);}return true;case MotionEvent.ACTION_UP:boolean click=isPressed();setPressed(false);pressTo(1f);if(click)performClick();return true;case MotionEvent.ACTION_CANCEL:setPressed(false);pressTo(1f);return true;default:return true;}}
   private void pressTo(float target){if(press!=null)press.cancel();if(!motion()){squeeze=target;invalidate();return;}press=android.animation.ValueAnimator.ofFloat(squeeze,target);press.setDuration(target==1f?220:110);press.setInterpolator(new android.view.animation.DecelerateInterpolator());press.addUpdateListener(a->{squeeze=(Float)a.getAnimatedValue();invalidate();});press.start();}
   @Override protected void onSizeChanged(int w,int h,int ow,int oh){super.onSizeChanged(w,h,ow,oh);float x=w/2f,y=h/2f;diskRadius=Math.min(w,h)*.325f;float unit=Math.min(w,h)/256f;haloShader=new RadialGradient(x,y,112*unit,new int[]{0x0040df94,0x2540df94,0x0040df94},new float[]{0f,.78f,1f},Shader.TileMode.CLAMP);tintShader=new RadialGradient(x,y,diskRadius,new int[]{0x0020db80,0x3020db80},null,Shader.TileMode.CLAMP);diskShader=new LinearGradient(x-diskRadius,y-diskRadius,x+diskRadius,y+diskRadius,dark?new int[]{0xfffafafa,0xffd9dce2}:new int[]{0xff30343c,0xff101216},null,Shader.TileMode.CLAMP);}
-  @Override protected void onDraw(Canvas c){super.onDraw(c);float x=getWidth()/2f,y=getHeight()/2f,unit=Math.min(getWidth(),getHeight())/256f;boolean connected=state.equals("connected"),working=state.equals("starting")||state.equals("testing")||state.equals("reconnecting"),moving=motion();float phase=moving?MotionPolicy.phase(SystemClock.uptimeMillis()-epoch):0;int key=connected?(dark?0xff73efb0:0xff13774a):(dark?0xfff4f5f7:0xff191d24);
+  @Override protected void onDraw(Canvas c){super.onDraw(c);float x=getWidth()/2f,y=getHeight()/2f,unit=Math.min(getWidth(),getHeight())/256f;boolean connected=state.equals("connected"),working=state.equals("starting")||state.equals("testing")||state.equals("reconnecting")||state.equals("waiting_network"),moving=motion();float phase=moving?MotionPolicy.phase(SystemClock.uptimeMillis()-epoch):0;int key=connected?(dark?0xff73efb0:0xff13774a):(dark?0xfff4f5f7:0xff191d24);
    p.setShader(null);p.clearShadowLayer();p.setStrokeCap(Paint.Cap.ROUND);p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(unit);p.setColor(line);c.drawCircle(x,y,118*unit,p);c.drawCircle(x,y,104*unit,p);
    for(int i=0;i<60;i++){double a=Math.toRadians(i*6-90);p.setColor(i%5==0?muted:line);p.setAlpha(i%5==0?120:200);p.setStrokeWidth(unit);c.drawLine(x+(i%5==0?110:112)*unit*(float)Math.cos(a),y+(i%5==0?110:112)*unit*(float)Math.sin(a),x+114*unit*(float)Math.cos(a),y+114*unit*(float)Math.sin(a),p);}p.setAlpha(255);
    if(connected&&moving){p.setColor(key);p.setAlpha((int)(34*(1-phase)));p.setStrokeWidth(2*unit);c.drawCircle(x,y,(94+24*phase)*unit,p);p.setAlpha(255);}

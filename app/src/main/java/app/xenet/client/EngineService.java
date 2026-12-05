@@ -5,7 +5,6 @@ import go.Seq;import libv2ray.*;import org.json.*;import java.io.*;import java.n
 public final class EngineService extends VpnService {
  public static final String CONTROL="app.xenet.client.CONTROL",VPN="vpn",REAL="real",PING="ping",SMART="smart",DIAG="diag",STOP="stop",RECONNECT="reconnect";public static final int REGISTER=1,STATE=2,UNREGISTER=3;
  private static final int PING_WORKERS=5;
- private static final int SMART_TOP_CANDIDATES=3;
  private final Handler main=new Handler(Looper.getMainLooper());private final ExecutorService io=Executors.newSingleThreadExecutor(),closer=Executors.newCachedThreadPool();private final ScheduledExecutorService timer=Executors.newScheduledThreadPool(1);
  private final ReconnectGate reconnectGate=new ReconnectGate();
  private final Tasks tasks=new Tasks(closer);private final List<Messenger> clients=new ArrayList<>();private final Map<String,Net.Result> results=new LinkedHashMap<>();
@@ -30,33 +29,10 @@ public final class EngineService extends VpnService {
     runVpnLoop(job,p);
    } else if(SMART.equals(job.kind)){
     if(hasVpn())throw new IOException("OTHER_VPN");if(target.isEmpty())throw new IOException("NO_PROFILE");
-    runParallelPing(job,target,store);
+    runRealTestAll(job,target,store);
     job.check();
-    List<Profile> finalists=pickTopCandidates(target,SMART_TOP_CANDIDATES);
-    if(finalists.isEmpty())throw new IOException("NO_WORKING_SERVER");
-    Profile best=finalists.get(0);
-    if(finalists.size()>1){
-     done=0;total=finalists.size();publish();
-     List<Net.Result> speedBatch=new ArrayList<>();
-     try{
-      for(Profile cand:finalists){
-       job.check();if(hasVpn())throw new IOException("OTHER_VPN");
-       long knownPing=-1;synchronized(results){Net.Result prev=results.get(cand.id);if(prev!=null)knownPing=prev.ping;}
-       Net.Result sr;
-       try{int http=port(),socks=port();while(socks==http)socks=port();startCore(cand,http,socks);job.check();sr=Net.quickSpeed(cand,http,knownPing,tasks,job,timer);}
-       catch(InterruptedException e){throw e;}
-       catch(Exception e){sr=new Net.Result(cand.id,REAL,knownPing,0,-1,Net.error(e),System.currentTimeMillis());}
-       finally{stopCore();}
-       job.check();
-       if(sr.error.isEmpty()){
-        synchronized(results){results.put(cand.id,sr);}
-        speedBatch.add(sr);
-       }
-       done++;publish();
-      }
-     }finally{flushResults(store,speedBatch);}
-     best=pickBestCombined(finalists);
-    }
+    Profile best=pickBestByRealSpeed(target);
+    if(best==null)throw new IOException("NO_WORKING_SERVER");
     final String bestId=best.id;
     try{store.transaction(d->d.put("selected",bestId));}catch(Exception ignored){}
     kind=VPN;state="starting";activeProfileId=best.id;activeProfileName=best.name;publish();
@@ -79,33 +55,96 @@ public final class EngineService extends VpnService {
     if(hasVpn())throw new IOException("OTHER_VPN");if(target.isEmpty())throw new IOException("NO_PROFILE");
     runParallelPing(job,target,store);
    } else {
-    if(hasVpn())throw new IOException("OTHER_VPN");if(target.isEmpty())throw new IOException("NO_PROFILE");state="testing";publish();
-    List<String> targetIds=new ArrayList<>(target.size());for(Profile p:target)targetIds.add(p.id);
-    try{store.transaction(d->Store.clearResults(d,targetIds));}catch(Exception ignored){}
-    List<Net.Result> pendingSave=new ArrayList<>();
-    try{
-     for(Profile p:target){job.check();if(hasVpn())throw new IOException("OTHER_VPN");Net.Result result;
-      try{int http=port(),socks=port();while(socks==http)socks=port();startCore(p,http,socks);job.check();result=Net.measure(p,http,options.pingTimeout,tasks,job,timer);}
-      catch(InterruptedException e){throw e;}
-      catch(Exception e){result=new Net.Result(p.id,REAL,-1,0,-1,Net.error(e),System.currentTimeMillis());}
-      finally{stopCore();}
-      job.check();synchronized(results){results.put(p.id,result);}
-      pendingSave.add(result);
-      if(pendingSave.size()>=2){flushResults(store,pendingSave);}
-      done++;publish();
-     }
-    }finally{flushResults(store,pendingSave);}
+    if(hasVpn())throw new IOException("OTHER_VPN");if(target.isEmpty())throw new IOException("NO_PROFILE");
+    runRealTestAll(job,target,store);
    }
   } catch(InterruptedException e){error="CANCELLED";}catch(Throwable e){error=e instanceof LinkageError?"CORE_UNAVAILABLE":Net.error(e);}
   finally {state="stopping";publish();cleanup();main.post(()->{tasks.finish(job);kind="";state="idle";publish();stopForeground(true);stopSelf();});}
  }
+ private void runRealTestAll(Tasks.Job job,List<Profile> target,Store store)throws Exception {
+  state="testing";done=0;total=target.size();publish();
+  List<String> targetIds=new ArrayList<>(target.size());for(Profile p:target)targetIds.add(p.id);
+  try{store.transaction(d->Store.clearResults(d,targetIds));}catch(Exception ignored){}
+  List<Net.Result> pendingSave=new ArrayList<>();
+  try{
+   for(Profile p:target){job.check();if(hasVpn())throw new IOException("OTHER_VPN");Net.Result result;
+    try{int http=port(),socks=port();while(socks==http)socks=port();startCore(p,http,socks);job.check();result=Net.measure(p,http,options.pingTimeout,tasks,job,timer);}
+    catch(InterruptedException e){throw e;}
+    catch(Exception e){result=new Net.Result(p.id,REAL,-1,0,-1,Net.error(e),System.currentTimeMillis());}
+    finally{stopCore();}
+    job.check();synchronized(results){results.put(p.id,result);}
+    pendingSave.add(result);
+    if(pendingSave.size()>=2){flushResults(store,pendingSave);}
+    done++;publish();
+   }
+  }finally{flushResults(store,pendingSave);}
+ }
+ private Profile pickBestByRealSpeed(List<Profile> target){
+  Map<String,JSONObject> map=new HashMap<>();
+  synchronized(results){
+   for(Profile p:target){
+    Net.Result r=results.get(p.id);
+    if(r!=null)try{map.put(p.id,r.json());}catch(Exception ignored){}
+   }
+  }
+  List<Profile> ranked=SpeedRanker.sort(target,map);
+  for(Profile p:ranked){
+   JSONObject r=map.get(p.id);
+   if(r!=null&&r.optString("error").isEmpty()&&(r.optDouble("mbps",-1)>=0||r.optLong("ping",-1)>=0))return p;
+  }
+  return null;
+ }
  private void runVpnLoop(Tasks.Job job,Profile p)throws Exception {
   activeProfileId=p.id;activeProfileName=p.name;watchNetworks();startVpn(job,p);job.check();state="connected";publish();
   long seen=networkVersion,stable=SystemClock.elapsedRealtime();int attempts=0;
-  while(!job.cancelled.get()){job.check();boolean manual=reconnectGate.take();boolean failed=tunnelProcess==null||!alive(tunnelProcess)||core==null||!core.getIsRunning();long now=SystemClock.elapsedRealtime();boolean changed=networkVersion!=seen&&RetryPolicy.settled(now,lastNetworkChange);
-   if(manual||failed||(options.reconnect&&changed)){if(!options.reconnect&&!manual)throw new IOException("TUN_EXIT");state="reconnecting";publish();if(manual||now-stable>60000)attempts=0;
-    boolean restored=false;while(!restored){job.check();while(!physicalNetwork()){pause(job,1000);}int delay=RetryPolicy.delayMillis(++attempts,options.retryCount,options.retryDelay);if(delay<0)throw new IOException("RECONNECT_FAILED");if(!(manual&&attempts==1))pause(job,delay);job.check();try{stopNativeOnly();startCore(p,vpnHttp,vpnSocks);job.check();launchTunnel(job,vpnSocks);restored=true;}catch(InterruptedException stop){throw stop;}catch(Exception retry){if(attempts>=options.retryCount)throw new IOException("RECONNECT_FAILED");}}
-    job.check();seen=networkVersion;stable=SystemClock.elapsedRealtime();state="connected";publish();}
+  while(!job.cancelled.get()){
+   job.check();
+   boolean manual=reconnectGate.take();
+   boolean offline=!physicalNetwork();
+   boolean failed=tunnelProcess==null||!alive(tunnelProcess)||core==null||!core.getIsRunning();
+   long now=SystemClock.elapsedRealtime();
+   boolean changed=networkVersion!=seen&&RetryPolicy.settled(now,lastNetworkChange);
+   if(offline&&options.reconnect){
+    // Internet dropped (e.g. phone call or signal loss): cleanly stop config until internet returns.
+    stopNativeOnly();
+    state="waiting_network";publish();
+    while(!physicalNetwork()){pause(job,800);}
+    pause(job,1500);job.check();
+    attempts=0;
+    state="reconnecting";publish();
+    boolean restored=false;
+    while(!restored){
+     job.check();
+     if(!physicalNetwork()){state="waiting_network";publish();while(!physicalNetwork()){pause(job,800);}pause(job,1500);state="reconnecting";publish();attempts=0;}
+     int delay=RetryPolicy.delayMillis(++attempts,options.retryCount,options.retryDelay);
+     if(delay<0)throw new IOException("RECONNECT_FAILED");
+     if(attempts>1)pause(job,delay);
+     job.check();
+     try{stopNativeOnly();startCore(p,vpnHttp,vpnSocks);job.check();launchTunnel(job,vpnSocks);restored=true;}
+     catch(InterruptedException stop){throw stop;}
+     catch(Exception retry){if(attempts>=options.retryCount)throw new IOException("RECONNECT_FAILED");}
+    }
+    job.check();seen=networkVersion;stable=SystemClock.elapsedRealtime();state="connected";publish();
+    continue;
+   }
+   if(manual||failed||(options.reconnect&&changed)){
+    if(!options.reconnect&&!manual)throw new IOException("TUN_EXIT");
+    state="reconnecting";publish();
+    if(manual||now-stable>60000)attempts=0;
+    boolean restored=false;
+    while(!restored){
+     job.check();
+     if(!physicalNetwork()){stopNativeOnly();state="waiting_network";publish();while(!physicalNetwork()){pause(job,800);}pause(job,1500);state="reconnecting";publish();attempts=0;}
+     int delay=RetryPolicy.delayMillis(++attempts,options.retryCount,options.retryDelay);
+     if(delay<0)throw new IOException("RECONNECT_FAILED");
+     if(!(manual&&attempts==1)&&attempts>1)pause(job,delay);
+     job.check();
+     try{stopNativeOnly();startCore(p,vpnHttp,vpnSocks);job.check();launchTunnel(job,vpnSocks);restored=true;}
+     catch(InterruptedException stop){throw stop;}
+     catch(Exception retry){if(attempts>=options.retryCount)throw new IOException("RECONNECT_FAILED");}
+    }
+    job.check();seen=networkVersion;stable=SystemClock.elapsedRealtime();state="connected";publish();
+   }
    pause(job,500);
   }
  }
@@ -170,31 +209,6 @@ public final class EngineService extends VpnService {
   synchronized(batch){if(batch.isEmpty())return;copy=new ArrayList<>(batch);batch.clear();}
   try{store.transaction(d->{for(Net.Result r:copy)Store.saveResult(d,r);});}catch(Exception ignored){}
  }
- private List<Profile> pickTopCandidates(List<Profile> target,int limit){
-  List<Profile> working=new ArrayList<>();
-  final Map<String,Long> pings=new HashMap<>();
-  synchronized(results){
-   for(Profile p:target){
-    Net.Result r=results.get(p.id);
-    if(r!=null&&r.error.isEmpty()&&r.ping>=0){working.add(p);pings.put(p.id,r.ping);}
-   }
-  }
-  Collections.sort(working,(a,b)->Long.compare(pings.get(a.id),pings.get(b.id)));
-  return working.size()>limit?new ArrayList<>(working.subList(0,limit)):working;
- }
- private Profile pickBestCombined(List<Profile> finalists){
-  Profile best=finalists.get(0);double bestScore=-1;
-  synchronized(results){
-   for(Profile p:finalists){
-    Net.Result r=results.get(p.id);
-    if(r!=null&&r.error.isEmpty()&&r.mbps>0){
-     double s=Net.smartScore(r.ping,r.mbps);
-     if(s>bestScore){bestScore=s;best=p;}
-    }
-   }
-  }
-  return best;
- }
  private void stopProbeCores(){
   List<CoreController> copy;
   synchronized(probeCores){copy=new ArrayList<>(probeCores);probeCores.clear();}
@@ -240,11 +254,11 @@ public final class EngineService extends VpnService {
  private void cleanup(){reconnectGate.clear();if(watcher!=null)try{((ConnectivityManager)getSystemService(CONNECTIVITY_SERVICE)).unregisterNetworkCallback(watcher);}catch(Exception ignored){}watcher=null;stopNativeOnly();try{if(tun!=null)tun.close();}catch(Exception ignored){}tun=null;activeProfileId="";activeProfileName="";}
  private void pause(Tasks.Job job,int ms)throws InterruptedException{long end=SystemClock.elapsedRealtime()+ms;while(SystemClock.elapsedRealtime()<end){job.check();Thread.sleep(Math.min(100,Math.max(1,end-SystemClock.elapsedRealtime())));}job.check();}
  private boolean physicalNetwork(){ConnectivityManager cm=(ConnectivityManager)getSystemService(CONNECTIVITY_SERVICE);for(Network n:cm.getAllNetworks()){NetworkCapabilities c=cm.getNetworkCapabilities(n);if(c!=null&&c.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)&&!c.hasTransport(NetworkCapabilities.TRANSPORT_VPN))return true;}return false;}
- private void watchNetworks(){if(!options.reconnect)return;ConnectivityManager cm=(ConnectivityManager)getSystemService(CONNECTIVITY_SERVICE);watcher=new ConnectivityManager.NetworkCallback(){private void changed(){lastNetworkChange=SystemClock.elapsedRealtime();networkVersion++;}public void onAvailable(Network n){changed();}public void onLost(Network n){changed();}};try{cm.registerNetworkCallback(new NetworkRequest.Builder().addCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET).addCapability(NetworkCapabilities.NET_CAPABILITY_NOT_VPN).build(),watcher);}catch(Exception ignored){watcher=null;}}
+ private void watchNetworks(){ConnectivityManager cm=(ConnectivityManager)getSystemService(CONNECTIVITY_SERVICE);watcher=new ConnectivityManager.NetworkCallback(){private void changed(){lastNetworkChange=SystemClock.elapsedRealtime();networkVersion++;}public void onAvailable(Network n){changed();}public void onLost(Network n){changed();}public void onCapabilitiesChanged(Network n,NetworkCapabilities c){changed();}};try{cm.registerNetworkCallback(new NetworkRequest.Builder().addCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET).addCapability(NetworkCapabilities.NET_CAPABILITY_NOT_VPN).build(),watcher);}catch(Exception ignored){watcher=null;}}
  private void foreground(){NotificationManager nm=(NotificationManager)getSystemService(NOTIFICATION_SERVICE);if(Build.VERSION.SDK_INT>=26){NotificationChannel ch=new NotificationChannel("xenet_engine","Xenet",NotificationManager.IMPORTANCE_LOW);ch.setSound(null,null);nm.createNotificationChannel(ch);}Intent open=new Intent(this,MainActivity.class);int flags=PendingIntent.FLAG_UPDATE_CURRENT|(Build.VERSION.SDK_INT>=23?PendingIntent.FLAG_IMMUTABLE:0);
   PendingIntent content=PendingIntent.getActivity(this,1,open,flags),stop=PendingIntent.getService(this,2,new Intent(this,EngineService.class).setAction(STOP),flags),reconnect=PendingIntent.getService(this,3,new Intent(this,EngineService.class).setAction(RECONNECT),flags);
-  boolean connected=state.equals("connected")&&VPN.equals(kind);String label=state.equals("stopping")?"Stopping…":state.equals("reconnecting")?"Reconnecting…":state.equals("starting")?"Connecting…":connected?"Connected":DIAG.equals(kind)?"Checking VPN…":SMART.equals(kind)?"Finding best server ("+done+"/"+total+")":"Testing "+done+" / "+total;
-  String description=VPN.equals(kind)&&!activeProfileName.isEmpty()?activeProfileName:label;
+  boolean connected=state.equals("connected")&&VPN.equals(kind);String label=state.equals("stopping")?"Stopping…":state.equals("waiting_network")?"Paused (No internet)":state.equals("reconnecting")?"Reconnecting…":state.equals("starting")?"Connecting…":connected?"Connected":DIAG.equals(kind)?"Checking VPN…":SMART.equals(kind)?"Finding fastest server ("+done+"/"+total+")":"Testing "+done+" / "+total;
+  String description=state.equals("waiting_network")?"Waiting for internet to reconnect…":VPN.equals(kind)&&!activeProfileName.isEmpty()?activeProfileName:label;
   Notification.Builder builder=Build.VERSION.SDK_INT>=26?new Notification.Builder(this,"xenet_engine"):new Notification.Builder(this);
   builder.setSmallIcon(R.drawable.notice).setContentTitle("Xenet · "+label).setContentText(description).setContentIntent(content).setOngoing(true).setOnlyAlertOnce(true).setShowWhen(false).setUsesChronometer(false).addAction(R.drawable.ic_power,"Stop",stop).setVisibility(Notification.VISIBILITY_PRIVATE);
   if(connected){builder.setStyle(new Notification.BigTextStyle().bigText("Connected to: "+activeProfileName));builder.addAction(R.drawable.ic_refresh,"Reconnect",reconnect);}

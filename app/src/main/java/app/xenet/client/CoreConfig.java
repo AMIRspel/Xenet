@@ -6,9 +6,19 @@ public final class CoreConfig {
  }
  public static String build(Profile p,int httpPort,int socksPort,ConnectionOptions options)throws Exception {
   if(httpPort<1024||httpPort>65535||socksPort<1024||socksPort>65535||httpPort==socksPort)throw new IllegalArgumentException("BAD_PORT");
-  JSONArray out=options.apply(new JSONArray(p.outbounds));Parser.allowed(out.getJSONObject(0).getString("protocol"));out.getJSONObject(0).put("tag","proxy");
+  JSONArray out=options.apply(new JSONArray(p.outbounds));
+  JSONObject primary=out.getJSONObject(0);
+  Parser.allowed(primary.getString("protocol"));
+  primary.put("tag","proxy");
+  if(ConnectionOptions.tcpCompatible(primary)){
+   JSONObject stream=primary.optJSONObject("streamSettings");
+   if(stream==null){stream=new JSONObject();primary.put("streamSettings",stream);}
+   JSONObject sock=stream.optJSONObject("sockopt");
+   if(sock==null){sock=new JSONObject();stream.put("sockopt",sock);}
+   if(!sock.has("tcpNoDelay"))sock.put("tcpNoDelay",true);
+  }
   JSONObject sniffing=Parser.obj("enabled",true,"destOverride",Parser.arr("http","tls","quic"),"routeOnly",true);
-  JSONObject policy=Parser.obj("levels",Parser.obj("0",Parser.obj("handshake",4,"connIdle",300,"uplinkOnly",1,"downlinkOnly",1,"bufferSize",16)));
+  JSONObject policy=Parser.obj("levels",Parser.obj("0",Parser.obj("handshake",5,"connIdle",300,"uplinkOnly",1,"downlinkOnly",1,"bufferSize",32)));
   return Parser.obj(
    "log",Parser.obj("loglevel","none"),
    "policy",policy,

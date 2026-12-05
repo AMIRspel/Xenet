@@ -9,6 +9,7 @@
 <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
 </activity><activity android:name=".ScanActivity" android:exported="false"/>
 <activity android:name=".AppRoutingActivity" android:exported="false"/>
+<activity android:name=".SpeedTestActivity" android:exported="false"/>
 <service android:name=".EngineService" android:process=":engine" android:permission="android.permission.BIND_VPN_SERVICE" android:exported="true" android:foregroundServiceType="specialUse">
 <intent-filter><action android:name="android.net.VpnService"/></intent-filter><property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE" android:value="User initiated VPN tunnel and foreground proxy diagnostics"/>
 </service></application></manifest>

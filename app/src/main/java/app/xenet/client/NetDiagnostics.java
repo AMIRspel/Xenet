@@ -1,17 +1,16 @@
 package app.xenet.client;
 import android.content.Context;import android.net.*;import android.os.Build;
 import okhttp3.*;import org.json.*;import java.io.*;import java.net.*;import java.text.SimpleDateFormat;import java.util.*;import java.util.concurrent.*;import java.util.concurrent.atomic.*;
-/** High-accuracy VPN & direct internet speed test (median ping, jitter, multi-stream download/upload, ISP/IP, and copyable report). */
+/** Accurate Cloudflare-based speed & connectivity test (body-timed download, warm upload, median ping/jitter, IP/ISP). */
 public final class NetDiagnostics {
+ public static final String CF_PING_URL="https://speed.cloudflare.com/__down?bytes=0";
  public static final String DIRECT_PRIMARY="https://cp.cloudflare.com/generate_204";
  public static final String DIRECT_FALLBACK="https://www.gstatic.com/generate_204";
  public static final String DIRECT_HTTP_FALLBACK="http://captive.apple.com/hotspot-detect.html";
  public static final String UPLOAD_URL="https://speed.cloudflare.com/__up";
  public static final String META_URL="https://speed.cloudflare.com/meta";
- private static final int STREAM_DOWN_BYTES=25*1024*1024;
- private static final long DOWN_WARMUP_MS=1000;
- private static final long DOWN_MEASURE_MS=5000;
- private static final long UP_MEASURE_MS=5000;
+
+ public interface ProgressListener { void onStage(String stage); }
 
  public static final class ProbeResult {
   public final boolean ok,tested;
@@ -82,13 +81,13 @@ public final class NetDiagnostics {
  }
 
  private static OkHttpClient directClient(Network targetNet,int timeoutMs){
-  int ioTimeout=Math.max(timeoutMs,6000);
+  int ioTimeout=Math.max(timeoutMs,8000);
   return Net.CLIENT.newBuilder()
    .proxy(java.net.Proxy.NO_PROXY)
    .connectTimeout(ioTimeout,TimeUnit.MILLISECONDS)
    .readTimeout(ioTimeout,TimeUnit.MILLISECONDS)
    .writeTimeout(ioTimeout,TimeUnit.MILLISECONDS)
-   .callTimeout(ioTimeout+8000,TimeUnit.MILLISECONDS)
+   .callTimeout(ioTimeout+15000,TimeUnit.MILLISECONDS)
    .socketFactory(targetNet.getSocketFactory())
    .dns(hostname->{
     InetAddress[] addrs=targetNet.getAllByName(hostname);
@@ -99,31 +98,40 @@ public final class NetDiagnostics {
  }
 
  private static OkHttpClient proxyClient(int httpPort,int timeoutMs){
-  int ioTimeout=Math.max(timeoutMs,6000);
+  int ioTimeout=Math.max(timeoutMs,8000);
   return Net.CLIENT.newBuilder()
    .proxy(new java.net.Proxy(java.net.Proxy.Type.HTTP,new InetSocketAddress("127.0.0.1",httpPort)))
    .connectTimeout(ioTimeout,TimeUnit.MILLISECONDS)
    .readTimeout(ioTimeout,TimeUnit.MILLISECONDS)
    .writeTimeout(ioTimeout,TimeUnit.MILLISECONDS)
-   .callTimeout(ioTimeout+8000,TimeUnit.MILLISECONDS)
+   .callTimeout(ioTimeout+15000,TimeUnit.MILLISECONDS)
    .build();
  }
 
- public static ProbeResult probeDirect(Context context,int timeoutMs){return probeDirectInternal(context,timeoutMs,false);}
- public static ProbeResult probeDirectFull(Context context,int timeoutMs){return probeDirectInternal(context,timeoutMs,true);}
+ public static ProbeResult probeDirect(Context context,int timeoutMs){return probeDirectInternal(context,timeoutMs,false,null,null);}
+ public static ProbeResult probeDirectFull(Context context,int timeoutMs){return probeDirectInternal(context,timeoutMs,true,null,null);}
+ public static ProbeResult probeDirectFull(Context context,int timeoutMs,AtomicBoolean cancelled,ProgressListener listener){return probeDirectInternal(context,timeoutMs,true,cancelled,listener);}
 
- private static ProbeResult probeDirectInternal(Context context,int timeoutMs,boolean withSpeed){
+ private static void emit(ProgressListener l,String s){if(l!=null)l.onStage(s);}
+ private static boolean isCancelled(AtomicBoolean c){return c!=null&&c.get();}
+
+ private static ProbeResult probeDirectInternal(Context context,int timeoutMs,boolean withSpeed,AtomicBoolean cancelled,ProgressListener listener){
   PhysicalNet phys=findPhysicalNetwork(context);
   if(phys.network==null){
    return new ProbeResult(true,false,-1,-1,-1,-1,"Offline","","OFFLINE","No active Wi-Fi or mobile network detected.","","");
   }
   OkHttpClient client=directClient(phys.network,timeoutMs);
   try {
+   emit(listener,"Direct · Measuring ping & jitter…");
    ProbeResult ping=runDirectPing(client,phys.type);
-   if(!ping.ok||!withSpeed)return ping;
+   if(!ping.ok||!withSpeed||isCancelled(cancelled))return ping;
    String[] meta=fetchMeta(client);
-   double down=measureDownloadAccurate(client);
-   double up=measureUploadAccurate(client);
+   if(isCancelled(cancelled))return ping;
+   emit(listener,"Direct · Measuring download speed…");
+   double down=measureDownloadAccurate(client,cancelled);
+   if(isCancelled(cancelled))return new ProbeResult(true,true,ping.latencyMs,ping.jitterMs,down,-1,ping.networkType,ping.endpoint,ping.error,ping.detail,meta[0],meta[1]);
+   emit(listener,"Direct · Measuring upload speed…");
+   double up=measureUploadAccurate(client,ping.latencyMs,cancelled);
    return new ProbeResult(true,true,ping.latencyMs,ping.jitterMs,down,up,ping.networkType,ping.endpoint,ping.error,ping.detail,meta[0],meta[1]);
   } finally {
    client.connectionPool().evictAll();
@@ -131,39 +139,46 @@ public final class NetDiagnostics {
  }
 
  private static ProbeResult runDirectPing(OkHttpClient client,String netType){
+  ProbeResult cf=runMedianPing(client,CF_PING_URL,netType);
+  if(cf.ok)return cf;
   ProbeResult primary=runMedianPing(client,DIRECT_PRIMARY,netType);
   if(primary.ok)return primary;
   ProbeResult second=runMedianPing(client,DIRECT_FALLBACK,netType);
   if(second.ok)return second;
   ProbeResult plain=runSingle(client,DIRECT_HTTP_FALLBACK,netType,false);
   if(plain.ok){
-   return new ProbeResult(true,true,plain.latencyMs,-1,-1,-1,netType,plain.endpoint,"","HTTP reachable (HTTPS direct probes failed: "+primary.error+")","","");
+   return new ProbeResult(true,true,plain.latencyMs,-1,-1,-1,netType,plain.endpoint,"","HTTP reachable (HTTPS direct probes failed: "+cf.error+")","","");
   }
-  return primary;
+  return cf;
  }
 
- public static ProbeResult probeProxy(int httpPort,int timeoutMs){return probeProxyInternal(httpPort,timeoutMs,false);}
- public static ProbeResult probeProxyFull(int httpPort,int timeoutMs){return probeProxyInternal(httpPort,timeoutMs,true);}
+ public static ProbeResult probeProxy(int httpPort,int timeoutMs){return probeProxyInternal(httpPort,timeoutMs,false,null,null);}
+ public static ProbeResult probeProxyFull(int httpPort,int timeoutMs){return probeProxyInternal(httpPort,timeoutMs,true,null,null);}
+ public static ProbeResult probeProxyFull(int httpPort,int timeoutMs,AtomicBoolean cancelled,ProgressListener listener){return probeProxyInternal(httpPort,timeoutMs,true,cancelled,listener);}
 
- private static ProbeResult probeProxyInternal(int httpPort,int timeoutMs,boolean withSpeed){
+ private static ProbeResult probeProxyInternal(int httpPort,int timeoutMs,boolean withSpeed,AtomicBoolean cancelled,ProgressListener listener){
   OkHttpClient client=proxyClient(httpPort,timeoutMs);
   try {
-   ProbeResult ping=runMedianPing(client,Net.PING_URL_PRIMARY,"VPN");
+   emit(listener,"VPN · Measuring ping & jitter…");
+   ProbeResult ping=runMedianPing(client,CF_PING_URL,"VPN");
    if(!ping.ok){
-    ProbeResult second=runMedianPing(client,Net.PING_URL_FALLBACK,"VPN");
+    ProbeResult second=runMedianPing(client,Net.PING_URL_PRIMARY,"VPN");
     if(second.ok)ping=second;
    }
-   if(!ping.ok||!withSpeed)return ping;
+   if(!ping.ok||!withSpeed||isCancelled(cancelled))return ping;
    String[] meta=fetchMeta(client);
-   double down=measureDownloadAccurate(client);
-   double up=measureUploadAccurate(client);
+   if(isCancelled(cancelled))return ping;
+   emit(listener,"VPN · Measuring download speed…");
+   double down=measureDownloadAccurate(client,cancelled);
+   if(isCancelled(cancelled))return new ProbeResult(true,true,ping.latencyMs,ping.jitterMs,down,-1,ping.networkType,ping.endpoint,ping.error,ping.detail,meta[0],meta[1]);
+   emit(listener,"VPN · Measuring upload speed…");
+   double up=measureUploadAccurate(client,ping.latencyMs,cancelled);
    return new ProbeResult(true,true,ping.latencyMs,ping.jitterMs,down,up,ping.networkType,ping.endpoint,ping.error,ping.detail,meta[0],meta[1]);
   } finally {
    client.connectionPool().evictAll();
   }
  }
 
- /** Fetches client IP and ISP/country from Cloudflare meta endpoint to verify routing. */
  private static String[] fetchMeta(OkHttpClient client){
   Request req=new Request.Builder().url(META_URL).header("Cache-Control","no-store").header("User-Agent","Xenet/1.0").build();
   try(Response r=client.newCall(req).execute()){
@@ -171,13 +186,17 @@ public final class NetDiagnostics {
    JSONObject o=new JSONObject(r.body().string());
    String ip=o.optString("clientIp","");
    String country=o.optString("country","");
+   String city=o.optString("city","");
    String org=o.optString("asOrganization","");
-   String isp=country.isEmpty()?org:(org.isEmpty()?country:(country+" · "+org));
-   return new String[]{ip,isp};
+   StringBuilder loc=new StringBuilder();
+   if(!country.isEmpty())loc.append(country);
+   if(!city.isEmpty()){if(loc.length()>0)loc.append(" (");loc.append(city);if(!country.isEmpty())loc.append(")");}
+   if(!org.isEmpty()){if(loc.length()>0)loc.append(" · ");loc.append(org);}
+   return new String[]{ip,loc.toString()};
   }catch(Exception ignored){return new String[]{"",""};}
  }
 
- /** 1 warmup + 3 measured samples on keep-alive connection -> median ping + jitter. */
+ /** 1 warmup + 5 measured samples on keep-alive connection -> accurate median ping & jitter. */
  static ProbeResult runMedianPing(OkHttpClient client,String url,String netType){
   Request req=new Request.Builder().url(url).header("Cache-Control","no-store").header("User-Agent","Xenet/1.0").build();
   long warmMs;
@@ -185,15 +204,19 @@ public final class NetDiagnostics {
   try(Response r=client.newCall(req).execute()){
    warmMs=Math.max(1,TimeUnit.NANOSECONDS.toMillis(System.nanoTime()-t0));
    if(r.code()!=204&&r.code()!=200)return new ProbeResult(true,false,-1,netType,url,"HTTP_"+r.code(),"Server returned HTTP "+r.code());
+   if(r.body()!=null)r.body().close();
   }catch(Exception e){
    String err=Net.error(e);
    return new ProbeResult(true,false,-1,netType,url,err,err);
   }
-  List<Long> samples=new ArrayList<>(3);
-  for(int i=0;i<3;i++){
+  List<Long> samples=new ArrayList<>(5);
+  for(int i=0;i<5;i++){
    long s=System.nanoTime();
    try(Response r=client.newCall(req).execute()){
-    if(r.code()==204||r.code()==200)samples.add(Math.max(1,TimeUnit.NANOSECONDS.toMillis(System.nanoTime()-s)));
+    if(r.code()==204||r.code()==200){
+     if(r.body()!=null)r.body().close();
+     samples.add(Math.max(1,TimeUnit.NANOSECONDS.toMillis(System.nanoTime()-s)));
+    }
    }catch(Exception ignored){}
   }
   if(samples.isEmpty()){
@@ -212,19 +235,50 @@ public final class NetDiagnostics {
   return sum/(samples.size()-1);
  }
 
- /** 3 parallel streams with 1s TCP slow-start warmup excluded + 5s steady-state measurement. */
- static double measureDownloadAccurate(OkHttpClient client){
-  double speed=runParallelDownload(client,3,"https://speed.cloudflare.com/__down?bytes="+STREAM_DOWN_BYTES+"&xenet=");
-  if(speed>=0)return speed;
-  return runParallelDownload(client,2,Net.REAL_FALLBACK_URL+"?xenet=");
+ /** Progressive Cloudflare Speed Test download: timer starts ONLY after first body byte arrives! */
+ static double measureDownloadAccurate(OkHttpClient client,AtomicBoolean cancelled){
+  // Stage 1: quick 1 MiB probe to determine link speed tier
+  double probe=downloadSingleBodyTimed(client,"https://speed.cloudflare.com/__down?bytes=1048576&xenet="+System.nanoTime(),1048576,4000,cancelled);
+  if(isCancelled(cancelled))return probe;
+  if(probe<0){
+   // Fallback to CacheFly if Cloudflare download is blocked
+   return runBodyTimedParallelDownload(client,2,Net.REAL_FALLBACK_URL+"?xenet=",8*1024*1024,6000,cancelled);
+  }
+  int streams=probe<4.0?1:(probe<15.0?2:3);
+  int perStreamBytes=probe<4.0?(2*1024*1024):(probe<15.0?(6*1024*1024):(probe<50.0?(16*1024*1024):(32*1024*1024)));
+  double sustained=runBodyTimedParallelDownload(client,streams,"https://speed.cloudflare.com/__down?bytes="+perStreamBytes+"&xenet=",perStreamBytes,6000,cancelled);
+  return sustained>=0?sustained:probe;
  }
 
- private static double runParallelDownload(OkHttpClient client,int streams,String urlPrefix){
+ private static double downloadSingleBodyTimed(OkHttpClient client,String url,int maxBytes,long maxMs,AtomicBoolean cancelled){
+  Request req=new Request.Builder().url(url).header("Accept-Encoding","identity").header("Cache-Control","no-store").header("User-Agent","Xenet/1.0").build();
+  Call call=client.newCall(req);
+  try(Response r=call.execute()){
+   if(r.code()!=200||r.body()==null)return -1;
+   long bodyStart=0,lastByte=0,count=0;
+   try(InputStream in=r.body().byteStream()){
+    byte[] buf=new byte[32768];
+    while(count<maxBytes&&!isCancelled(cancelled)){
+     int n=in.read(buf,0,(int)Math.min(buf.length,maxBytes-count));
+     if(n<0)break;
+     long now=System.nanoTime();
+     if(bodyStart==0)bodyStart=now;
+     lastByte=now;
+     count+=n;
+     if(now-bodyStart>=TimeUnit.MILLISECONDS.toNanos(maxMs))break;
+    }
+   }
+   long elapsed=lastByte-bodyStart;
+   return count>=16384&&elapsed>0?Net.mbps(count,elapsed):-1;
+  }catch(Exception e){return -1;}
+  finally{call.cancel();}
+ }
+
+ private static double runBodyTimedParallelDownload(OkHttpClient client,int streams,String urlPrefix,int perStreamBytes,long maxBodyMs,AtomicBoolean cancelled){
   ExecutorService pool=Executors.newFixedThreadPool(streams);
-  AtomicLong steadyBytes=new AtomicLong(),totalBytes=new AtomicLong();
-  long startNs=System.nanoTime();
-  long warmupEndNs=startNs+TimeUnit.MILLISECONDS.toNanos(DOWN_WARMUP_MS);
-  long deadlineNs=warmupEndNs+TimeUnit.MILLISECONDS.toNanos(DOWN_MEASURE_MS);
+  AtomicLong firstByteNs=new AtomicLong(0),lastByteNs=new AtomicLong(0),steadyBytes=new AtomicLong(0),totalBytes=new AtomicLong(0);
+  long rampNs=TimeUnit.MILLISECONDS.toNanos(500);
+  long windowNs=TimeUnit.MILLISECONDS.toNanos(maxBodyMs);
   CountDownLatch latch=new CountDownLatch(streams);
   List<Call> calls=Collections.synchronizedList(new ArrayList<>());
   for(int i=0;i<streams;i++){
@@ -237,72 +291,73 @@ public final class NetDiagnostics {
      if(r.code()!=200||r.body()==null)return;
      try(InputStream in=r.body().byteStream()){
       byte[] buf=new byte[32768];
-      while(System.nanoTime()<deadlineNs){
+      long localRead=0;
+      while(localRead<perStreamBytes&&!isCancelled(cancelled)){
        int n=in.read(buf);
        if(n<0)break;
        long now=System.nanoTime();
+       firstByteNs.compareAndSet(0,now);
+       long fb=firstByteNs.get();
+       if(now-fb>windowNs)break;
+       localRead+=n;
        totalBytes.addAndGet(n);
-       if(now>=warmupEndNs&&now<=deadlineNs)steadyBytes.addAndGet(n);
+       if(now-fb>=rampNs)steadyBytes.addAndGet(n);
+       lastByteNs.set(now);
       }
      }
     }catch(Exception ignored){}
     finally{call.cancel();latch.countDown();}
    });
   }
-  try{
-   latch.await(DOWN_WARMUP_MS+DOWN_MEASURE_MS+2500,TimeUnit.MILLISECONDS);
-  }catch(InterruptedException ignored){}
-  finally{
-   for(Call c:calls)c.cancel();
-   pool.shutdownNow();
-  }
-  long endNs=Math.min(System.nanoTime(),deadlineNs);
+  try{latch.await(maxBodyMs+9000,TimeUnit.MILLISECONDS);}catch(InterruptedException ignored){}
+  finally{for(Call c:calls)c.cancel();pool.shutdownNow();}
+  long fb=firstByteNs.get(),lb=lastByteNs.get();
+  if(fb==0||lb<=fb)return -1;
   long steady=steadyBytes.get();
-  if(steady>=16384&&endNs>warmupEndNs){
-   return Net.mbps(steady,endNs-warmupEndNs);
+  long steadyElapsed=lb-(fb+rampNs);
+  if(steady>=32768&&steadyElapsed>=TimeUnit.MILLISECONDS.toNanos(500)){
+   return Net.mbps(steady,steadyElapsed);
   }
   long total=totalBytes.get();
-  return total>=16384?Net.mbps(total,Math.max(1,System.nanoTime()-startNs)):-1;
+  return total>=16384?Net.mbps(total,lb-fb):-1;
  }
 
- /** Pre-warmed 2-stream sustained upload over 5 seconds (eliminates TLS handshake skew). */
- static double measureUploadAccurate(OkHttpClient client){
+ /** Pre-warmed progressive Cloudflare upload with RTT compensation. */
+ static double measureUploadAccurate(OkHttpClient client,long medianPingMs,AtomicBoolean cancelled){
   MediaType bin=MediaType.parse("application/octet-stream");
-  // Warm up connection pool first so TLS handshake is not counted as upload time.
-  try(Response warm=client.newCall(new Request.Builder().url(UPLOAD_URL).post(RequestBody.create(bin,new byte[1024])).header("Cache-Control","no-store").header("User-Agent","Xenet/1.0").build()).execute()){
+  // Warm up keep-alive socket so TCP + TLS handshake is excluded
+  try(Response warm=client.newCall(new Request.Builder().url(UPLOAD_URL).post(RequestBody.create(bin,new byte[32*1024])).header("Cache-Control","no-store").header("User-Agent","Xenet/1.0").build()).execute()){
    if(!warm.isSuccessful())return -1;
   }catch(Exception e){return -1;}
-  int streams=2;
-  int chunkSize=512*1024;
-  byte[] payload=new byte[chunkSize];
-  ExecutorService pool=Executors.newFixedThreadPool(streams);
-  AtomicLong uploaded=new AtomicLong();
-  long startNs=System.nanoTime();
-  long deadlineNs=startNs+TimeUnit.MILLISECONDS.toNanos(UP_MEASURE_MS);
-  CountDownLatch latch=new CountDownLatch(streams);
-  List<Call> calls=Collections.synchronizedList(new ArrayList<>());
-  for(int i=0;i<streams;i++){
-   pool.execute(()->{
-    try{
-     while(System.nanoTime()<deadlineNs){
-      RequestBody body=RequestBody.create(bin,payload);
-      Request req=new Request.Builder().url(UPLOAD_URL).post(body).header("Cache-Control","no-store").header("User-Agent","Xenet/1.0").build();
-      Call call=client.newCall(req);
-      calls.add(call);
-      try(Response r=call.execute()){
-       if(!r.isSuccessful())break;
-       uploaded.addAndGet(chunkSize);
-      }catch(Exception ignored){break;}
-      finally{calls.remove(call);}
-     }
-    }finally{latch.countDown();}
-   });
-  }
-  try{latch.await(UP_MEASURE_MS+4000,TimeUnit.MILLISECONDS);}catch(InterruptedException ignored){}
-  finally{for(Call c:calls)c.cancel();pool.shutdownNow();}
-  long elapsed=Math.max(1,System.nanoTime()-startNs);
-  long total=uploaded.get();
-  return total>=16384?Net.mbps(total,elapsed):-1;
+  if(isCancelled(cancelled))return -1;
+  // Probe with 256 KiB
+  double probe=uploadTimed(client,bin,256*1024,medianPingMs);
+  if(probe<0||isCancelled(cancelled))return probe;
+  int chunk=probe<2.0?(512*1024):(probe<8.0?(1024*1024):(probe<25.0?(2*1024*1024):(4*1024*1024)));
+  double run1=uploadTimed(client,bin,chunk,medianPingMs);
+  if(isCancelled(cancelled))return run1>=0?run1:probe;
+  double run2=uploadTimed(client,bin,chunk,medianPingMs);
+  if(run1>=0&&run2>=0)return (run1+run2)/2.0;
+  if(run1>=0)return run1;
+  if(run2>=0)return run2;
+  return probe;
+ }
+
+ private static double uploadTimed(OkHttpClient client,MediaType bin,int size,long medianPingMs){
+  byte[] payload=new byte[size];
+  RequestBody body=RequestBody.create(bin,payload);
+  Request req=new Request.Builder().url(UPLOAD_URL).post(body).header("Cache-Control","no-store").header("User-Agent","Xenet/1.0").build();
+  Call call=client.newCall(req);
+  long start=System.nanoTime();
+  try(Response r=call.execute()){
+   long elapsed=System.nanoTime()-start;
+   if(!r.isSuccessful())return -1;
+   // Subtract half RTT (response ACK transit) without ever making elapsed too small
+   long rttComp=medianPingMs>0?TimeUnit.MILLISECONDS.toNanos(medianPingMs/2):0;
+   long netElapsed=elapsed>rttComp*2?elapsed-rttComp:elapsed;
+   return Net.mbps(size,Math.max(1,netElapsed));
+  }catch(Exception e){return -1;}
+  finally{call.cancel();}
  }
 
  static ProbeResult runSingle(OkHttpClient client,String url,String netType,boolean warmRetry){
@@ -355,7 +410,7 @@ public final class NetDiagnostics {
  public static String formatReport(String version,String serverName,boolean vpnConnected,ProbeResult vpn,ProbeResult direct,Verdict verdict,long timestampMs){
   SimpleDateFormat fmt=new SimpleDateFormat("yyyy-MM-dd HH:mm:ss",Locale.US);
   StringBuilder sb=new StringBuilder();
-  sb.append("Xenet ").append(version==null?"":version).append(" — Internet & VPN Test Report\n");
+  sb.append("Xenet ").append(version==null?"":version).append(" — Cloudflare Speed & Network Report\n");
   sb.append("Time: ").append(fmt.format(new Date(timestampMs))).append("\n");
   if(verdict!=null){
    sb.append("\nVerdict: ").append(verdict.title).append("\n");

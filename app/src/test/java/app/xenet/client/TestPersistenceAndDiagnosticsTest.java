@@ -121,7 +121,8 @@ public class TestPersistenceAndDiagnosticsTest {
 
  @Test public void coreConfigIncludesPerformancePolicyAndSniffing()throws Exception {
   JSONObject c=new JSONObject(CoreConfig.build(p("id",""),21001,21002));
-  assertEquals(16,c.getJSONObject("policy").getJSONObject("levels").getJSONObject("0").getInt("bufferSize"));
+  assertEquals(32,c.getJSONObject("policy").getJSONObject("levels").getJSONObject("0").getInt("bufferSize"));
+  assertTrue(c.getJSONArray("outbounds").getJSONObject(0).getJSONObject("streamSettings").getJSONObject("sockopt").getBoolean("tcpNoDelay"));
   assertTrue(c.getJSONArray("inbounds").getJSONObject(0).getJSONObject("sniffing").getBoolean("enabled"));
   assertTrue(c.getJSONArray("inbounds").getJSONObject(1).getJSONObject("sniffing").getBoolean("enabled"));
  }

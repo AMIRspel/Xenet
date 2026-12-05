@@ -92,11 +92,11 @@ jobs:
             ## Xenet ${{ github.ref_name }}
 
             ### What's new
-            - **Faster & Smarter Auto-Connect (⚡):** 5× parallel Real Ping across your group followed by a quick speed check on the top 3 lowest-ping servers, picking the best balance of speed and latency automatically.
-            - **High-Accuracy Internet & VPN Speed Test:** median ping + jitter across multiple warm probes, 3-stream sustained download (excluding TCP slow-start warmup), pre-warmed 2-stream sustained upload, plus detected route/ISP and IP — with one-tap **Copy report**.
-            - **Sleek Auto-Dismiss In-App Notices:** redesigned floating pill notification placed cleanly above the bottom dock that smoothly fades out after a few seconds.
-            - **Redesigned App Routing & Instant Apply:** 3-tab mode selector (`All apps` / `Bypass VPN` / `Only VPN`), real app icons, switches, chosen-first sorting, and automatic VPN reconnect on save so routing changes take effect immediately.
-            - **Consistent Release Signing for In-Place Updates:** signed with a permanent release key so future versions (`v1.4+`) update directly over `v1.3` without uninstalling.
+            - **Dedicated Full-Screen Cloudflare Speed Test:** opens a dedicated **Speed Test** screen with an explicit **Start Speed Test** button, live stage progress, accurate body-timed Cloudflare download/upload measurements (excluding TCP/TLS handshake skew), 5-sample median ping & jitter, IP/ISP route verification, and one-tap **Copy report**.
+            - **Full Real-Speed Smart Auto-Connect (⚡):** tests real download speed & ping on all configs in the group and automatically connects to the fastest working config.
+            - **Auto-Pause on Offline / Phone Calls & Auto-Resume:** cleanly pauses the VPN config when mobile data/Wi-Fi drops (e.g., during incoming phone calls) and automatically reconnects once normal internet returns.
+            - **Iran / Anti-DPI One-Tap Preset & Core Tuning:** one-tap **Iran / Anti-DPI preset** in Connection Settings (`MTU 1280`, TLS Hello fragmentation `50-100` / `1-3 ms`, TCP Keep-Alive, 5 retries), plus 32 KiB Xray buffers and `tcpNoDelay` enabled by default.
+            - **Seamless In-Place Updates:** signed with the same permanent release certificate as `v1.3` (`13:8A:0B:09:E6:7A:5A:52:64:B3:B9:61:0B:96:E7:02:6C:63:E4:AD:CB:5B:8B:C0:DD:DE:01:73:2B:AC:08:E2`) — installs directly over `v1.3` without uninstalling!
 
             ### Choose your APK
             - **Universal:** recommended if you are unsure of your phone's architecture.
