@@ -225,11 +225,25 @@ public final class EngineService extends VpnService {
   for(CoreController c:copy)try{c.stopLoop();}catch(Exception ignored){}
  }
  private int port()throws Exception {try(ServerSocket s=new ServerSocket(0,1,InetAddress.getByName("127.0.0.1"))){return s.getLocalPort();}}
- private synchronized void ensureEngineReady(){if(!engineReady){Seq.setContext(getApplicationContext());Libv2ray.initCoreEnv(getFilesDir().getAbsolutePath(),"");engineReady=true;}}
+ private synchronized void ensureEngineReady(){
+  if(!engineReady){
+   File geo=new File(getFilesDir(),"geosite.dat");
+   if(!geo.isFile()||geo.length()==0){
+    File tmp=new File(getFilesDir(),"geosite.dat.tmp");
+    try(InputStream in=getAssets().open("geosite.dat");FileOutputStream out=new FileOutputStream(tmp)){
+     byte[] buf=new byte[32768];int n;while((n=in.read(buf))!=-1)out.write(buf,0,n);
+     out.flush();
+     tmp.renameTo(geo);
+    }catch(Exception ignored){tmp.delete();}
+   }
+   Seq.setContext(getApplicationContext());Libv2ray.initCoreEnv(getFilesDir().getAbsolutePath(),"");engineReady=true;
+  }
+ }
  private CoreController createStartedCore(Profile p,int http,int socks)throws Exception {
   ensureEngineReady();
+  boolean hasGeosite=options.adBlock&&new File(getFilesDir(),"geosite.dat").isFile();
   CoreController c=Libv2ray.newCoreController(new CoreCallbackHandler(){public long startup(){return 0;}public long shutdown(){return 0;}public long onEmitStatus(long l,String s){return 0;}});
-  c.startLoop(CoreConfig.build(p,http,socks,options));
+  c.startLoop(CoreConfig.build(p,http,socks,options,hasGeosite));
   if(!c.getIsRunning())throw new IOException("CORE_START");
   return c;
  }
@@ -239,7 +253,8 @@ public final class EngineService extends VpnService {
  private void stopCore(){subscriptionProxyPort=0;CoreController c=core;core=null;if(c!=null)try{c.stopLoop();}catch(Exception ignored){}}
  private void startVpn(Tasks.Job job,Profile p)throws Exception {
   vpnHttp=port();vpnSocks=port();while(vpnSocks==vpnHttp)vpnSocks=port();
-  Builder b=new Builder().setSession("Xenet").setMtu(options.mtu).addAddress("172.19.0.2",30).addAddress("fdfe:dcba:9876::2",126).addRoute("0.0.0.0",0).addRoute("::",0).addDnsServer(options.dns);
+  String tunnelDns=options.adBlock?"94.140.14.14":options.dns;
+  Builder b=new Builder().setSession("Xenet").setMtu(options.mtu).addAddress("172.19.0.2",30).addAddress("fdfe:dcba:9876::2",126).addRoute("0.0.0.0",0).addRoute("::",0).addDnsServer(tunnelDns);
   if(Build.VERSION.SDK_INT>=22)b.setUnderlyingNetworks(null);
   if(Build.VERSION.SDK_INT>=29)b.setMetered(false);
   Set<String> installed=new HashSet<>();installed.add(getPackageName());for(String name:options.packages)try{getPackageManager().getApplicationInfo(name,0);installed.add(name);}catch(android.content.pm.PackageManager.NameNotFoundException ignored){}

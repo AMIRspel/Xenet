@@ -75,8 +75,8 @@
 ```
 
 - **شناسه برنامه:** `app.xenet.client.v1`
-- **نسخه فعلی:** `1.7` (`versionCode 108`)
-- **تست و انتشار خودکار:** با هر تغییر روی مخزن، **۱۴۴ تست واحد** و Android Lint از طریق [GitHub Actions](.github/workflows/android-build.yml) اجرا می‌شود.
+- **نسخه فعلی:** `1.8` (`versionCode 109`)
+- **تست و انتشار خودکار:** با هر تغییر روی مخزن، **۱۴۵ تست واحد** و Android Lint از طریق [GitHub Actions](.github/workflows/android-build.yml) اجرا می‌شود.
 
 ---
 

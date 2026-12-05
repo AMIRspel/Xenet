@@ -135,4 +135,18 @@ public class TestPersistenceAndDiagnosticsTest {
   assertEquals(-1,Net.smartScore(100,-1),0.001);
   assertEquals(10,NetDiagnostics.computeJitter(Arrays.asList(100L,115L,110L)));
  }
+
+ @Test public void adBlockAddsBlackholeAndGeositeRule()throws Exception {
+  ConnectionOptions on=new ConnectionOptions(Parser.obj("adBlock",true));
+  assertTrue(on.adBlock);
+  assertTrue(new ConnectionOptions(on.json()).adBlock);
+  JSONObject c=new JSONObject(CoreConfig.build(p("id",""),21001,21002,on,true));
+  JSONArray outs=c.getJSONArray("outbounds");
+  assertEquals("block",outs.getJSONObject(outs.length()-1).getString("tag"));
+  assertEquals("blackhole",outs.getJSONObject(outs.length()-1).getString("protocol"));
+  JSONArray rules=c.getJSONObject("routing").getJSONArray("rules");
+  assertEquals("block",rules.getJSONObject(0).getString("outboundTag"));
+  assertEquals("geosite:category-ads-all",rules.getJSONObject(0).getJSONArray("domain").getString(0));
+  assertEquals("proxy",rules.getJSONObject(1).getString("outboundTag"));
+ }
 }

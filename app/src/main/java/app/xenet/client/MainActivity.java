@@ -188,7 +188,7 @@ public final class MainActivity extends Activity {
  private void beginTest(String type,String scope){if(!canEdit())return;int n=0;for(Profile p:profiles)if(inScope(p,scope))n++;if(n==0){notice("Add a server first.");return;}Runnable run=()->{for(Profile p:profiles)if(inScope(p,scope)){collapsed.remove(p.group.isEmpty()?"manual":p.group);results.remove(p.id);}rebuild(true);permission(()->command(type,"",scope));};if(type.equals(EngineService.REAL))confirm("Start Real Test?","Tests all "+n+" servers in this group, one at a time. Each server runs a real proxy ping followed by up to 2 MiB (or 4 seconds) of download sampling. Results are saved until you re-test or update the subscription. Disconnect other VPNs first. Tap the main button to stop.","Start test",run);else run.run();}
  private boolean inScope(Profile p,String scope){return scope.isEmpty()||p.group.equals(scope)||(scope.equals("manual")&&p.group.isEmpty());}
  private String appVersion(){try{return getPackageManager().getPackageInfo(getPackageName(),0).versionName;}catch(Exception e){return "unknown";}}
- private void settings(){sheet("Settings",(b,d)->{add(b,text("APPEARANCE",12,true,muted),-1,-2,0);gap(b,10);LinearLayout choices=row();add(choices,button("Light",R.drawable.ic_sun,!dark,()->setTheme(false,d)),0,-2,1);add(choices,new View(this),10,1,0);add(choices,button("Dark",R.drawable.ic_moon,dark,()->setTheme(true,d)),0,-2,1);add(b,choices,-1,-2,0);gap(b,20);add(b,text("TOOLS & CONNECTION",12,true,muted),-1,-2,0);gap(b,10);add(b,settingsCard(R.drawable.ic_speed,"Internet & VPN Speed Test","Cloudflare ping, jitter, download & upload",null,false,()->{d.dismiss();openDiagnostics();}),-1,-2,0);gap(b,10);add(b,settingsCard(R.drawable.ic_grid,"App Routing","Choose which apps use or bypass VPN",null,false,()->{d.dismiss();startActivityForResult(new Intent(this,AppRoutingActivity.class),12);}),-1,-2,0);gap(b,10);add(b,settingsCard(R.drawable.ic_sliders,"Connection Settings","Iran / Anti-DPI preset, DNS, MTU, Fragment & Recovery",null,false,()->{d.dismiss();connectionSettings();}),-1,-2,0);gap(b,18);add(b,text("Xenet "+appVersion(),13,false,muted),-1,-2,0);});}
+ private void settings(){sheet("Settings",(b,d)->{add(b,text("APPEARANCE",12,true,muted),-1,-2,0);gap(b,10);LinearLayout choices=row();add(choices,button("Light",R.drawable.ic_sun,!dark,()->setTheme(false,d)),0,-2,1);add(choices,new View(this),10,1,0);add(choices,button("Dark",R.drawable.ic_moon,dark,()->setTheme(true,d)),0,-2,1);add(b,choices,-1,-2,0);gap(b,20);add(b,text("TOOLS & CONNECTION",12,true,muted),-1,-2,0);gap(b,10);add(b,settingsCard(R.drawable.ic_speed,"Internet & VPN Speed Test","Cloudflare ping, jitter, download & upload",null,false,()->{d.dismiss();openDiagnostics();}),-1,-2,0);gap(b,10);add(b,settingsCard(R.drawable.ic_grid,"App Routing","Choose which apps use or bypass VPN",null,false,()->{d.dismiss();startActivityForResult(new Intent(this,AppRoutingActivity.class),12);}),-1,-2,0);gap(b,10);add(b,settingsCard(R.drawable.ic_sliders,"Connection Settings","Anti-DPI, Ad Blocker, DNS, MTU & Recovery",null,false,()->{d.dismiss();connectionSettings();}),-1,-2,0);gap(b,18);add(b,text("Xenet "+appVersion(),13,false,muted),-1,-2,0);});}
  private void smartConnect(String scope){
   if(!canEdit())return;
   int n=0;for(Profile p:profiles)if(inScope(p,scope))n++;
@@ -256,7 +256,8 @@ public final class MainActivity extends Activity {
   ConnectionOptions o;
   try{o=new ConnectionOptions(data==null?null:data.optJSONObject("options"));}catch(Exception e){try{o=ConnectionOptions.defaults();}catch(Exception ignored){return;}}
   final boolean antiDpiOn=o.fragment.equals("tlshello")&&o.mtu==1280&&o.keepAlive.equals("on");
-  final String netSub="DNS "+o.dns+" · MTU "+o.mtu+" · Keep-Alive "+(o.keepAlive.equals("on")?"On":"Config");
+  final boolean adBlockOn=o.adBlock;
+  final String netSub="DNS "+(adBlockOn?"94.140.14.14 (AdGuard)":o.dns)+" · MTU "+o.mtu+" · Keep-Alive "+(o.keepAlive.equals("on")?"On":"Config");
   final String muxSub="Mux "+(o.mux.equals("on")?"On ("+o.concurrency+")":o.mux.equals("off")?"Off":"Config")+" · Fragment "+(o.fragment.equals("tlshello")?"On ("+o.fragmentSize+")":"Config");
   final String recSub="Auto-reconnect "+(o.reconnect?"On":"Off")+" · "+o.retryCount+" retries · "+(o.pingTimeout/1000)+"s ping";
   sheet("Connection settings",(b,d)->{
@@ -273,6 +274,20 @@ public final class MainActivity extends Activity {
        ?Parser.obj("mtu",1400,"keepAlive","config","fragment","config","fragmentSize","100-200","fragmentDelay","10-20")
        :Parser.obj("dns","1.1.1.1","mtu",1280,"keepAlive","on","fragment","tlshello","fragmentSize","50-100","fragmentDelay","1-3","reconnect",true,"retryCount",5,"retryDelay",1000,"pingTimeout",4000);
       edit(x->x.put("options",ConnectionOptions.merge(x.optJSONObject("options"),patch)),FeedbackPolicy.Event.CONNECTION_SAVED);
+     }catch(Exception e){showError(e);}
+    }
+   ),-1,-2,0);
+   gap(b,10);
+   add(b,settingsCard(
+    R.drawable.ic_info,
+    "Ad Blocker",
+    adBlockOn?"Active · Blocks web, app & tracker ads (Xray + AdGuard DNS)":"Off · Tap to block website & in-app ads",
+    adBlockOn?"ON":"OFF",
+    adBlockOn,
+    ()->{
+     if(!canEdit())return;d.dismiss();
+     try{
+      edit(x->x.put("options",ConnectionOptions.merge(x.optJSONObject("options"),Parser.obj("adBlock",!adBlockOn))),FeedbackPolicy.Event.CONNECTION_SAVED);
      }catch(Exception e){showError(e);}
     }
    ),-1,-2,0);

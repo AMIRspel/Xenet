@@ -92,8 +92,8 @@ jobs:
             ## Xenet ${{ github.ref_name }}
 
             ### What's new
-            - **On/Off Toggle for Iran / Anti-DPI Mode:** in **Connection Settings**, Anti-DPI now clearly displays its live status (`ON` / `OFF`) and can be toggled on or off anytime with a single tap without resetting your other settings.
-            - **Seamless In-Place Updates:** signed with the permanent release certificate (`13:8A:0B:09:E6:7A:5A:52:64:B3:B9:61:0B:96:E7:02:6C:63:E4:AD:CB:5B:8B:C0:DD:DE:01:73:2B:AC:08:E2`) — updates directly over `v1.3`–`v1.6` without uninstalling.
+            - **Built-in Ad Blocker (ON / OFF in Connection Settings):** 3-layer ad & tracker blocking combining Xray `geosite:category-ads-all` (`blackhole` outbound), built-in global + Iranian ad network rules (Yektanet, Tapsell, Adivery, DoubleClick, UnityAds, AppLovin, etc.), and AdGuard DNS (`94.140.14.14`).
+            - **Seamless In-Place Updates:** signed with the permanent release certificate (`13:8A:0B:09:E6:7A:5A:52:64:B3:B9:61:0B:96:E7:02:6C:63:E4:AD:CB:5B:8B:C0:DD:DE:01:73:2B:AC:08:E2`) — updates directly over `v1.3`–`v1.7` without uninstalling.
 
             ### Choose your APK
             - **Universal:** recommended if you are unsure of your phone's architecture.
