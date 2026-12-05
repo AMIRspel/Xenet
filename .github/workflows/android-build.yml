@@ -92,11 +92,10 @@ jobs:
             ## Xenet ${{ github.ref_name }}
 
             ### What's new
-            - **Dedicated Full-Screen Cloudflare Speed Test:** opens a dedicated **Speed Test** screen with an explicit **Start Speed Test** button, live stage progress, accurate body-timed Cloudflare download/upload measurements (excluding TCP/TLS handshake skew), 5-sample median ping & jitter, IP/ISP route verification, and one-tap **Copy report**.
-            - **Full Real-Speed Smart Auto-Connect (⚡):** tests real download speed & ping on all configs in the group and automatically connects to the fastest working config.
-            - **Auto-Pause on Offline / Phone Calls & Auto-Resume:** cleanly pauses the VPN config when mobile data/Wi-Fi drops (e.g., during incoming phone calls) and automatically reconnects once normal internet returns.
-            - **Iran / Anti-DPI One-Tap Preset & Core Tuning:** one-tap **Iran / Anti-DPI preset** in Connection Settings (`MTU 1280`, TLS Hello fragmentation `50-100` / `1-3 ms`, TCP Keep-Alive, 5 retries), plus 32 KiB Xray buffers and `tcpNoDelay` enabled by default.
-            - **Seamless In-Place Updates:** signed with the same permanent release certificate as `v1.3` (`13:8A:0B:09:E6:7A:5A:52:64:B3:B9:61:0B:96:E7:02:6C:63:E4:AD:CB:5B:8B:C0:DD:DE:01:73:2B:AC:08:E2`) — installs directly over `v1.3` without uninstalling!
+            - **Buttery-Smooth Home Scrolling:** hardware-accelerated Power button (removed software layer), paused animation during fling, zero drawable/listener allocations in `ListView` recycling, and deferred list rebuilds while scrolling.
+            - **Redesigned Settings & Connection Settings:** sleek icon-badged cards with live current-value summaries, featured **Iran / Anti-DPI Preset** card, and neatly grouped setting cards inside each sub-screen.
+            - **Redesigned Speed Test Screen:** circular animated speedometer gauge, color-coded verdict banner, elevated Ping/Download/Upload metric tiles, route/IP pill, and sticky bottom action bar.
+            - **Seamless In-Place Updates:** signed with the permanent release certificate (`13:8A:0B:09:E6:7A:5A:52:64:B3:B9:61:0B:96:E7:02:6C:63:E4:AD:CB:5B:8B:C0:DD:DE:01:73:2B:AC:08:E2`) — updates directly over `v1.3`/`v1.4` without uninstalling.
 
             ### Choose your APK
             - **Universal:** recommended if you are unsure of your phone's architecture.
