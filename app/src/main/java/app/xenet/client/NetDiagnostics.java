@@ -66,7 +66,7 @@ public final class NetDiagnostics {
   final Network targetNet=physical;
   int ioTimeout=Math.max(timeoutMs,3500);
   OkHttpClient.Builder builder=Net.CLIENT.newBuilder()
-   .proxy(Proxy.NO_PROXY)
+   .proxy(java.net.Proxy.NO_PROXY)
    .connectTimeout(ioTimeout,TimeUnit.MILLISECONDS)
    .readTimeout(ioTimeout,TimeUnit.MILLISECONDS)
    .callTimeout(ioTimeout+2000,TimeUnit.MILLISECONDS)
@@ -96,7 +96,7 @@ public final class NetDiagnostics {
  public static ProbeResult probeProxy(int httpPort,int timeoutMs){
   int ioTimeout=Math.max(timeoutMs,4000);
   OkHttpClient client=Net.CLIENT.newBuilder()
-   .proxy(new Proxy(Proxy.Type.HTTP,new InetSocketAddress("127.0.0.1",httpPort)))
+   .proxy(new java.net.Proxy(java.net.Proxy.Type.HTTP,new InetSocketAddress("127.0.0.1",httpPort)))
    .connectTimeout(ioTimeout,TimeUnit.MILLISECONDS)
    .readTimeout(ioTimeout,TimeUnit.MILLISECONDS)
    .callTimeout(ioTimeout+2500,TimeUnit.MILLISECONDS)
