@@ -53,7 +53,7 @@
 
 مبتنی بر هسته **Xray-core** (`AndroidLibXrayLite`):
 
-- **پشتیبانی می‌شود:** `VLESS` (از جمله Reality و Vision)، `VMess`، `Trojan`، `Shadowsocks`، `SOCKS`، `HTTP(S)` و کانفیگ‌های استاندارد Xray Outbound JSON.
+- **پشتیبانی می‌شود:** `VLESS` (از جمله Reality و Vision)، `VMess`، `Trojan`، `Shadowsocks`، **`SSH`** (پشتیبانی از لینک `ssh://` و فرم اختصاصی افزودن سرور SSH با رمزنگاری سریع AES-GCM/ChaCha20)، `SOCKS`، `HTTP(S)` و کانفیگ‌های استاندارد Xray Outbound JSON.
 - **پشتیبانی نمی‌شود:** `Hysteria2`، `TUIC`، `SSR` و پلاگین‌های Shadowsocks.
 
 ---
@@ -75,8 +75,8 @@
 ```
 
 - **شناسه برنامه:** `app.xenet.client.v1`
-- **نسخه فعلی:** `1.8` (`versionCode 109`)
-- **تست و انتشار خودکار:** با هر تغییر روی مخزن، **۱۴۵ تست واحد** و Android Lint از طریق [GitHub Actions](.github/workflows/android-build.yml) اجرا می‌شود.
+- **نسخه فعلی:** `1.9` (`versionCode 110`)
+- **تست و انتشار خودکار:** با هر تغییر روی مخزن، **۱۴۶ تست واحد** و Android Lint از طریق [GitHub Actions](.github/workflows/android-build.yml) اجرا می‌شود.
 
 ---
 

@@ -142,11 +142,34 @@ public class TestPersistenceAndDiagnosticsTest {
   assertTrue(new ConnectionOptions(on.json()).adBlock);
   JSONObject c=new JSONObject(CoreConfig.build(p("id",""),21001,21002,on,true));
   JSONArray outs=c.getJSONArray("outbounds");
-  assertEquals("block",outs.getJSONObject(outs.length()-1).getString("tag"));
-  assertEquals("blackhole",outs.getJSONObject(outs.length()-1).getString("protocol"));
+  JSONObject blk=outs.getJSONObject(outs.length()-1);
+  assertEquals("block",blk.getString("tag"));
+  assertEquals("blackhole",blk.getString("protocol"));
+  assertEquals("http",blk.getJSONObject("settings").getJSONObject("response").getString("type"));
   JSONArray rules=c.getJSONObject("routing").getJSONArray("rules");
   assertEquals("block",rules.getJSONObject(0).getString("outboundTag"));
   assertEquals("geosite:category-ads-all",rules.getJSONObject(0).getJSONArray("domain").getString(0));
   assertEquals("proxy",rules.getJSONObject(1).getString("outboundTag"));
+  assertEquals("IPIfNonMatch",c.getJSONObject("routing").getString("domainStrategy"));
+  assertTrue(c.has("dns"));
+ }
+
+ @Test public void sshUriAndLocalSocksChainParseCleanly()throws Exception {
+  Profile s1=Parser.parse("ssh://alice:secret@1.2.3.4:2222#MySSH","");
+  assertEquals("ssh",s1.protocol);
+  assertEquals("1.2.3.4",s1.host);
+  assertEquals(2222,s1.port);
+  assertEquals("MySSH",s1.name);
+  JSONObject set=new JSONArray(s1.outbounds).getJSONObject(0).getJSONObject("settings");
+  assertEquals("alice",set.getString("user"));
+  assertEquals("secret",set.getString("password"));
+
+  Profile s2=Parser.parse("ssh://bob:p%40ss@ssh.example.com","");
+  assertEquals(22,s2.port);
+  assertEquals("p@ss",new JSONArray(s2.outbounds).getJSONObject(0).getJSONObject("settings").getString("password"));
+
+  JSONObject chained=new JSONObject(CoreConfig.buildForLocalSocks(21000,21001,21002,ConnectionOptions.defaults(),false));
+  assertEquals("socks",chained.getJSONArray("outbounds").getJSONObject(0).getString("protocol"));
+  assertEquals(21000,chained.getJSONArray("outbounds").getJSONObject(0).getJSONObject("settings").getJSONArray("servers").getJSONObject(0).getInt("port"));
  }
 }

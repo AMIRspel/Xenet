@@ -9,8 +9,9 @@ public final class EngineService extends VpnService {
  private final ReconnectGate reconnectGate=new ReconnectGate();
  private final Tasks tasks=new Tasks(closer);private final List<Messenger> clients=new ArrayList<>();private final Map<String,Net.Result> results=new LinkedHashMap<>();
  private final Set<CoreController> probeCores=Collections.synchronizedSet(new HashSet<>());
+ private final Set<SshTunnel> probeSsh=Collections.synchronizedSet(new HashSet<>());
  private final Messenger binder=new Messenger(new Handler(Looper.getMainLooper(),msg->{if(msg.what==REGISTER&&msg.replyTo!=null){if(!clients.contains(msg.replyTo))clients.add(msg.replyTo);send(msg.replyTo);}else if(msg.what==UNREGISTER)clients.remove(msg.replyTo);return true;}));
- private volatile String activeProfileId="",activeProfileName="",diagJson="";private ConnectionOptions options;private int vpnHttp,vpnSocks;private ConnectivityManager.NetworkCallback watcher;private volatile long networkVersion,lastNetworkChange;private boolean engineReady;private volatile int subscriptionProxyPort;private volatile String state="idle",kind="",error="";private volatile int done=0,total=0;private volatile ParcelFileDescriptor tun;private volatile java.lang.Process tunnelProcess;private volatile CoreController core;
+ private volatile String activeProfileId="",activeProfileName="",diagJson="";private ConnectionOptions options;private int vpnHttp,vpnSocks;private ConnectivityManager.NetworkCallback watcher;private volatile long networkVersion,lastNetworkChange;private boolean engineReady;private volatile int subscriptionProxyPort;private volatile String state="idle",kind="",error="";private volatile int done=0,total=0;private volatile ParcelFileDescriptor tun;private volatile java.lang.Process tunnelProcess;private volatile CoreController core;private volatile SshTunnel sshTunnel;
  @Override public IBinder onBind(Intent i){return CONTROL.equals(i.getAction())?binder.getBinder():super.onBind(i);}
  @Override public int onStartCommand(Intent intent,int flags,int id){
   if(intent==null)return START_NOT_STICKY;String action=intent.getAction();if(STOP.equals(action)){cancel();return START_NOT_STICKY;}if(RECONNECT.equals(action)){if(reconnectGate.request(kind,state)){state="reconnecting";publish();}else if(tasks.current()==null)stopSelf();return START_NOT_STICKY;}
@@ -102,7 +103,7 @@ public final class EngineService extends VpnService {
    boolean manual=reconnectGate.take();
    if(!physicalNetwork())offlineTicks++;else offlineTicks=0;
    boolean offline=offlineTicks>=4;
-   boolean failed=tunnelProcess==null||!alive(tunnelProcess)||core==null||!core.getIsRunning();
+   boolean failed=tunnelProcess==null||!alive(tunnelProcess)||core==null||!core.getIsRunning()||(sshTunnel!=null&&!sshTunnel.isConnected());
    long now=SystemClock.elapsedRealtime();
    boolean changed=networkVersion!=seen&&RetryPolicy.settled(now,lastNetworkChange);
    if(offline&&options.reconnect){
@@ -178,12 +179,13 @@ public final class EngineService extends VpnService {
       while(!job.cancelled.get()&&(p=queue.poll())!=null){
        if(hasVpn())break;
        Net.Result result;
-       CoreController localCore=null;
+       StartedEngine localEng=null;
        Tasks.Job localJob=localTasks.begin(PING);
        try {
         int http=port(),socks=port();while(socks==http)socks=port();
-        localCore=createStartedCore(p,http,socks);
-        probeCores.add(localCore);
+        localEng=createStartedEngine(p,http,socks);
+        probeCores.add(localEng.core);
+        if(localEng.ssh!=null)probeSsh.add(localEng.ssh);
         if(job.cancelled.get())break;
         result=Net.pingThroughProxy(p,http,options.pingTimeout,localTasks,localJob);
        } catch(InterruptedException e){break;}
@@ -192,7 +194,11 @@ public final class EngineService extends VpnService {
         result=new Net.Result(p.id,PING,-1,0,-1,Net.error(e),System.currentTimeMillis());
        } finally {
         if(localJob!=null)localTasks.finish(localJob);
-        if(localCore!=null){probeCores.remove(localCore);try{localCore.stopLoop();}catch(Exception ignored){}}
+        if(localEng!=null){
+         probeCores.remove(localEng.core);
+         if(localEng.ssh!=null)probeSsh.remove(localEng.ssh);
+         localEng.close();
+        }
        }
        if(job.cancelled.get())break;
        synchronized(results){results.put(p.id,result);}
@@ -219,16 +225,27 @@ public final class EngineService extends VpnService {
   synchronized(batch){if(batch.isEmpty())return;copy=new ArrayList<>(batch);batch.clear();}
   try{store.transaction(d->{for(Net.Result r:copy)Store.saveResult(d,r);});}catch(Exception ignored){}
  }
+ private static final class StartedEngine {
+  final CoreController core;final SshTunnel ssh;
+  StartedEngine(CoreController c,SshTunnel s){core=c;ssh=s;}
+  void close(){
+   if(core!=null)try{core.stopLoop();}catch(Exception ignored){}
+   if(ssh!=null)try{ssh.close();}catch(Exception ignored){}
+  }
+ }
  private void stopProbeCores(){
   List<CoreController> copy;
   synchronized(probeCores){copy=new ArrayList<>(probeCores);probeCores.clear();}
   for(CoreController c:copy)try{c.stopLoop();}catch(Exception ignored){}
+  List<SshTunnel> sshCopy;
+  synchronized(probeSsh){sshCopy=new ArrayList<>(probeSsh);probeSsh.clear();}
+  for(SshTunnel s:sshCopy)try{s.close();}catch(Exception ignored){}
  }
  private int port()throws Exception {try(ServerSocket s=new ServerSocket(0,1,InetAddress.getByName("127.0.0.1"))){return s.getLocalPort();}}
  private synchronized void ensureEngineReady(){
   if(!engineReady){
    File geo=new File(getFilesDir(),"geosite.dat");
-   if(!geo.isFile()||geo.length()==0){
+   if(!geo.isFile()||geo.length()<100000){
     File tmp=new File(getFilesDir(),"geosite.dat.tmp");
     try(InputStream in=getAssets().open("geosite.dat");FileOutputStream out=new FileOutputStream(tmp)){
      byte[] buf=new byte[32768];int n;while((n=in.read(buf))!=-1)out.write(buf,0,n);
@@ -239,22 +256,46 @@ public final class EngineService extends VpnService {
    Seq.setContext(getApplicationContext());Libv2ray.initCoreEnv(getFilesDir().getAbsolutePath(),"");engineReady=true;
   }
  }
- private CoreController createStartedCore(Profile p,int http,int socks)throws Exception {
+ private StartedEngine createStartedEngine(Profile p,int http,int socks)throws Exception {
   ensureEngineReady();
   boolean hasGeosite=options.adBlock&&new File(getFilesDir(),"geosite.dat").isFile();
-  CoreController c=Libv2ray.newCoreController(new CoreCallbackHandler(){public long startup(){return 0;}public long shutdown(){return 0;}public long onEmitStatus(long l,String s){return 0;}});
-  c.startLoop(CoreConfig.build(p,http,socks,options,hasGeosite));
-  if(!c.getIsRunning())throw new IOException("CORE_START");
-  return c;
+  SshTunnel ssh=null;
+  String configJson;
+  if("ssh".equals(p.protocol)){
+   int sshPort=port();
+   while(sshPort==http||sshPort==socks)sshPort=port();
+   ssh=SshTunnel.start(p,sshPort,Math.max(options.pingTimeout,8000));
+   configJson=CoreConfig.buildForLocalSocks(sshPort,http,socks,options,hasGeosite);
+  }else{
+   configJson=CoreConfig.build(p,http,socks,options,hasGeosite);
+  }
+  try{
+   CoreController c=Libv2ray.newCoreController(new CoreCallbackHandler(){public long startup(){return 0;}public long shutdown(){return 0;}public long onEmitStatus(long l,String s){return 0;}});
+   c.startLoop(configJson);
+   if(!c.getIsRunning())throw new IOException("CORE_START");
+   return new StartedEngine(c,ssh);
+  }catch(Exception e){
+   if(ssh!=null)try{ssh.close();}catch(Exception ignored){}
+   throw e;
+  }
  }
  private void startCore(Profile p,int http,int socks)throws Exception {
-  core=createStartedCore(p,http,socks);subscriptionProxyPort=http;
+  StartedEngine eng=createStartedEngine(p,http,socks);
+  core=eng.core;sshTunnel=eng.ssh;subscriptionProxyPort=http;
  }
- private void stopCore(){subscriptionProxyPort=0;CoreController c=core;core=null;if(c!=null)try{c.stopLoop();}catch(Exception ignored){}}
+ private void stopCore(){
+  subscriptionProxyPort=0;
+  CoreController c=core;core=null;if(c!=null)try{c.stopLoop();}catch(Exception ignored){}
+  SshTunnel s=sshTunnel;sshTunnel=null;if(s!=null)try{s.close();}catch(Exception ignored){}
+ }
  private void startVpn(Tasks.Job job,Profile p)throws Exception {
   vpnHttp=port();vpnSocks=port();while(vpnSocks==vpnHttp)vpnSocks=port();
-  String tunnelDns=options.adBlock?"94.140.14.14":options.dns;
-  Builder b=new Builder().setSession("Xenet").setMtu(options.mtu).addAddress("172.19.0.2",30).addAddress("fdfe:dcba:9876::2",126).addRoute("0.0.0.0",0).addRoute("::",0).addDnsServer(tunnelDns);
+  Builder b=new Builder().setSession("Xenet").setMtu(options.mtu).addAddress("172.19.0.2",30).addAddress("fdfe:dcba:9876::2",126).addRoute("0.0.0.0",0).addRoute("::",0);
+  if(options.adBlock){
+   b.addDnsServer("94.140.14.14").addDnsServer("94.140.15.15").addDnsServer("2a10:50c0::ad1:ff").addDnsServer("2a10:50c0::ad2:ff");
+  }else{
+   b.addDnsServer(options.dns);
+  }
   if(Build.VERSION.SDK_INT>=22)b.setUnderlyingNetworks(null);
   if(Build.VERSION.SDK_INT>=29)b.setMetered(false);
   Set<String> installed=new HashSet<>();installed.add(getPackageName());for(String name:options.packages)try{getPackageManager().getApplicationInfo(name,0);installed.add(name);}catch(android.content.pm.PackageManager.NameNotFoundException ignored){}

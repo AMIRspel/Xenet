@@ -20,7 +20,7 @@ public final class Parser {
    if(outs.length()==0)throw new IllegalArgumentException("NO_OUTBOUND");outbound=outs.getJSONObject(0);protocol=outbound.getString("protocol");allowed(protocol);
    if(root.has("inbounds")||root.has("routing")||root.has("api"))throw new IllegalArgumentException("OUTBOUND_JSON_ONLY");
    name=root.optString("remarks",root.optString("name","Xray JSON"));
-   JSONObject settings=outbound.optJSONObject("settings");if(settings!=null){JSONArray servers=settings.optJSONArray("vnext");if(servers==null)servers=settings.optJSONArray("servers");if(servers!=null&&servers.length()>0){host=servers.getJSONObject(0).optString("address");p=servers.getJSONObject(0).optInt("port");}}
+   JSONObject settings=outbound.optJSONObject("settings");if(settings!=null){if("ssh".equals(protocol)){host=settings.optString("address");p=settings.optInt("port",22);}else{JSONArray servers=settings.optJSONArray("vnext");if(servers==null)servers=settings.optJSONArray("servers");if(servers!=null&&servers.length()>0){host=servers.getJSONObject(0).optString("address");p=servers.getJSONObject(0).optInt("port");}}}
   } else if(raw.startsWith("vmess://")){
    String encoded=raw.substring(8).split("#",2)[0];JSONObject v=new JSONObject(Codec.b64(encoded));host=v.getString("add");p=port(v.get("port").toString());protocol="vmess";if(name.isEmpty())name=v.optString("ps","VMess");
    JSONObject user=obj("id",v.getString("id"),"alterId",v.optInt("aid",0),"security",v.optString("scy","auto"));
@@ -28,10 +28,10 @@ public final class Parser {
    Map<String,String> q=new HashMap<>();q.put("type",v.optString("net","tcp"));q.put("security",v.optString("tls","none"));for(String k:new String[]{"host","path","sni","fp","alpn"})q.put(k,v.optString(k));outbound.put("streamSettings",stream(q));outs=arr(outbound);
   } else {
    int sc=raw.indexOf("://");if(sc<1)throw new IllegalArgumentException("BAD_SCHEME");String scheme=raw.substring(0,sc).toLowerCase(Locale.ROOT);String body=raw.substring(sc+3);Map<String,String> q=Codec.query(raw);
-   String authority=body.split("[?#]",2)[0];if(scheme.equals("ss")&&!authority.contains("@"))authority=Codec.b64(authority);
+   String authority=body.split("[?#]",2)[0];if((scheme.equals("ss")||scheme.equals("ssh"))&&!authority.contains("@")){try{String dec=Codec.b64(authority);if(dec.contains("@"))authority=dec;}catch(Exception ignored){}}
    int at=authority.lastIndexOf('@');String user=at<0?"":authority.substring(0,at);String endpoint=at<0?authority:authority.substring(at+1);if(endpoint.endsWith("/"))endpoint=endpoint.substring(0,endpoint.length()-1);
-   if(endpoint.startsWith("[")){int close=endpoint.indexOf(']');if(close<0||close+1>=endpoint.length()||endpoint.charAt(close+1)!=':')throw new IllegalArgumentException("BAD_HOST");host=endpoint.substring(1,close);p=port(endpoint.substring(close+2));}
-   else{int colon=endpoint.lastIndexOf(':');if(colon<1)throw new IllegalArgumentException("BAD_HOST");host=endpoint.substring(0,colon);p=port(endpoint.substring(colon+1));}
+   if(endpoint.startsWith("[")){int close=endpoint.indexOf(']');if(close<0)throw new IllegalArgumentException("BAD_HOST");host=endpoint.substring(1,close);if(close+1<endpoint.length()){if(endpoint.charAt(close+1)!=':')throw new IllegalArgumentException("BAD_HOST");p=port(endpoint.substring(close+2));}else if(scheme.equals("ssh"))p=22;else throw new IllegalArgumentException("BAD_HOST");}
+   else{int colon=endpoint.lastIndexOf(':');if(colon<1){if(scheme.equals("ssh")){host=endpoint;p=22;}else throw new IllegalArgumentException("BAD_HOST");}else{host=endpoint.substring(0,colon);p=port(endpoint.substring(colon+1));}}
    if(host.isEmpty()||host.contains("/")||host.contains(" "))throw new IllegalArgumentException("BAD_HOST");
    if(!host.contains(":"))host=IDN.toASCII(host);
    switch(scheme){
@@ -39,14 +39,16 @@ public final class Parser {
     case "trojan":protocol="trojan";outbound=obj("protocol",protocol,"settings",obj("servers",arr(obj("address",host,"port",p,"password",Codec.decode(user)))));if(!q.containsKey("security"))q.put("security","tls");break;
     case "ss":protocol="shadowsocks";if(q.containsKey("plugin"))throw new IllegalArgumentException("SS_PLUGIN_UNSUPPORTED");String auth=Codec.decode(user);if(!auth.contains(":"))auth=Codec.b64(auth);int c=auth.indexOf(':');if(c<1)throw new IllegalArgumentException("BAD_SS_AUTH");outbound=obj("protocol",protocol,"settings",obj("servers",arr(obj("address",host,"port",p,"method",auth.substring(0,c),"password",auth.substring(c+1)))));break;
     case "socks":case "socks5":case "http":case "https":protocol=scheme.startsWith("socks")?"socks":"http";JSONObject server=obj("address",host,"port",p);if(!user.isEmpty()){String[] pair=Codec.decode(user).split(":",2);if(pair.length!=2)throw new IllegalArgumentException("BAD_PROXY_AUTH");server.put("users",arr(obj("user",pair[0],"pass",pair[1])));}outbound=obj("protocol",protocol,"settings",obj("servers",arr(server)));if(scheme.equals("https"))q.put("security","tls");break;
+    case "ssh":protocol="ssh";String sshAuth=Codec.decode(user);if(!sshAuth.contains(":")&&!q.containsKey("password")&&!q.containsKey("privateKey")){try{String dec=Codec.b64(sshAuth);if(dec.contains(":"))sshAuth=dec;}catch(Exception ignored){}}String sshUser=sshAuth,sshPass=val(q,"password","");int sc2=sshAuth.indexOf(':');if(sc2>=0){sshUser=sshAuth.substring(0,sc2);if(sshPass.isEmpty())sshPass=sshAuth.substring(sc2+1);}String sshKey=val(q,"privateKey","");if(sshUser.isEmpty()||(sshPass.isEmpty()&&sshKey.isEmpty()))throw new IllegalArgumentException("BAD_SSH_AUTH");JSONObject sshSet=obj("address",host,"port",p,"user",sshUser,"password",sshPass);if(!sshKey.isEmpty())sshSet.put("privateKey",sshKey);if(q.containsKey("passphrase"))sshSet.put("passphrase",q.get("passphrase"));outbound=obj("protocol",protocol,"settings",sshSet);break;
     default:throw new IllegalArgumentException("UNSUPPORTED_PROTOCOL");
    }
-   outbound.put("streamSettings",stream(q));outs=arr(outbound);
+   if(!"ssh".equals(protocol))outbound.put("streamSettings",stream(q));
+   outs=arr(outbound);
   }
   if(name.isEmpty())name=protocol.toUpperCase(Locale.ROOT);if(name.length()>160)name=name.substring(0,160);
   outbound.put("tag","proxy");return new Profile(UUID.randomUUID().toString(),group,name,host,p,protocol,outs.toString());
  }
- static void allowed(String protocol){if(!Arrays.asList("vmess","vless","trojan","shadowsocks","socks","http","wireguard").contains(protocol))throw new IllegalArgumentException("UNSUPPORTED_PROTOCOL");}
+ static void allowed(String protocol){if(!Arrays.asList("vmess","vless","trojan","shadowsocks","socks","http","wireguard","ssh").contains(protocol))throw new IllegalArgumentException("UNSUPPORTED_PROTOCOL");}
  static JSONObject stream(Map<String,String> q)throws Exception {
   String type=val(q,"type","tcp"),security=val(q,"security","none");if(type.equals("raw"))type="tcp";JSONObject o=obj("network",type,"security",security);
   switch(type){
