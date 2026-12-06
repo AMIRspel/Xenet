@@ -28,6 +28,14 @@ jobs:
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v4
 
+      - name: Fetch AndroidLibXrayLite v26.12.2 (Xray-core v26.12.2)
+        run: |
+          mkdir -p app/libs
+          curl -fSL --retry 3 \
+            -o app/libs/libv2ray.aar \
+            "https://github.com/2dust/AndroidLibXrayLite/releases/download/v26.12.2/libv2ray.aar"
+          ls -lh app/libs/libv2ray.aar
+
       - name: Configure release signing
         id: signing
         env:
@@ -91,15 +99,13 @@ jobs:
           body: |
             ## Xenet ${{ github.ref_name }}
 
-            ### What's new in Xenet 1.1
-            - **Turbo Dual-Session SSH + NPV Tunnel (`npvt-ssh://`) Support:** 2-session parallel SSH pool (`AES-GCM` / `ChaCha20-Poly1305`, 512 KiB buffers, optional `SSH-SSL` SNI), in-place Edit button on SSH configs, and direct import of `npvt-ssh://` share codes from NPV Tunnel.
-            - **Real Ping (5× Parallel), Improved Real Test & Persistent Results:** real HTTP/HTTPS proxy latency through Xray/SSH (no fake TCP pings), quality badges (`Fast` / `Good` / `Fair` / `Slow`), detailed long-press reports, and encrypted persistence across app restarts until subscription update.
-            - **Smart Auto-Connect (⚡):** tap the lightning button on any subscription or config group to run real speed tests across all configs and automatically connect to the fastest working server.
-            - **Dedicated Cloudflare Speed Test Screen:** full-screen Speed Test in Settings with animated speedometer gauge, Start button, body-timed Download/Upload, 5-sample Median Ping & Jitter, Route/ISP & IP verification, VPN vs. Direct verdict, and one-tap **Copy report**.
-            - **3-Layer Ad Blocker & Iran / Anti-DPI Toggles (ON/OFF):** instant HTTP 403 `blackhole` with `geosite:category-ads-all`, 85+ global/popup/tracker & Iranian ad rules, IPv4/IPv6 AdGuard DNS, plus one-tap Anti-DPI mode (`MTU 1280`, TLS Hello fragmentation, TCP Keep-Alive).
-            - **Auto-Pause on Offline/Phone Calls & Rock-Solid Reconnect:** pauses cleanly when internet drops (e.g., incoming calls), auto-reconnects on fresh ports when internet returns, with zero spurious disconnects on signal changes.
-            - **Redesigned App Routing, Connection Settings, Floating Notices & Smooth Scrolling:** 3-tab App Routing with real app icons and instant apply, sleek auto-dismiss notices, hardware-accelerated 60–120fps home scrolling, and a GitHub shortcut in the bottom dock.
-            - **Permanent Release Signing:** signed with a consistent release certificate (`13:8A:0B:09:E6:7A:5A:52:64:B3:B9:61:0B:96:E7:02:6C:63:E4:AD:CB:5B:8B:C0:DD:DE:01:73:2B:AC:08:E2`) so future versions update seamlessly in place.
+            ### What's new in Xenet 1.2
+            - **Xray-core v26.12.2 + Full Modern & Legacy Compatibility:**
+              - Full support for **VLESS Encryption** (including post-quantum `mlkem768x25519plus`), **XHTTP** (`packet-up`, `stream-up`, `stream-one`, `auto`, `extra`), **`vcn` (`verifyPeerCertByName`)**, **`pcs` (`pinnedPeerCertSha256`)**, **`ech` (`echConfigList`)**, and **REALITY `pqv` (`mldsa65Verify`)**.
+              - **Automatic Legacy Config Migration:** older Xray configs using `allowInsecure=1`/`insecure=1`, `splithttp`, `verifyPeerCertInNames`, or `xtls` are normalized on-the-fly (with automatic TLS certificate SHA-256 pinning for legacy `allowInsecure=1` servers) so both old and new subscription configs connect seamlessly.
+              - **Tolerant Multi-Line Subscription Import:** skips comment lines and unsupported entries instead of failing the entire subscription.
+            - **Automatic Subscription Updates (Default: Every 8 Hours):** refreshes all subscription links automatically in the background (`JobScheduler`) and on app launch, with configurable intervals (`Off`, `1h`, `3h`, `6h`, `8h`, `12h`, `24h`) in **Settings → Connection Settings → Auto-Update Subscriptions**.
+            - **Everything from Xenet 1.1:** Turbo Dual-Session SSH + `npvt-ssh://` (NPV Tunnel) import & Edit button, Real Ping (5× parallel) & Smart Auto-Connect (⚡), Dedicated Cloudflare Speed Test, 3-Layer Ad Blocker & Iran / Anti-DPI toggles, Auto-Pause on offline/calls, and seamless in-place updates.
 
             ### Choose your APK
             - **Universal:** recommended if you are unsure of your phone's architecture.

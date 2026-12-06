@@ -10,6 +10,7 @@ public final class MainActivity extends Activity {
  private final ServiceConnection connection=new ServiceConnection(){public void onServiceConnected(ComponentName n,IBinder b){remote=new Messenger(b);try{Message m=Message.obtain(null,EngineService.REGISTER);m.replyTo=receiver;remote.send(m);}catch(Exception ignored){}}public void onServiceDisconnected(ComponentName n){remote=null;state="idle";lastError="ENGINE_RESET";updateStatus();}};
  @Override public void onCreate(Bundle saved){super.onCreate(saved);dark=getSharedPreferences("xenet-ui",0).getBoolean("dark",false);collapsed.addAll(getPreferences(0).getStringSet("collapsed",new HashSet<>()));if(saved!=null)pendingProfile=saved.getString("profile","");layout();load();}
  @Override protected void onStart(){super.onStart();SubscriptionJob.attach(subscriptionListener);if(power!=null)power.setActive(true);bound=bindService(new Intent(this,EngineService.class).setAction(EngineService.CONTROL),connection,BIND_AUTO_CREATE);}
+ @Override protected void onResume(){super.onResume();checkAutoUpdateSubscriptions();}
  @Override protected void onStop(){SubscriptionJob.detach(subscriptionListener);if(power!=null)power.setActive(false);if(bound){try{if(remote!=null){Message unregister=Message.obtain(null,EngineService.UNREGISTER);unregister.replyTo=receiver;remote.send(unregister);}unbindService(connection);}catch(Exception ignored){}bound=false;}super.onStop();}
  @Override protected void onDestroy(){if(currentSheet!=null&&currentSheet.isShowing())try{currentSheet.dismiss();}catch(Exception ignored){}io.shutdown();super.onDestroy();}
  @Override protected void onSaveInstanceState(Bundle b){b.putString("profile",pendingProfile);super.onSaveInstanceState(b);}
@@ -40,7 +41,8 @@ public final class MainActivity extends Activity {
   if(state.equals("idle")&&!lastError.isEmpty()){title="Something needs attention";hint=message(lastError);}status.setText(title);helper.setText(hint);activeLabel.setVisibility((state.equals("connected")||state.equals("reconnecting"))&&!activeName.isEmpty()?View.VISIBLE:View.GONE);activeLabel.setText((state.equals("reconnecting")?"Reconnecting to: ":"Connected to: ")+activeName);sectionBlock.setVisibility(profiles.isEmpty()?View.GONE:View.VISIBLE);power.stateChanged();power.setContentDescription(busy()?"Stop connection or test":"Connect VPN");}
  private interface Edit {void apply(JSONObject d)throws Exception;}
  private void load(){io.execute(()->{try{JSONObject d=new Store(this).transaction(null);apply(d);}catch(Exception e){showError(e);}});}
- private void apply(JSONObject d)throws Exception{List<Profile> p=Store.profiles(d);Map<String,JSONObject> persisted=Store.resultsMap(d);main.post(()->{if(isDestroyed())return;data=d;profiles=p;results.clear();results.putAll(persisted);working=SubscriptionJob.running();updating=working?SubscriptionJob.current().id:"";rebuild(true);updateStatus();});}
+ private void apply(JSONObject d)throws Exception{List<Profile> p=Store.profiles(d);Map<String,JSONObject> persisted=Store.resultsMap(d);int autoHours=8;try{autoHours=new ConnectionOptions(d.optJSONObject("options")).subAutoUpdateHours;}catch(Exception ignored){}SubAutoUpdater.syncSchedule(this,autoHours);main.post(()->{if(isDestroyed())return;data=d;profiles=p;results.clear();results.putAll(persisted);working=SubscriptionJob.running();updating=working?SubscriptionJob.current().id:"";rebuild(true);updateStatus();});}
+ private void checkAutoUpdateSubscriptions(){if(working||SubscriptionJob.running())return;if(busy()&&!state.equals("connected"))return;int proxy=state.equals("connected")?subscriptionProxyPort:0;SubAutoUpdater.checkDueAsync(this,proxy,count->{if(isDestroyed()||count<=0)return;load();notice(count==1?"Subscription auto-updated.":count+" subscriptions auto-updated.");});}
  private boolean canEdit(){if(working){notice("Please wait for the current update.");return false;}if(busy()){notice("Disconnect or stop the test before making changes.");return false;}return true;}
  private void edit(Edit task,FeedbackPolicy.Event event){if(!canEdit())return;working=true;io.execute(()->{try{JSONObject d=new Store(this).transaction(task::apply);apply(d);main.post(()->{if(!isDestroyed())notice(FeedbackPolicy.message(event));});}catch(Exception e){showError(e);}});}
  private void showError(Exception e){String code=Net.error(e);main.post(()->{if(isDestroyed())return;working=false;updating="";rebuild(true);sheet("Couldn't complete this action",(b,d)->{add(b,text(message(code),16,false,muted),-1,-2,0);gap(b,12);add(b,text("Error code: "+code,14,false,muted),-1,-2,0);gap(b,20);add(b,button("Close",0,true,d::dismiss),-1,-2,0);});});}
@@ -252,7 +254,7 @@ public final class MainActivity extends Activity {
  private void beginTest(String type,String scope){if(!canEdit())return;int n=0;for(Profile p:profiles)if(inScope(p,scope))n++;if(n==0){notice("Add a server first.");return;}Runnable run=()->{for(Profile p:profiles)if(inScope(p,scope)){collapsed.remove(p.group.isEmpty()?"manual":p.group);results.remove(p.id);}rebuild(true);permission(()->command(type,"",scope));};if(type.equals(EngineService.REAL))confirm("Start Real Test?","Tests all "+n+" servers in this group, one at a time. Each server runs a real proxy ping followed by up to 2 MiB (or 4 seconds) of download sampling. Results are saved until you re-test or update the subscription. Disconnect other VPNs first. Tap the main button to stop.","Start test",run);else run.run();}
  private boolean inScope(Profile p,String scope){return scope.isEmpty()||p.group.equals(scope)||(scope.equals("manual")&&p.group.isEmpty());}
  private String appVersion(){try{return getPackageManager().getPackageInfo(getPackageName(),0).versionName;}catch(Exception e){return "unknown";}}
- private void settings(){sheet("Settings",(b,d)->{add(b,text("APPEARANCE",12,true,muted),-1,-2,0);gap(b,10);LinearLayout choices=row();add(choices,button("Light",R.drawable.ic_sun,!dark,()->setTheme(false,d)),0,-2,1);add(choices,new View(this),10,1,0);add(choices,button("Dark",R.drawable.ic_moon,dark,()->setTheme(true,d)),0,-2,1);add(b,choices,-1,-2,0);gap(b,20);add(b,text("TOOLS & CONNECTION",12,true,muted),-1,-2,0);gap(b,10);add(b,settingsCard(R.drawable.ic_speed,"Internet & VPN Speed Test","Cloudflare ping, jitter, download & upload",null,false,()->{d.dismiss();openDiagnostics();}),-1,-2,0);gap(b,10);add(b,settingsCard(R.drawable.ic_grid,"App Routing","Choose which apps use or bypass VPN",null,false,()->{d.dismiss();startActivityForResult(new Intent(this,AppRoutingActivity.class),12);}),-1,-2,0);gap(b,10);add(b,settingsCard(R.drawable.ic_sliders,"Connection Settings","Anti-DPI, Ad Blocker, DNS, MTU & Recovery",null,false,()->{d.dismiss();connectionSettings();}),-1,-2,0);gap(b,18);add(b,text("Xenet "+appVersion(),13,false,muted),-1,-2,0);});}
+ private void settings(){sheet("Settings",(b,d)->{add(b,text("APPEARANCE",12,true,muted),-1,-2,0);gap(b,10);LinearLayout choices=row();add(choices,button("Light",R.drawable.ic_sun,!dark,()->setTheme(false,d)),0,-2,1);add(choices,new View(this),10,1,0);add(choices,button("Dark",R.drawable.ic_moon,dark,()->setTheme(true,d)),0,-2,1);add(b,choices,-1,-2,0);gap(b,20);add(b,text("TOOLS & CONNECTION",12,true,muted),-1,-2,0);gap(b,10);add(b,settingsCard(R.drawable.ic_speed,"Internet & VPN Speed Test","Cloudflare ping, jitter, download & upload",null,false,()->{d.dismiss();openDiagnostics();}),-1,-2,0);gap(b,10);add(b,settingsCard(R.drawable.ic_grid,"App Routing","Choose which apps use or bypass VPN",null,false,()->{d.dismiss();startActivityForResult(new Intent(this,AppRoutingActivity.class),12);}),-1,-2,0);gap(b,10);add(b,settingsCard(R.drawable.ic_sliders,"Connection Settings","Anti-DPI, Ad Blocker, Auto-Update & MTU",null,false,()->{d.dismiss();connectionSettings();}),-1,-2,0);gap(b,18);add(b,text("Xenet "+appVersion(),13,false,muted),-1,-2,0);});}
  private void smartConnect(String scope){
   if(!canEdit())return;
   int n=0;for(Profile p:profiles)if(inScope(p,scope))n++;
@@ -321,6 +323,7 @@ public final class MainActivity extends Activity {
   try{o=new ConnectionOptions(data==null?null:data.optJSONObject("options"));}catch(Exception e){try{o=ConnectionOptions.defaults();}catch(Exception ignored){return;}}
   final boolean antiDpiOn=o.fragment.equals("tlshello")&&o.mtu==1280&&o.keepAlive.equals("on");
   final boolean adBlockOn=o.adBlock;
+  final int autoHours=o.subAutoUpdateHours;
   final String netSub="DNS "+(adBlockOn?"94.140.14.14 (AdGuard)":o.dns)+" · MTU "+o.mtu+" · Keep-Alive "+(o.keepAlive.equals("on")?"On":"Config");
   final String muxSub="Mux "+(o.mux.equals("on")?"On ("+o.concurrency+")":o.mux.equals("off")?"Off":"Config")+" · Fragment "+(o.fragment.equals("tlshello")?"On ("+o.fragmentSize+")":"Config");
   final String recSub="Auto-reconnect "+(o.reconnect?"On":"Off")+" · "+o.retryCount+" retries · "+(o.pingTimeout/1000)+"s ping";
@@ -355,6 +358,15 @@ public final class MainActivity extends Activity {
      }catch(Exception e){showError(e);}
     }
    ),-1,-2,0);
+   gap(b,10);
+   add(b,settingsCard(
+    R.drawable.ic_refresh,
+    "Auto-Update Subscriptions",
+    autoHours>0?"Active · "+SubAutoUpdater.label(autoHours)+" in background & on launch":"Off · Tap to choose automatic update interval",
+    SubAutoUpdater.badge(autoHours),
+    autoHours>0,
+    ()->{d.dismiss();editSubAutoUpdate(autoHours);}
+   ),-1,-2,0);
    gap(b,16);
    add(b,text("ADVANCED TUNING",12,true,muted),-1,-2,0);
    gap(b,10);
@@ -365,6 +377,24 @@ public final class MainActivity extends Activity {
    add(b,settingsCard(R.drawable.ic_refresh,"Recovery & Ping",recSub,null,false,()->{d.dismiss();editConnectionSection(2);}),-1,-2,0);
    gap(b,18);
    add(b,button("Restore connection defaults",0,false,()->{if(!canEdit())return;d.dismiss();edit(x->{ConnectionOptions current=new ConnectionOptions(x.optJSONObject("options"));x.put("options",ConnectionOptions.defaults().json().put("appMode",current.appMode).put("packages",new JSONArray(current.packages)));},FeedbackPolicy.Event.DEFAULTS_RESTORED);}),-1,-2,0);
+  });
+ }
+ private void editSubAutoUpdate(int currentHours){
+  final int[] values={0,1,3,6,8,12,24};
+  final String[] labels={"Off · manual updates only","Every 1 hour","Every 3 hours","Every 6 hours","Every 8 hours · default","Every 12 hours","Every 24 hours"};
+  int sel=4;
+  for(int i=0;i<values.length;i++)if(values[i]==currentHours){sel=i;break;}
+  final int initial=sel;
+  sheet("Auto-Update Subscriptions",(b,d)->{
+   LinearLayout g=settingGroup(b);
+   Spinner interval=optionPicker(g,"Update interval",labels,initial);
+   gap(g,8);
+   add(g,text("Automatically refreshes all subscription links in the background and when you open Xenet.",13,false,muted),-1,-2,0);
+   gap(b,18);
+   add(b,button("Save schedule",0,true,()->{
+    int chosen=values[interval.getSelectedItemPosition()];
+    try{saveConnectionPatch(Parser.obj("subAutoUpdateHours",chosen),d);}catch(Exception e){showError(e);}
+   }),-1,-2,0);
   });
  }
  private int index(String[] a,String value){int i=java.util.Arrays.asList(a).indexOf(value);return i<0?0:i;}

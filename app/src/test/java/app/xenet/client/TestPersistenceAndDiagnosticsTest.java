@@ -202,4 +202,78 @@ public class TestPersistenceAndDiagnosticsTest {
   assertEquals("Edited SSH",Store.profiles(d).get(0).name);
   assertFalse(Store.resultsMap(d).containsKey(parsed.id));
  }
+
+ @Test public void modernVlessXhttpEncryptionAndVcnBuildCleanly()throws Exception {
+  String uri="vless://35c82fe9-f49f-4331-8d7f-f4b1068ef8a4@k0911m.v2xenet.site:443?vcn=default.ssl.fastly.net&mode=packet-up&path=%2F8um9iv8unr&security=tls&alpn=h2&encryption=mlkem768x25519plus.native.0rtt.glz9sw6zy71Ypaen0KrqSQxVt1w5uF0NMh5DNonxdWQ&insecure=0&host=aomo9o0y8es2.global.ssl.fastly.net&fp=firefox&type=xhttp&allowInsecure=0&sni=cdn.akamai.steamstatic.com#FastlyXHTTP";
+  Profile p=Parser.parse(uri,"");
+  assertEquals("vless",p.protocol);
+  assertEquals("FastlyXHTTP",p.name);
+  assertFalse(CoreConfig.needsCertPin(p));
+  JSONObject cfg=new JSONObject(CoreConfig.build(p,21001,21002));
+  JSONObject ob=cfg.getJSONArray("outbounds").getJSONObject(0);
+  JSONObject user=ob.getJSONObject("settings").getJSONArray("vnext").getJSONObject(0).getJSONArray("users").getJSONObject(0);
+  assertEquals("mlkem768x25519plus.native.0rtt.glz9sw6zy71Ypaen0KrqSQxVt1w5uF0NMh5DNonxdWQ",user.getString("encryption"));
+  JSONObject stream=ob.getJSONObject("streamSettings");
+  assertEquals("xhttp",stream.getString("network"));
+  assertEquals("packet-up",stream.getJSONObject("xhttpSettings").getString("mode"));
+  assertEquals("/8um9iv8unr",stream.getJSONObject("xhttpSettings").getString("path"));
+  assertEquals("aomo9o0y8es2.global.ssl.fastly.net",stream.getJSONObject("xhttpSettings").getString("host"));
+  JSONObject tls=stream.getJSONObject("tlsSettings");
+  assertEquals("cdn.akamai.steamstatic.com",tls.getString("serverName"));
+  assertEquals("default.ssl.fastly.net",tls.getString("verifyPeerCertByName"));
+  assertEquals("firefox",tls.getString("fingerprint"));
+  assertEquals("h2",tls.getJSONArray("alpn").getString(0));
+  assertFalse(tls.has("allowInsecure"));
+ }
+
+ @Test public void legacyAllowInsecureAndSplitHttpNormalizeForXray26()throws Exception {
+  Profile p=Parser.parse("vless://11111111-1111-4111-8111-111111111111@old.example.test:443?security=tls&type=splithttp&path=%2Fp&allowInsecure=1&sni=sni.example.test#Legacy","");
+  assertTrue(CoreConfig.needsCertPin(p));
+  JSONObject req=new JSONObject(CoreConfig.certPinTargetJson(p,4000));
+  assertEquals("old.example.test",req.getString("address"));
+  assertEquals(443,req.getInt("port"));
+  assertEquals("sni.example.test",req.getString("serverName"));
+  JSONObject cfg=new JSONObject(CoreConfig.build(p,21001,21002,ConnectionOptions.defaults(),false,"deadbeef0123"));
+  JSONObject stream=cfg.getJSONArray("outbounds").getJSONObject(0).getJSONObject("streamSettings");
+  assertEquals("xhttp",stream.getString("network"));
+  JSONObject tls=stream.getJSONObject("tlsSettings");
+  assertFalse(tls.has("allowInsecure"));
+  assertEquals("deadbeef0123",tls.getString("pinnedPeerCertSha256"));
+ }
+
+ @Test public void legacyVerifyPeerCertInNamesMigratesToString()throws Exception {
+  JSONObject legacyOut=Parser.obj("protocol","vless","tag","proxy","settings",Parser.obj("vnext",Parser.arr(Parser.obj("address","a.test","port",443,"users",Parser.arr(Parser.obj("id","11111111-1111-4111-8111-111111111111"))))),"streamSettings",Parser.obj("network","splithttp","splithttpSettings",Parser.obj("path","/s"),"security","tls","tlsSettings",Parser.obj("serverName","a.test","allowInsecure",true,"verifyPeerCertInNames",Parser.arr("cdn1.test","cdn2.test"))));
+  Profile p=new Profile("id","","LegacyJSON","a.test",443,"vless",Parser.arr(legacyOut).toString());
+  JSONObject cfg=new JSONObject(CoreConfig.build(p,21001,21002));
+  JSONObject stream=cfg.getJSONArray("outbounds").getJSONObject(0).getJSONObject("streamSettings");
+  assertEquals("xhttp",stream.getString("network"));
+  assertTrue(stream.has("xhttpSettings"));
+  assertFalse(stream.has("splithttpSettings"));
+  JSONObject tls=stream.getJSONObject("tlsSettings");
+  assertFalse(tls.has("allowInsecure"));
+  assertFalse(tls.has("verifyPeerCertInNames"));
+  assertEquals("cdn1.test,cdn2.test",tls.getString("verifyPeerCertByName"));
+ }
+
+ @Test public void multiLineSubscriptionSkipsUnsupportedLines()throws Exception {
+  String sub="# comment\nhysteria2://pass@h.test:443#SkipMe\nvless://11111111-1111-4111-8111-111111111111@ok.test:443?security=tls#KeepMe\ntuic://u:p@t.test:443#SkipMe2";
+  List<Profile> rows=Parser.batch(sub,"g1");
+  assertEquals(1,rows.size());
+  assertEquals("KeepMe",rows.get(0).name);
+ }
+
+ @Test public void subAutoUpdateOptionAndDueCheck()throws Exception {
+  ConnectionOptions def=ConnectionOptions.defaults();
+  assertEquals(8,def.subAutoUpdateHours);
+  ConnectionOptions custom=new ConnectionOptions(Parser.obj("subAutoUpdateHours",12));
+  assertEquals(12,custom.subAutoUpdateHours);
+  ConnectionOptions off=new ConnectionOptions(Parser.obj("subAutoUpdateHours",0));
+  assertEquals(0,off.subAutoUpdateHours);
+  try{new ConnectionOptions(Parser.obj("subAutoUpdateHours",5));fail();}catch(IllegalArgumentException expected){}
+  long now=100_000_000_000L;
+  assertFalse(SubAutoUpdater.isDue(0,0,now));
+  assertTrue(SubAutoUpdater.isDue(0,8,now));
+  assertFalse(SubAutoUpdater.isDue(now-7*3600_000L,8,now));
+  assertTrue(SubAutoUpdater.isDue(now-8*3600_000L,8,now));
+ }
 }

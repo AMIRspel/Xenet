@@ -10,8 +10,21 @@ public final class Parser {
   input=Codec.bounded(input.trim(),2*1024*1024);if(input.isEmpty())throw new IllegalArgumentException("EMPTY_INPUT");
   if(input.startsWith("{"))return Collections.singletonList(parse(input,group));
   if(!input.contains("://"))input=Codec.b64(input).trim();
-  List<Profile> rows=new ArrayList<>();for(String line:input.split("\\r?\\n")){line=line.trim();if(line.isEmpty())continue;if(rows.size()>=100)throw new IllegalArgumentException("LIMIT_100");rows.add(parse(line,group));}
-  if(rows.isEmpty())throw new IllegalArgumentException("EMPTY_INPUT");return rows;
+  String[] rawLines=input.split("\\r?\\n");
+  List<String> lines=new ArrayList<>();
+  for(String l:rawLines){String t=l.trim();if(!t.isEmpty()&&!t.startsWith("#")&&!t.startsWith("//"))lines.add(t);}
+  if(lines.isEmpty())throw new IllegalArgumentException("EMPTY_INPUT");
+  boolean multi=lines.size()>1;
+  List<Profile> rows=new ArrayList<>();
+  Exception firstErr=null;
+  for(String line:lines){
+   if(rows.size()>=100)throw new IllegalArgumentException("LIMIT_100");
+   if(!multi){rows.add(parse(line,group));continue;}
+   try{rows.add(parse(line,group));}
+   catch(Exception e){if(firstErr==null)firstErr=e;}
+  }
+  if(rows.isEmpty()){if(firstErr!=null)throw firstErr;throw new IllegalArgumentException("EMPTY_INPUT");}
+  return rows;
  }
  public static Profile parse(String raw,String group)throws Exception {
   raw=Codec.bounded(raw.trim(),65536);String name=Codec.label(raw),host="",protocol;int p=0;JSONArray outs;JSONObject outbound;
@@ -48,7 +61,7 @@ public final class Parser {
    String encoded=raw.substring(8).split("#",2)[0];JSONObject v=new JSONObject(Codec.b64(encoded));host=v.getString("add");p=port(v.get("port").toString());protocol="vmess";if(name.isEmpty())name=v.optString("ps","VMess");
    JSONObject user=obj("id",v.getString("id"),"alterId",v.optInt("aid",0),"security",v.optString("scy","auto"));
    outbound=obj("protocol",protocol,"settings",obj("vnext",arr(obj("address",host,"port",p,"users",arr(user)))));
-   Map<String,String> q=new HashMap<>();q.put("type",v.optString("net","tcp"));q.put("security",v.optString("tls","none"));for(String k:new String[]{"host","path","sni","fp","alpn"})q.put(k,v.optString(k));outbound.put("streamSettings",stream(q));outs=arr(outbound);
+   Map<String,String> q=new HashMap<>();q.put("type",v.optString("net","tcp"));q.put("security",v.optString("tls","none"));if(!v.optString("type","").isEmpty())q.put("headerType",v.optString("type"));for(String k:new String[]{"host","path","sni","fp","alpn","vcn","pcs","ech","mode","serviceName","authority","extra","seed","allowInsecure","insecure"})if(v.has(k)&&!v.optString(k,"").isEmpty())q.put(k,v.optString(k));outbound.put("streamSettings",stream(q));outs=arr(outbound);
   } else {
    int sc=raw.indexOf("://");if(sc<1)throw new IllegalArgumentException("BAD_SCHEME");String scheme=raw.substring(0,sc).toLowerCase(Locale.ROOT);String body=raw.substring(sc+3);Map<String,String> q=Codec.query(raw);
    String authority=body.split("[?#]",2)[0];if((scheme.equals("ss")||scheme.equals("ssh"))&&!authority.contains("@")){try{String dec=Codec.b64(authority);if(dec.contains("@"))authority=dec;}catch(Exception ignored){}}
@@ -58,7 +71,7 @@ public final class Parser {
    if(host.isEmpty()||host.contains("/")||host.contains(" "))throw new IllegalArgumentException("BAD_HOST");
    if(!host.contains(":"))host=IDN.toASCII(host);
    switch(scheme){
-    case "vless":protocol="vless";JSONObject u=obj("id",Codec.decode(user),"encryption",val(q,"encryption","none"));if(q.containsKey("flow"))u.put("flow",q.get("flow"));outbound=obj("protocol",protocol,"settings",obj("vnext",arr(obj("address",host,"port",p,"users",arr(u)))));break;
+    case "vless":protocol="vless";JSONObject u=obj("id",Codec.decode(user),"encryption",val(q,"encryption","none"));String flow=val(q,"flow","");if(!flow.isEmpty())u.put("flow",flow);outbound=obj("protocol",protocol,"settings",obj("vnext",arr(obj("address",host,"port",p,"users",arr(u)))));break;
     case "trojan":protocol="trojan";outbound=obj("protocol",protocol,"settings",obj("servers",arr(obj("address",host,"port",p,"password",Codec.decode(user)))));if(!q.containsKey("security"))q.put("security","tls");break;
     case "ss":protocol="shadowsocks";if(q.containsKey("plugin"))throw new IllegalArgumentException("SS_PLUGIN_UNSUPPORTED");String auth=Codec.decode(user);if(!auth.contains(":"))auth=Codec.b64(auth);int c=auth.indexOf(':');if(c<1)throw new IllegalArgumentException("BAD_SS_AUTH");outbound=obj("protocol",protocol,"settings",obj("servers",arr(obj("address",host,"port",p,"method",auth.substring(0,c),"password",auth.substring(c+1)))));break;
     case "socks":case "socks5":case "http":case "https":protocol=scheme.startsWith("socks")?"socks":"http";JSONObject server=obj("address",host,"port",p);if(!user.isEmpty()){String[] pair=Codec.decode(user).split(":",2);if(pair.length!=2)throw new IllegalArgumentException("BAD_PROXY_AUTH");server.put("users",arr(obj("user",pair[0],"pass",pair[1])));}outbound=obj("protocol",protocol,"settings",obj("servers",arr(server)));if(scheme.equals("https"))q.put("security","tls");break;
@@ -72,20 +85,40 @@ public final class Parser {
   outbound.put("tag","proxy");return new Profile(UUID.randomUUID().toString(),group,name,host,p,protocol,outs.toString());
  }
  static String npvsDecode(String s){if(s==null||s.isEmpty())return "";if(s.startsWith("npvs1:"))try{return Codec.b64(s.substring(6));}catch(Exception ignored){}return s;}
+ static boolean isTruthy(String s){return "1".equals(s)||"true".equalsIgnoreCase(s);}
  static void allowed(String protocol){if(!Arrays.asList("vmess","vless","trojan","shadowsocks","socks","http","wireguard","ssh").contains(protocol))throw new IllegalArgumentException("UNSUPPORTED_PROTOCOL");}
  static JSONObject stream(Map<String,String> q)throws Exception {
-  String type=val(q,"type","tcp"),security=val(q,"security","none");if(type.equals("raw"))type="tcp";JSONObject o=obj("network",type,"security",security);
+  String type=val(q,"type","tcp").toLowerCase(Locale.ROOT),security=val(q,"security","none").toLowerCase(Locale.ROOT);
+  if(type.equals("raw"))type="tcp";
+  if(type.equals("splithttp"))type="xhttp";
+  if(security.equals("xtls"))security="tls";
+  JSONObject o=obj("network",type,"security",security);
   switch(type){
    case "tcp":if("http".equals(q.get("headerType")))o.put("tcpSettings",obj("header",obj("type","http","request",obj("path",arr(val(q,"path","/")),"headers",obj("Host",arr(val(q,"host","")))))));break;
    case "ws":o.put("wsSettings",obj("path",val(q,"path","/"),"headers",obj("Host",val(q,"host",""))));break;
    case "grpc":o.put("grpcSettings",obj("serviceName",val(q,"serviceName",val(q,"path","")),"multiMode","multi".equals(q.get("mode")),"authority",val(q,"authority","")));break;
    case "httpupgrade":o.put("httpupgradeSettings",obj("path",val(q,"path","/"),"host",val(q,"host","")));break;
-   case "xhttp":JSONObject x=obj("path",val(q,"path","/"),"host",val(q,"host",""),"mode",val(q,"mode","auto"));if(q.containsKey("extra"))x.put("extra",new JSONObject(q.get("extra")));o.put("xhttpSettings",x);break;
+   case "xhttp":JSONObject x=obj("path",val(q,"path","/"),"host",val(q,"host",""),"mode",val(q,"mode","auto"));String extra=val(q,"extra","");if(!extra.isEmpty()){try{x.put("extra",new JSONObject(extra));}catch(Exception ignored){}}o.put("xhttpSettings",x);break;
+   case "h2":case "http":o.put("httpSettings",obj("path",val(q,"path","/"),"host",val(q,"host","").isEmpty()?new JSONArray():new JSONArray(Arrays.asList(val(q,"host","").split(",")))));break;
    case "kcp":o.put("kcpSettings",obj("seed",val(q,"seed",""),"header",obj("type",val(q,"headerType","none"))));break;
    default:throw new IllegalArgumentException("UNSUPPORTED_TRANSPORT");
   }
-  if(security.equals("tls")){JSONObject tls=obj("serverName",val(q,"sni",val(q,"serverName","")),"allowInsecure","1".equals(q.get("allowInsecure"))||"true".equals(q.get("allowInsecure")));if(q.containsKey("fp"))tls.put("fingerprint",q.get("fp"));if(q.containsKey("alpn"))tls.put("alpn",new JSONArray(Arrays.asList(q.get("alpn").split(","))));o.put("tlsSettings",tls);}
-  else if(security.equals("reality")){if(!q.containsKey("pbk"))throw new IllegalArgumentException("REALITY_KEY_MISSING");o.put("realitySettings",obj("serverName",val(q,"sni",""),"fingerprint",val(q,"fp","chrome"),"publicKey",q.get("pbk"),"shortId",val(q,"sid",""),"spiderX",val(q,"spx","/")));}
+  if(security.equals("tls")){
+   JSONObject tls=obj("serverName",val(q,"sni",val(q,"serverName","")));
+   String fp=val(q,"fp","");if(!fp.isEmpty())tls.put("fingerprint",fp);
+   String alpnRaw=val(q,"alpn","");if(!alpnRaw.isEmpty()){JSONArray alpn=new JSONArray();for(String part:alpnRaw.split(",")){String t=part.trim();if(!t.isEmpty())alpn.put(t);}if(alpn.length()>0)tls.put("alpn",alpn);}
+   String vcn=val(q,"vcn",val(q,"verifyPeerCertByName",""));if(!vcn.isEmpty())tls.put("verifyPeerCertByName",vcn);
+   String pcs=val(q,"pcs",val(q,"pinnedPeerCertSha256",""));if(!pcs.isEmpty())tls.put("pinnedPeerCertSha256",pcs);
+   String ech=val(q,"ech",val(q,"echConfigList",""));if(!ech.isEmpty())tls.put("echConfigList",ech);
+   if((isTruthy(q.get("allowInsecure"))||isTruthy(q.get("insecure")))&&vcn.isEmpty()&&pcs.isEmpty())tls.put("allowInsecure",true);
+   o.put("tlsSettings",tls);
+  }
+  else if(security.equals("reality")){
+   String pbk=val(q,"pbk","");if(pbk.isEmpty())throw new IllegalArgumentException("REALITY_KEY_MISSING");
+   JSONObject r=obj("serverName",val(q,"sni",""),"fingerprint",val(q,"fp","chrome"),"publicKey",pbk,"shortId",val(q,"sid",""),"spiderX",val(q,"spx","/"));
+   String pqv=val(q,"pqv",val(q,"mldsa65Verify",""));if(!pqv.isEmpty())r.put("mldsa65Verify",pqv);
+   o.put("realitySettings",r);
+  }
   else if(!security.equals("none")&&!security.isEmpty())throw new IllegalArgumentException("UNSUPPORTED_SECURITY");return o;
  }
 }

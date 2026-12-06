@@ -1,7 +1,7 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 <uses-permission android:name="android.permission.INTERNET"/><uses-permission android:name="android.permission.ACCESS_NETWORK_STATE"/>
 <uses-permission android:name="android.permission.FOREGROUND_SERVICE"/><uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE"/>
-<uses-permission android:name="android.permission.POST_NOTIFICATIONS"/><uses-permission android:name="android.permission.CAMERA"/>
+<uses-permission android:name="android.permission.POST_NOTIFICATIONS"/><uses-permission android:name="android.permission.CAMERA"/><uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED"/>
 <uses-feature android:name="android.hardware.camera" android:required="false"/>
 <queries><intent><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent></queries>
 <application android:name=".App" android:label="@string/app_name" android:icon="@mipmap/ic_launcher" android:allowBackup="false" android:extractNativeLibs="true" android:usesCleartextTraffic="true" android:supportsRtl="false" android:theme="@style/AppTheme">
@@ -12,4 +12,6 @@
 <activity android:name=".SpeedTestActivity" android:exported="false"/>
 <service android:name=".EngineService" android:process=":engine" android:permission="android.permission.BIND_VPN_SERVICE" android:exported="true" android:foregroundServiceType="specialUse">
 <intent-filter><action android:name="android.net.VpnService"/></intent-filter><property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE" android:value="User initiated VPN tunnel and foreground proxy diagnostics"/>
-</service></application></manifest>
+</service>
+<service android:name=".SubAutoUpdateService" android:permission="android.permission.BIND_JOB_SERVICE" android:exported="false"/>
+</application></manifest>

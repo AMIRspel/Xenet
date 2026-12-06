@@ -10,6 +10,11 @@ public final class EngineService extends VpnService {
  private final Tasks tasks=new Tasks(closer);private final List<Messenger> clients=new ArrayList<>();private final Map<String,Net.Result> results=new LinkedHashMap<>();
  private final Set<CoreController> probeCores=Collections.synchronizedSet(new HashSet<>());
  private final Set<SshTunnel> probeSsh=Collections.synchronizedSet(new HashSet<>());
+ private final ConcurrentHashMap<String,CertPinEntry> certPins=new ConcurrentHashMap<>();
+ private static final class CertPinEntry {
+  final String sha256;final long expiresAt;
+  CertPinEntry(String s,long exp){sha256=s;expiresAt=exp;}
+ }
  private final Messenger binder=new Messenger(new Handler(Looper.getMainLooper(),msg->{if(msg.what==REGISTER&&msg.replyTo!=null){if(!clients.contains(msg.replyTo))clients.add(msg.replyTo);send(msg.replyTo);}else if(msg.what==UNREGISTER)clients.remove(msg.replyTo);return true;}));
  private volatile String activeProfileId="",activeProfileName="",diagJson="";private ConnectionOptions options;private int vpnHttp,vpnSocks;private ConnectivityManager.NetworkCallback watcher;private volatile long networkVersion,lastNetworkChange;private boolean engineReady;private volatile int subscriptionProxyPort;private volatile String state="idle",kind="",error="";private volatile int done=0,total=0;private volatile ParcelFileDescriptor tun;private volatile java.lang.Process tunnelProcess;private volatile CoreController core;private volatile SshTunnel sshTunnel;
  @Override public IBinder onBind(Intent i){return CONTROL.equals(i.getAction())?binder.getBinder():super.onBind(i);}
@@ -256,6 +261,26 @@ public final class EngineService extends VpnService {
    Seq.setContext(getApplicationContext());Libv2ray.initCoreEnv(getFilesDir().getAbsolutePath(),"");engineReady=true;
   }
  }
+ private String resolveCertPin(Profile p){
+  if(!CoreConfig.needsCertPin(p))return null;
+  String req=CoreConfig.certPinTargetJson(p,Math.max(options.pingTimeout,4000));
+  if(req==null)return null;
+  long now=SystemClock.elapsedRealtime();
+  CertPinEntry cached=certPins.get(req);
+  if(cached!=null&&cached.expiresAt>now)return cached.sha256;
+  try{
+   String resp=Libv2ray.fetchTlsCertSha256(req);
+   if(resp!=null&&!resp.isEmpty()){
+    JSONObject o=new JSONObject(resp);
+    String sha=o.optString("sha256","").trim();
+    if(!sha.isEmpty()){
+     certPins.put(req,new CertPinEntry(sha,now+15*60_000L));
+     return sha;
+    }
+   }
+  }catch(Throwable ignored){}
+  return null;
+ }
  private StartedEngine createStartedEngine(Profile p,int http,int socks,boolean dualSsh)throws Exception {
   ensureEngineReady();
   boolean hasGeosite=options.adBlock&&new File(getFilesDir(),"geosite.dat").isFile();
@@ -265,11 +290,12 @@ public final class EngineService extends VpnService {
    ssh=SshTunnel.start(p,0,Math.max(options.pingTimeout,8000),dualSsh);
    configJson=CoreConfig.buildForLocalSocks(ssh.localPort,http,socks,options,hasGeosite);
   }else{
-   configJson=CoreConfig.build(p,http,socks,options,hasGeosite);
+   String certSha256=resolveCertPin(p);
+   configJson=CoreConfig.build(p,http,socks,options,hasGeosite,certSha256);
   }
   try{
    CoreController c=Libv2ray.newCoreController(new CoreCallbackHandler(){public long startup(){return 0;}public long shutdown(){return 0;}public long onEmitStatus(long l,String s){return 0;}});
-   c.startLoop(configJson);
+   c.startLoop(configJson,0);
    if(!c.getIsRunning())throw new IOException("CORE_START");
    return new StartedEngine(c,ssh);
   }catch(Exception e){
