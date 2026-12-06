@@ -9,7 +9,7 @@ Manage subscriptions, import Xray & NPV Tunnel (`npvt-ssh://`) configs, run real
 [![Latest Release](https://img.shields.io/github/v/release/AMIRspel/Xenet?style=flat-square&label=Release&color=13774a)](https://github.com/AMIRspel/Xenet/releases/latest)
 [![Android CI](https://img.shields.io/github/actions/workflow/status/AMIRspel/Xenet/android-build.yml?style=flat-square&label=Build%20%26%20Tests)](https://github.com/AMIRspel/Xenet/actions)
 [![License: GPL-3.0](https://img.shields.io/badge/License-GPL--3.0-blue.svg?style=flat-square)](LICENSE)
-[![Android 5.0+](https://img.shields.io/badge/Android-5.0%2B%20(API%2021)-3DDC84?style=flat-square)](https://github.com/AMIRspel/Xenet/releases/latest)
+[![Android 7.0+](https://img.shields.io/badge/Android-7.0%2B%20(API%2024)-3DDC84?style=flat-square)](https://github.com/AMIRspel/Xenet/releases/latest)
 
 [**🇮🇷 فارسی (Persian README)**](README.fa.md) · [**Download Latest APK**](https://github.com/AMIRspel/Xenet/releases/latest) · [**Telegram Channel**](https://t.me/XenetVPN) · [**Support**](https://t.me/XenetSup) · [**Bot**](https://t.me/XenetBot)
 
@@ -35,6 +35,8 @@ Get the latest signed release APK from **[GitHub Releases](https://github.com/AM
 
 | Feature | Description |
 | --- | --- |
+| **Xray-core v26.12.2 (Modern + Legacy)** | Full support for **VLESS Encryption** (`mlkem768x25519plus`), **XHTTP** (`packet-up`, `stream-up`, `auto`), **`vcn` / `pcs` / `ech` / `pqv`**, plus automatic migration & TLS cert pinning for older `allowInsecure=1` and `splithttp` configs so both old and new subscriptions work together. |
+| **Auto-Update Subscriptions (8h Default)** | Automatically refreshes subscription links in the background and on launch with a configurable interval (`Off`, `1h`, `3h`, `6h`, `8h`, `12h`, `24h`) in Connection Settings. |
 | **Smart Auto-Connect (⚡)** | Tap the lightning button on any subscription or config group to run real speed tests across all configs and automatically connect to the fastest working server. |
 | **Turbo Dual-Session SSH** | Native-speed multiplexed SSH tunnel with a 2-session parallel pool, `AES-GCM` / `ChaCha20-Poly1305`, 512 KiB buffers, optional `SSH-SSL (SNI)`, in-place Edit button, and full **`npvt-ssh://` (NPV Tunnel)** import support. |
 | **Real Ping (5× Parallel) & Real Test** | Measures real HTTP/HTTPS proxy delay (`generate_204`) through Xray/SSH — never fake TCP pings — and samples real download speed with `Fast` / `Good` / `Fair` / `Slow` badges and detailed long-press reports. |

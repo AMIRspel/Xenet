@@ -9,7 +9,7 @@
 [![Latest Release](https://img.shields.io/github/v/release/AMIRspel/Xenet?style=flat-square&label=%D8%A2%D8%AE%D8%B1%DB%8C%D9%86%20%D9%86%D8%B3%D8%AE%D9%87&color=13774a)](https://github.com/AMIRspel/Xenet/releases/latest)
 [![Android CI](https://img.shields.io/github/actions/workflow/status/AMIRspel/Xenet/android-build.yml?style=flat-square&label=%D8%A8%DB%8C%D9%84%D8%AF%20%D9%88%20%D8%AA%D8%B3%D8%AA)](https://github.com/AMIRspel/Xenet/actions)
 [![License: GPL-3.0](https://img.shields.io/badge/%D9%84%D8%A7%DB%8C%D8%B3%D9%86%D8%B3-GPL--3.0-blue.svg?style=flat-square)](LICENSE)
-[![Android 5.0+](https://img.shields.io/badge/%D8%A7%D9%86%D8%AF%D8%B1%D9%88%DB%8C%D8%AF-5.0%2B-3DDC84?style=flat-square)](https://github.com/AMIRspel/Xenet/releases/latest)
+[![Android 7.0+](https://img.shields.io/badge/%D8%A7%D9%86%D8%AF%D8%B1%D9%88%DB%8C%D8%AF-7.0%2B-3DDC84?style=flat-square)](https://github.com/AMIRspel/Xenet/releases/latest)
 
 [**🇬🇧 English README**](README.md) · [**دانلود آخرین نسخه (APK)**](https://github.com/AMIRspel/Xenet/releases/latest) · [**کانال تلگرام**](https://t.me/XenetVPN) · [**پشتیبانی**](https://t.me/XenetSup) · [**ربات تلگرام**](https://t.me/XenetBot)
 
@@ -37,6 +37,8 @@
 
 | ویژگی | توضیحات |
 | --- | --- |
+| **هسته Xray-core v26.12.2 (سازگار با قدیم و جدید)** | پشتیبانی کامل از **VLESS Encryption** (`mlkem768x25519plus`)، **XHTTP** (`packet-up` و `stream-up`)، پارامترهای **`vcn` / `pcs` / `ech` / `pqv`** و همچنین سازگاری خودکار با کانفیگ‌های قدیمی (`allowInsecure=1` با پین خودکار گواهی TLS و `splithttp`) تا همه کانفیگ‌های قدیم و جدید همزمان وصل شوند. |
+| **آپدیت خودکار ساب (پیش‌فرض هر ۸ ساعت)** | به‌روزرسانی خودکار لینک‌های ساب در پس‌زمینه و هنگام باز کردن برنامه، با قابلیت تنظیم بازه زمانی (`خاموش`، `۱`، `۳`، `۶`، `۸`، `۱۲` یا `۲۴` ساعت) در تنظیمات اتصال. |
 | **اتصال هوشمند به سریع‌ترین کانفیگ (⚡)** | با لمس آیکون صاعقه در کادر هر ساب یا گروه، برنامه از تمام کانفیگ‌ها تست سرعت واقعی می‌گیرد و به‌طور خودکار به سریع‌ترین سرور متصل می‌شود. |
 | **موتور پرسرعت SSH + ایمپورت NPV Tunnel** | استخر **۲ سشن موازی SSH** برای حذف گلوگاه TCP، رمزنگاری سریع `AES-GCM`/`ChaCha20`، بافر ۵۱۲ کیلوبایتی، پشتیبانی از `SSH-SSL (SNI)`، دکمه **ویرایش (Edit)** روی کانفیگ‌های SSH و ایمپورت مستقیم کدهای **`npvt-ssh://`** برنامه NPV Tunnel. |
 | **تست پینگ واقعی (۵× موازی) و Real Test** | به‌جای پینگ خام و غیرواقعی TCP، تأخیر واقعی HTTP/HTTPS (`generate_204`) را از داخل هسته اندازه‌گیری می‌کند و در Real Test سرعت دانلود واقعی را با برچسب کیفیت (`Fast`/`Good`/`Fair`/`Slow`) و گزارش کامل نمایش می‌دهد. |
