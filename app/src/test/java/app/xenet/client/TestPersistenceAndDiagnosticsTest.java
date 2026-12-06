@@ -276,4 +276,19 @@ public class TestPersistenceAndDiagnosticsTest {
   assertFalse(SubAutoUpdater.isDue(now-7*3600_000L,8,now));
   assertTrue(SubAutoUpdater.isDue(now-8*3600_000L,8,now));
  }
+
+ @Test public void unencryptedVlessHttpUpgradeBuildsCleanly()throws Exception {
+  String uri="vless://35c82fe9-f49f-4331-8d7f-f4b1068ef8a4@wifiyj2f.v2xenet.site:2052?path=%2F&security=&encryption=none&host=irancell-de.v2xenet.site&type=httpupgrade#%F0%9F%87%A9%F0%9F%87%AA%20irancell%2Fwifi%202";
+  Profile p=Parser.parse(uri,"");
+  assertEquals("vless",p.protocol);
+  assertEquals("wifiyj2f.v2xenet.site",p.host);
+  assertEquals(2052,p.port);
+  assertFalse(CoreConfig.needsCertPin(p));
+  JSONObject cfg=new JSONObject(CoreConfig.build(p,21001,21002));
+  JSONObject stream=cfg.getJSONArray("outbounds").getJSONObject(0).getJSONObject("streamSettings");
+  assertEquals("httpupgrade",stream.getString("network"));
+  assertEquals("none",stream.getString("security"));
+  assertEquals("/",stream.getJSONObject("httpupgradeSettings").getString("path"));
+  assertEquals("irancell-de.v2xenet.site",stream.getJSONObject("httpupgradeSettings").getString("host"));
+ }
 }

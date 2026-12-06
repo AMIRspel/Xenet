@@ -35,7 +35,7 @@ Get the latest signed release APK from **[GitHub Releases](https://github.com/AM
 
 | Feature | Description |
 | --- | --- |
-| **Xray-core v26.12.2 (Modern + Legacy)** | Full support for **VLESS Encryption** (`mlkem768x25519plus`), **XHTTP** (`packet-up`, `stream-up`, `auto`), **`vcn` / `pcs` / `ech` / `pqv`**, plus automatic migration & TLS cert pinning for older `allowInsecure=1` and `splithttp` configs so both old and new subscriptions work together. |
+| **Universal Xray-core v26.7.5 (Modern + Legacy)** | Full support for **VLESS Encryption** (`mlkem768x25519plus`), **XHTTP** (`packet-up`, `stream-up`, `auto`), **`vcn` / `pcs` / `ech` / `pqv`**, non-TLS `httpupgrade`/`ws` configs, plus automatic migration & TLS cert pinning for older `allowInsecure=1` and `splithttp` configs. |
 | **Auto-Update Subscriptions (8h Default)** | Automatically refreshes subscription links in the background and on launch with a configurable interval (`Off`, `1h`, `3h`, `6h`, `8h`, `12h`, `24h`) in Connection Settings. |
 | **Smart Auto-Connect (⚡)** | Tap the lightning button on any subscription or config group to run real speed tests across all configs and automatically connect to the fastest working server. |
 | **Turbo Dual-Session SSH** | Native-speed multiplexed SSH tunnel with a 2-session parallel pool, `AES-GCM` / `ChaCha20-Poly1305`, 512 KiB buffers, optional `SSH-SSL (SNI)`, in-place Edit button, and full **`npvt-ssh://` (NPV Tunnel)** import support. |
