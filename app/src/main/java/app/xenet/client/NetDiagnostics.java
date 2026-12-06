@@ -183,7 +183,7 @@ public final class NetDiagnostics {
   Request req=new Request.Builder().url(META_URL).header("Cache-Control","no-store").header("User-Agent","Xenet/1.0").build();
   try(Response r=client.newCall(req).execute()){
    if(!r.isSuccessful()||r.body()==null)return new String[]{"",""};
-   JSONObject o=new JSONObject(r.body().string());
+   JSONObject o=new JSONObject(new String(Store.read(r.body().byteStream(),65536),"UTF-8"));
    String ip=o.optString("clientIp","");
    String country=o.optString("country","");
    String city=o.optString("city","");
@@ -333,7 +333,7 @@ public final class NetDiagnostics {
   // Probe with 256 KiB
   double probe=uploadTimed(client,bin,256*1024,medianPingMs);
   if(probe<0||isCancelled(cancelled))return probe;
-  int chunk=probe<2.0?(512*1024):(probe<8.0?(1024*1024):(probe<25.0?(2*1024*1024):(4*1024*1024)));
+  int chunk=probe<2.0?(512*1024):(probe<8.0?(1024*1024):(2*1024*1024));
   double run1=uploadTimed(client,bin,chunk,medianPingMs);
   if(isCancelled(cancelled))return run1>=0?run1:probe;
   double run2=uploadTimed(client,bin,chunk,medianPingMs);

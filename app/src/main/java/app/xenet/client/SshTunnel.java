@@ -47,7 +47,7 @@ public final class SshTunnel implements Closeable {
    try{primary.disconnect();}catch(Exception ignored){}
    throw e;
   }
-  SshTunnel tunnel=new SshTunnel(primary,server,localPort);
+  SshTunnel tunnel=new SshTunnel(primary,server,server.getLocalPort());
   if(dualSession){
    // Open a 2nd parallel SSH session asynchronously to eliminate TCP head-of-line blocking and boost speed.
    tunnel.pool.execute(()->{

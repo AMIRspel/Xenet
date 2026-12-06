@@ -262,10 +262,8 @@ public final class EngineService extends VpnService {
   SshTunnel ssh=null;
   String configJson;
   if("ssh".equals(p.protocol)){
-   int sshPort=port();
-   while(sshPort==http||sshPort==socks)sshPort=port();
-   ssh=SshTunnel.start(p,sshPort,Math.max(options.pingTimeout,8000),dualSsh);
-   configJson=CoreConfig.buildForLocalSocks(sshPort,http,socks,options,hasGeosite);
+   ssh=SshTunnel.start(p,0,Math.max(options.pingTimeout,8000),dualSsh);
+   configJson=CoreConfig.buildForLocalSocks(ssh.localPort,http,socks,options,hasGeosite);
   }else{
    configJson=CoreConfig.build(p,http,socks,options,hasGeosite);
   }
@@ -311,7 +309,7 @@ public final class EngineService extends VpnService {
   if(!sent)throw new IOException("TUN_NOT_READY");job.check();
  }
  private static boolean alive(java.lang.Process p){try{p.exitValue();return false;}catch(IllegalThreadStateException e){return true;}}
- private boolean hasVpn(){ConnectivityManager cm=(ConnectivityManager)getSystemService(CONNECTIVITY_SERVICE);for(Network n:cm.getAllNetworks()){NetworkCapabilities c=cm.getNetworkCapabilities(n);if(c!=null&&c.hasTransport(NetworkCapabilities.TRANSPORT_VPN))return true;}return false;}
+ private boolean hasVpn(){ConnectivityManager cm=(ConnectivityManager)getSystemService(CONNECTIVITY_SERVICE);if(cm==null)return false;for(Network n:cm.getAllNetworks()){NetworkCapabilities c=cm.getNetworkCapabilities(n);if(c!=null&&c.hasTransport(NetworkCapabilities.TRANSPORT_VPN))return true;}return false;}
  private void cancel(){Tasks.Job j=tasks.current();if(j==null){state="idle";kind="";error="CANCELLED";publish();stopForeground(true);stopSelf();return;}tasks.stop();state="stopping";publish();
   // Last resort: kill only :engine if native cleanup remains stuck. UI process survives.
   main.postDelayed(()->{if(tasks.requiresReset(j)){java.lang.Process p=tunnelProcess;if(p!=null)p.destroy();try{if(tun!=null)tun.close();}catch(Exception ignored){}stopForeground(true);android.os.Process.killProcess(android.os.Process.myPid());}},3000);
@@ -319,9 +317,10 @@ public final class EngineService extends VpnService {
  private void stopNativeOnly(){java.lang.Process p=tunnelProcess;tunnelProcess=null;if(p!=null){p.destroy();try{if(Build.VERSION.SDK_INT>=26)p.waitFor(250,TimeUnit.MILLISECONDS);else Thread.sleep(80);}catch(Exception ignored){}}stopCore();stopProbeCores();}
  private void cleanup(){reconnectGate.clear();if(watcher!=null)try{((ConnectivityManager)getSystemService(CONNECTIVITY_SERVICE)).unregisterNetworkCallback(watcher);}catch(Exception ignored){}watcher=null;stopNativeOnly();try{if(tun!=null)tun.close();}catch(Exception ignored){}tun=null;activeProfileId="";activeProfileName="";}
  private void pause(Tasks.Job job,int ms)throws InterruptedException{long end=SystemClock.elapsedRealtime()+ms;while(SystemClock.elapsedRealtime()<end){job.check();Thread.sleep(Math.min(100,Math.max(1,end-SystemClock.elapsedRealtime())));}job.check();}
- private boolean physicalNetwork(){ConnectivityManager cm=(ConnectivityManager)getSystemService(CONNECTIVITY_SERVICE);for(Network n:cm.getAllNetworks()){NetworkCapabilities c=cm.getNetworkCapabilities(n);if(c!=null&&c.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)&&!c.hasTransport(NetworkCapabilities.TRANSPORT_VPN))return true;}return false;}
+ private boolean physicalNetwork(){ConnectivityManager cm=(ConnectivityManager)getSystemService(CONNECTIVITY_SERVICE);if(cm==null)return false;for(Network n:cm.getAllNetworks()){NetworkCapabilities c=cm.getNetworkCapabilities(n);if(c!=null&&c.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)&&!c.hasTransport(NetworkCapabilities.TRANSPORT_VPN))return true;}return false;}
  private void watchNetworks(){
   ConnectivityManager cm=(ConnectivityManager)getSystemService(CONNECTIVITY_SERVICE);
+  if(cm==null)return;
   watcher=new ConnectivityManager.NetworkCallback(){
    private String activeNet="";
    public void onAvailable(Network n){

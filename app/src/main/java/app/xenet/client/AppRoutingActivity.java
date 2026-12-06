@@ -93,14 +93,14 @@ public final class AppRoutingActivity extends Activity {
     for(ResolveInfo r:pm.queryIntentActivities(intent,0)){
      String id=r.activityInfo.packageName;
      if(!id.equals(getPackageName())){
-      Drawable ic=null;try{ic=r.loadIcon(pm);}catch(Exception ignored){}
+      Drawable ic=null;try{ic=r.loadIcon(pm);}catch(Throwable ignored){}
       map.put(id,new Entry(id,r.loadLabel(pm).toString(),ic));
      }
     }
     for(String id:o.packages)if(!map.containsKey(id)&&!id.equals(getPackageName())){
      try{
       ApplicationInfo a=pm.getApplicationInfo(id,0);
-      Drawable ic=null;try{ic=pm.getApplicationIcon(a);}catch(Exception ignored){}
+      Drawable ic=null;try{ic=pm.getApplicationIcon(a);}catch(Throwable ignored){}
       map.put(id,new Entry(id,pm.getApplicationLabel(a).toString(),ic));
      }catch(PackageManager.NameNotFoundException ignored){}
     }

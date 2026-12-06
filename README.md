@@ -2,16 +2,16 @@
 
 # Xenet
 
-**Fast, minimalist Android VPN client powered by Xray**
+**Fast, minimalist Android VPN client powered by Xray & Turbo SSH**
 
-Manage subscriptions, run real proxy speed & latency tests, smart-connect to the fastest server with one tap, and diagnose your internet vs. VPN speed.
+Manage subscriptions, import Xray & NPV Tunnel (`npvt-ssh://`) configs, run real proxy speed & latency tests, smart-connect to the fastest server in one tap, block ads, and benchmark your VPN vs. direct internet with Cloudflare Speed Test.
 
 [![Latest Release](https://img.shields.io/github/v/release/AMIRspel/Xenet?style=flat-square&label=Release&color=13774a)](https://github.com/AMIRspel/Xenet/releases/latest)
 [![Android CI](https://img.shields.io/github/actions/workflow/status/AMIRspel/Xenet/android-build.yml?style=flat-square&label=Build%20%26%20Tests)](https://github.com/AMIRspel/Xenet/actions)
 [![License: GPL-3.0](https://img.shields.io/badge/License-GPL--3.0-blue.svg?style=flat-square)](LICENSE)
 [![Android 5.0+](https://img.shields.io/badge/Android-5.0%2B%20(API%2021)-3DDC84?style=flat-square)](https://github.com/AMIRspel/Xenet/releases/latest)
 
-[**فارسی (Persian README)**](README.fa.md) · [Download Latest APK](https://github.com/AMIRspel/Xenet/releases/latest) · [Telegram Channel](https://t.me/XenetVPN) · [Support](https://t.me/XenetSup) · [Telegram Bot](https://t.me/XenetBot)
+[**🇮🇷 فارسی (Persian README)**](README.fa.md) · [**Download Latest APK**](https://github.com/AMIRspel/Xenet/releases/latest) · [**Telegram Channel**](https://t.me/XenetVPN) · [**Support**](https://t.me/XenetSup) · [**Bot**](https://t.me/XenetBot)
 
 </div>
 
@@ -19,7 +19,7 @@ Manage subscriptions, run real proxy speed & latency tests, smart-connect to the
 
 ## Download
 
-Grab the latest build from the **[Releases](https://github.com/AMIRspel/Xenet/releases/latest)** page:
+Get the latest signed release APK from **[GitHub Releases](https://github.com/AMIRspel/Xenet/releases/latest)**:
 
 | APK | Recommended For |
 | --- | --- |
@@ -27,43 +27,32 @@ Grab the latest build from the **[Releases](https://github.com/AMIRspel/Xenet/re
 | **`Xenet-*-arm64-v8a.apk`** | Modern 64-bit ARM devices (smaller download) |
 | **`Xenet-*-armeabi-v7a.apk`** | Older 32-bit ARM devices |
 
-Every release includes `SHA256SUMS.txt` so you can verify file integrity before installing.
+> **Seamless Updates:** All releases from `v1.1` onward are signed with a permanent release certificate so future updates install directly over the previous version without uninstalling. Verify downloads using `SHA256SUMS.txt`.
 
 ---
 
-## Highlights & Features
+## Key Features
 
-| Feature | What It Does |
+| Feature | Description |
 | --- | --- |
-| **Smart Auto-Connect (⚡)** | Tap the lightning button on any subscription or config group to test servers in parallel and automatically connect to the fastest working one. |
-| **Real Ping (3× Parallel)** | Measures real HTTP/HTTPS proxy round-trip delay (`generate_204`) through the Xray engine — never fake TCP port pings — and ranks working servers automatically. |
-| **Real Test (Ping + Download)** | Verifies real proxy latency first, then samples download speed (up to 2 MiB / 4 s with automatic fallback), displaying `Fast` / `Good` / `Fair` / `Slow` ratings and full reports on long-press. |
-| **Persistent Test Results** | Test scores stay saved securely in encrypted storage across app restarts until you re-test or update that subscription group. |
-| **Internet & VPN Speed Test** | Built into **Settings** — measures Ping, Download, and Upload speeds **With VPN** first (when connected) and **Without VPN (Direct)**, pinpointing whether an issue is your internet or the VPN, with one-tap **Copy report**. |
-| **Tuned Xray Performance** | Uses 16 KiB per-connection Xray buffers, faster 4 s handshake timeouts, `http`/`tls`/`quic` sniffing, and 32 KiB stream buffers for snappier connections and higher throughput. |
-| **Flexible Imports & Subscriptions** | Import from clipboard, raw links, outbound JSON, QR codes, or HTTPS subscription URLs. Failed updates never overwrite your existing configs. |
-| **App Routing & Connection Controls** | Route all apps, only selected apps, or exclude selected apps; tune DNS, MTU, TCP Keep-Alive, Mux, TLS Fragment, Auto-Reconnect, and Light/Dark themes. |
+| **Smart Auto-Connect (⚡)** | Tap the lightning button on any subscription or config group to run real speed tests across all configs and automatically connect to the fastest working server. |
+| **Turbo Dual-Session SSH** | Native-speed multiplexed SSH tunnel with a 2-session parallel pool, `AES-GCM` / `ChaCha20-Poly1305`, 512 KiB buffers, optional `SSH-SSL (SNI)`, in-place Edit button, and full **`npvt-ssh://` (NPV Tunnel)** import support. |
+| **Real Ping (5× Parallel) & Real Test** | Measures real HTTP/HTTPS proxy delay (`generate_204`) through Xray/SSH — never fake TCP pings — and samples real download speed with `Fast` / `Good` / `Fair` / `Slow` badges and detailed long-press reports. |
+| **Persistent Test Results** | Test scores stay saved securely in encrypted local storage across app restarts until you re-test or update that subscription. |
+| **Cloudflare Speed Test Screen** | Dedicated full-screen **Speed Test** in Settings with animated speedometer gauge, Start button, body-timed Download/Upload, 5-sample Median Ping & Jitter, Route/ISP & IP verification, VPN vs. Direct verdict, and one-tap **Copy report**. |
+| **3-Layer Ad Blocker (ON/OFF)** | Combines Xray `geosite:category-ads-all` (`blackhole` with instant HTTP 403), 85+ global/popup/tracker & Iranian ad network rules, and IPv4/IPv6 AdGuard DNS (`94.140.14.14`). |
+| **Iran / Anti-DPI Mode (ON/OFF)** | One-tap toggle in Connection Settings (`MTU 1280`, TLS Hello fragmentation `50–100` / `1–3 ms`, TCP Keep-Alive, 5 recovery retries) plus 32 KiB Xray buffers and `tcpNoDelay`. |
+| **Auto-Pause on Offline & Phone Calls** | Cleanly pauses the VPN when internet drops (e.g. during incoming phone calls) and automatically reconnects on fresh ports once internet returns — with zero spurious disconnects on signal/RSSI changes. |
+| **Modern App Routing** | 3-tab selector (**All apps** / **Bypass VPN** / **Only VPN**) with real app icons, switches, chosen-first sorting, search, and instant apply to active VPN tunnels. |
+| **Smooth Native UI** | Hardware-accelerated 60–120fps scrolling, Light & Dark themes, sleek auto-dismiss floating notices, QR/clipboard/JSON/subscription import, and quick access to Telegram & GitHub. |
 
 ---
 
 ## Supported Protocols
 
-Powered by Xray-core (`AndroidLibXrayLite`):
-
-- **Supported:** `VLESS` (including Reality & Vision), `VMess`, `Trojan`, `Shadowsocks`, **`SSH`** (`ssh://`, **`npvt-ssh://`** NPV Tunnel share codes, or manual SSH editor, dual-session AES-GCM/ChaCha20 + optional SSH-SSL SNI), `SOCKS`, `HTTP(S)`, and valid Xray outbound JSON.
+- **Xray Core (`AndroidLibXrayLite`):** `VLESS` (Reality & Vision), `VMess`, `Trojan`, `Shadowsocks`, `SOCKS`, `HTTP(S)`, and valid Xray outbound JSON.
+- **Turbo SSH Engine (`JSch`):** `ssh://`, `npvt-ssh://` (NPV Tunnel share codes), and manual SSH Add/Edit with optional `SNI` (SSH-SSL) — chained seamlessly with Xray so SSH servers support Ad Blocker, Real Ping, Real Test, Smart Connect, Speed Test, and App Routing.
 - **Not bundled:** `Hysteria2`, `TUIC`, `SSR`, and Shadowsocks plugins.
-
----
-
-## How Diagnostics & Testing Work
-
-1. **⚡ Smart Connect:** Runs a 3-worker parallel Real Ping across all configs in the chosen group, saves the results, selects the lowest-latency working server, and immediately establishes the VPN tunnel.
-2. **Real Ping:** Starts Xray for each config and sends warm `generate_204` HTTPS probes through the proxy, filtering out dead or misconfigured servers that only answer raw TCP handshakes.
-3. **Real Test:** Runs Real Ping first, then streams a binary download sample through the proxy and ranks results within each group. Long-press any server to inspect its full report (ping, download speed, sampled size, and timestamp).
-4. **Settings → Internet & VPN Speed Test:**
-   - **When VPN is connected:** tests Ping, Download, and Upload through the active VPN tunnel first, then tests your direct physical network (bypassing the VPN tunnel) and displays a clear verdict.
-   - **When VPN is disconnected:** tests your direct internet (Ping, Download, Upload) only.
-   - Tap **Copy report** to copy a formatted plain-text summary ready to share anywhere.
 
 ---
 
@@ -76,15 +65,15 @@ Powered by Xray-core (`AndroidLibXrayLite`):
 ```
 
 - **Application ID:** `app.xenet.client.v1`
-- **Current Version:** `2.0` (`versionCode 111`)
-- **Automated CI & Signed Releases:** Every push runs JVM unit tests (**147 tests**), Android Lint, and builds consistently signed Release APKs via [GitHub Actions](.github/workflows/android-build.yml) so updates install directly over previous releases (`v1.3+`) without uninstalling.
-
-> **Signing certificate SHA-256 (`v1.3+`):** `13:8A:0B:09:E6:7A:5A:52:64:B3:B9:61:0B:96:E7:02:6C:63:E4:AD:CB:5B:8B:C0:DD:DE:01:73:2B:AC:08:E2`
+- **Current Version:** `1.1` (`versionCode 112`)
+- **CI & Automated Testing:** Every push runs **147 JVM unit tests**, Android Lint, and builds signed Release APKs via [GitHub Actions](.github/workflows/android-build.yml).
+- **Release Certificate SHA-256:** `13:8A:0B:09:E6:7A:5A:52:64:B3:B9:61:0B:96:E7:02:6C:63:E4:AD:CB:5B:8B:C0:DD:DE:01:73:2B:AC:08:E2`
 
 ---
 
 ## Community & Support
 
+- **GitHub:** [AMIRspel/Xenet](https://github.com/AMIRspel/Xenet)
 - **Telegram Channel:** [@XenetVPN](https://t.me/XenetVPN)
 - **Support:** [@XenetSup](https://t.me/XenetSup)
 - **Bot:** [@XenetBot](https://t.me/XenetBot)
