@@ -201,13 +201,14 @@ public final class MainActivity extends Activity {
    }
   }
   final JSONObject preserved=origSettings;
+  final String fName=initName,fHost=initHost,fPort=initPort,fUser=initUser,fPass=initPass,fSni=initSni;
   sheet(existing==null?"Add SSH server":"Edit SSH server",(b,d)->{
-   EditText name=field("Server name (optional)",initName,false);
-   EditText host=field("Host / IP (e.g. 1.2.3.4)",initHost,false);
-   EditText port=field("Port (default 22)",initPort,false);port.setInputType(InputType.TYPE_CLASS_NUMBER);
-   EditText user=field("Username",initUser,false);
-   EditText pass=field("Password",initPass,false);pass.setInputType(InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD);
-   EditText sni=field("SNI (optional, for SSH-SSL)",initSni,false);
+   EditText name=field("Server name (optional)",fName,false);
+   EditText host=field("Host / IP (e.g. 1.2.3.4)",fHost,false);
+   EditText port=field("Port (default 22)",fPort,false);port.setInputType(InputType.TYPE_CLASS_NUMBER);
+   EditText user=field("Username",fUser,false);
+   EditText pass=field("Password",fPass,false);pass.setInputType(InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD);
+   EditText sni=field("SNI (optional, for SSH-SSL)",fSni,false);
    add(b,name,-1,-2,0);gap(b,10);
    add(b,host,-1,-2,0);gap(b,10);
    add(b,port,-1,-2,0);gap(b,10);
