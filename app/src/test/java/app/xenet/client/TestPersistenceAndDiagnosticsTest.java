@@ -172,4 +172,34 @@ public class TestPersistenceAndDiagnosticsTest {
   assertEquals("socks",chained.getJSONArray("outbounds").getJSONObject(0).getString("protocol"));
   assertEquals(21000,chained.getJSONArray("outbounds").getJSONObject(0).getJSONObject("settings").getJSONArray("servers").getJSONObject(0).getInt("port"));
  }
+
+ @Test public void npvtSshShareCodeAndProfileEditWork()throws Exception {
+  String b64Host=Base64.getEncoder().encodeToString("ssh.example.test".getBytes(java.nio.charset.StandardCharsets.UTF_8));
+  String b64User=Base64.getEncoder().encodeToString("testuser".getBytes(java.nio.charset.StandardCharsets.UTF_8));
+  String b64Pass=Base64.getEncoder().encodeToString("testpass".getBytes(java.nio.charset.StandardCharsets.UTF_8));
+  String b64Rem=Base64.getEncoder().encodeToString("NPV Server".getBytes(java.nio.charset.StandardCharsets.UTF_8));
+  JSONObject npv=Parser.obj("remarks","npvs1:"+b64Rem,"sshHost","npvs1:"+b64Host,"sshPort",2255,"sshUsername","npvs1:"+b64User,"sshPassword","npvs1:"+b64Pass,"udpgwPort",7300);
+  String uri="npvt-ssh://"+Base64.getEncoder().encodeToString(npv.toString().getBytes(java.nio.charset.StandardCharsets.UTF_8));
+  Profile parsed=Parser.parse(uri,"");
+  assertEquals("ssh",parsed.protocol);
+  assertEquals("NPV Server",parsed.name);
+  assertEquals("ssh.example.test",parsed.host);
+  assertEquals(2255,parsed.port);
+  JSONObject set=new JSONArray(parsed.outbounds).getJSONObject(0).getJSONObject("settings");
+  assertEquals("testuser",set.getString("user"));
+  assertEquals("testpass",set.getString("password"));
+  assertEquals(7300,set.getInt("udpgwPort"));
+
+  // Test in-place Store.updateProfile clears cached test result and preserves selection
+  JSONObject d=data();
+  Store.append(d,Collections.singletonList(parsed));
+  d.put("selected",parsed.id);
+  Store.saveResult(d,new Net.Result(parsed.id,"ping",120,0,-1,"",1000L));
+  Profile edited=new Profile(parsed.id,"","Edited SSH","ssh2.example.test",2222,"ssh",parsed.outbounds);
+  Store.updateProfile(d,edited);
+  Store.validate(d);
+  assertEquals(parsed.id,d.getString("selected"));
+  assertEquals("Edited SSH",Store.profiles(d).get(0).name);
+  assertFalse(Store.resultsMap(d).containsKey(parsed.id));
+ }
 }

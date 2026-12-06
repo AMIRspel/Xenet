@@ -44,6 +44,17 @@ public final class Store {
   if(d.toString().getBytes("UTF-8").length>4*1024*1024-28)throw new IllegalArgumentException("STORE_TOO_LARGE");
  }
  public static void append(JSONObject d,List<Profile> rows)throws Exception {JSONArray a=d.getJSONArray("profiles");if(a.length()+rows.size()>LIMIT)throw new IllegalArgumentException("LIMIT_100");for(Profile p:rows)a.put(p.json());}
+ public static void updateProfile(JSONObject d,Profile updated)throws Exception {
+  JSONArray a=d.getJSONArray("profiles");
+  for(int i=0;i<a.length();i++){
+   if(updated.id.equals(a.getJSONObject(i).getString("id"))){
+    a.put(i,updated.json());
+    clearResults(d,Collections.singletonList(updated.id));
+    return;
+   }
+  }
+  throw new IllegalArgumentException("NO_PROFILE");
+ }
  public static void replaceGroup(JSONObject d,String id,String name,String url,List<Profile> rows)throws Exception {
   JSONArray kept=new JSONArray(),old=d.getJSONArray("profiles");
   Set<String> clearedIds=new HashSet<>();

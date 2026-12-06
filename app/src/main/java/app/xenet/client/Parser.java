@@ -21,6 +21,29 @@ public final class Parser {
    if(root.has("inbounds")||root.has("routing")||root.has("api"))throw new IllegalArgumentException("OUTBOUND_JSON_ONLY");
    name=root.optString("remarks",root.optString("name","Xray JSON"));
    JSONObject settings=outbound.optJSONObject("settings");if(settings!=null){if("ssh".equals(protocol)){host=settings.optString("address");p=settings.optInt("port",22);}else{JSONArray servers=settings.optJSONArray("vnext");if(servers==null)servers=settings.optJSONArray("servers");if(servers!=null&&servers.length()>0){host=servers.getJSONObject(0).optString("address");p=servers.getJSONObject(0).optInt("port");}}}
+  } else if(raw.toLowerCase(Locale.ROOT).startsWith("npvt-ssh://")){
+   String encoded=raw.substring(11).split("#",2)[0].trim();
+   JSONObject v=new JSONObject(Codec.b64(encoded));
+   host=npvsDecode(v.optString("sshHost")).trim();
+   p=port(String.valueOf(v.optInt("sshPort",22)));
+   if(host.isEmpty()||host.contains("/")||host.contains(" "))throw new IllegalArgumentException("BAD_HOST");
+   if(!host.contains(":"))host=IDN.toASCII(host);
+   String sshUser=npvsDecode(v.optString("sshUsername")).trim();
+   String sshPass=npvsDecode(v.optString("sshPassword"));
+   String sshKey=npvsDecode(v.optString("sshPrivateKey"));
+   String sshPhrase=npvsDecode(v.optString("sshPrivateKeyPassphrase"));
+   String sni=npvsDecode(v.optString("sni")).trim();
+   String remarks=npvsDecode(v.optString("remarks")).trim();
+   if(sshUser.isEmpty()||(sshPass.isEmpty()&&sshKey.isEmpty()))throw new IllegalArgumentException("BAD_SSH_AUTH");
+   protocol="ssh";
+   if(name.isEmpty())name=!remarks.isEmpty()?remarks:("SSH · "+host);
+   JSONObject sshSet=obj("address",host,"port",p,"user",sshUser,"password",sshPass);
+   if(!sshKey.isEmpty())sshSet.put("privateKey",sshKey);
+   if(!sshPhrase.isEmpty())sshSet.put("passphrase",sshPhrase);
+   if(!sni.isEmpty())sshSet.put("sni",sni);
+   if(v.has("udpgwPort"))sshSet.put("udpgwPort",v.optInt("udpgwPort",7300));
+   outbound=obj("protocol",protocol,"settings",sshSet);
+   outs=arr(outbound);
   } else if(raw.startsWith("vmess://")){
    String encoded=raw.substring(8).split("#",2)[0];JSONObject v=new JSONObject(Codec.b64(encoded));host=v.getString("add");p=port(v.get("port").toString());protocol="vmess";if(name.isEmpty())name=v.optString("ps","VMess");
    JSONObject user=obj("id",v.getString("id"),"alterId",v.optInt("aid",0),"security",v.optString("scy","auto"));
@@ -48,6 +71,7 @@ public final class Parser {
   if(name.isEmpty())name=protocol.toUpperCase(Locale.ROOT);if(name.length()>160)name=name.substring(0,160);
   outbound.put("tag","proxy");return new Profile(UUID.randomUUID().toString(),group,name,host,p,protocol,outs.toString());
  }
+ static String npvsDecode(String s){if(s==null||s.isEmpty())return "";if(s.startsWith("npvs1:"))try{return Codec.b64(s.substring(6));}catch(Exception ignored){}return s;}
  static void allowed(String protocol){if(!Arrays.asList("vmess","vless","trojan","shadowsocks","socks","http","wireguard","ssh").contains(protocol))throw new IllegalArgumentException("UNSUPPORTED_PROTOCOL");}
  static JSONObject stream(Map<String,String> q)throws Exception {
   String type=val(q,"type","tcp"),security=val(q,"security","none");if(type.equals("raw"))type="tcp";JSONObject o=obj("network",type,"security",security);

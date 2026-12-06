@@ -1,16 +1,20 @@
 package app.xenet.client;
 import com.jcraft.jsch.*;import org.json.*;import java.io.*;import java.net.*;import java.nio.charset.StandardCharsets;import java.util.*;import java.util.concurrent.*;import java.util.concurrent.atomic.*;
-/** High-speed multiplexed SSH dynamic SOCKS5 tunnel using modern JSch (AES-GCM / ChaCha20, TCP_NODELAY, 64 KiB buffers). */
+import javax.net.ssl.*;
+/** High-speed multi-session SSH SOCKS5 tunnel (dual-session pool, AES-GCM/ChaCha20, 512 KiB buffers, smart flushing, optional TLS/SNI). */
 public final class SshTunnel implements Closeable {
- private static final String FAST_CIPHERS="aes128-gcm@openssh.com,aes128-ctr,aes256-gcm@openssh.com,aes256-ctr,chacha20-poly1305@openssh.com";
- private final Session session;
+ private static final String FAST_CIPHERS="aes128-gcm@openssh.com,chacha20-poly1305@openssh.com,aes128-ctr,aes256-gcm@openssh.com,aes256-ctr";
+ private static final String FAST_KEX="curve25519-sha256,curve25519-sha256@libssh.org,ecdh-sha2-nistp256,diffie-hellman-group14-sha256";
+ private final List<Session> sessions=new CopyOnWriteArrayList<>();
+ private final AtomicInteger rr=new AtomicInteger();
  private final ServerSocket server;
  private final ExecutorService pool;
  private final AtomicBoolean closed=new AtomicBoolean();
  public final int localPort;
 
- private SshTunnel(Session session,ServerSocket server,int localPort){
-  this.session=session;this.server=server;this.localPort=localPort;
+ private SshTunnel(Session primary,ServerSocket server,int localPort){
+  this.sessions.add(primary);
+  this.server=server;this.localPort=localPort;
   this.pool=Executors.newCachedThreadPool(r->{Thread t=new Thread(r,"xenet-ssh");t.setDaemon(true);return t;});
   Thread acceptor=new Thread(this::acceptLoop,"xenet-ssh-accept");
   acceptor.setDaemon(true);
@@ -18,17 +22,47 @@ public final class SshTunnel implements Closeable {
  }
 
  public static SshTunnel start(Profile profile,int localPort,int timeoutMs)throws Exception {
+  return start(profile,localPort,timeoutMs,true);
+ }
+
+ public static SshTunnel start(Profile profile,int localPort,int timeoutMs,boolean dualSession)throws Exception {
   JSONObject out=new JSONArray(profile.outbounds).getJSONObject(0);
   JSONObject s=out.getJSONObject("settings");
-  String host=s.optString("address",profile.host);
-  int port=s.optInt("port",profile.port>0?profile.port:22);
-  String user=s.optString("user","");
-  String password=s.optString("password","");
-  String privateKey=s.optString("privateKey","");
-  String passphrase=s.optString("passphrase","");
+  final String host=s.optString("address",profile.host);
+  final int port=s.optInt("port",profile.port>0?profile.port:22);
+  final String user=s.optString("user","");
+  final String password=s.optString("password","");
+  final String privateKey=s.optString("privateKey","");
+  final String passphrase=s.optString("passphrase","");
+  final String sni=s.optString("sni","");
   if(host.isEmpty()||port<1||port>65535)throw new IOException("BAD_HOST");
   if(user.isEmpty())throw new IOException("BAD_SSH_AUTH");
+  final int connectTimeout=Math.max(timeoutMs,6000);
 
+  Session primary=openSession(host,port,user,password,privateKey,passphrase,sni,connectTimeout);
+  ServerSocket server;
+  try{
+   server=new ServerSocket(localPort,128,InetAddress.getByName("127.0.0.1"));
+  }catch(Exception e){
+   try{primary.disconnect();}catch(Exception ignored){}
+   throw e;
+  }
+  SshTunnel tunnel=new SshTunnel(primary,server,localPort);
+  if(dualSession){
+   // Open a 2nd parallel SSH session asynchronously to eliminate TCP head-of-line blocking and boost speed.
+   tunnel.pool.execute(()->{
+    if(tunnel.closed.get())return;
+    try{
+     Session secondary=openSession(host,port,user,password,privateKey,passphrase,sni,connectTimeout);
+     if(tunnel.closed.get()){try{secondary.disconnect();}catch(Exception ignored){}return;}
+     tunnel.sessions.add(secondary);
+    }catch(Exception ignored){/* server may limit 1 session per user; primary session continues unaffected */}
+   });
+  }
+  return tunnel;
+ }
+
+ private static Session openSession(String host,int port,String user,String password,String privateKey,String passphrase,String sni,int connectTimeout)throws Exception {
   JSch jsch=new JSch();
   if(!privateKey.isEmpty()){
    jsch.addIdentity("xenet",privateKey.getBytes(StandardCharsets.UTF_8),null,passphrase.isEmpty()?null:passphrase.getBytes(StandardCharsets.UTF_8));
@@ -36,21 +70,29 @@ public final class SshTunnel implements Closeable {
   Session session=jsch.getSession(user,host,port);
   if(!password.isEmpty())session.setPassword(password);
   session.setConfig("StrictHostKeyChecking","no");
+  session.setConfig("MaxAuthTries","2");
   session.setConfig("PreferredAuthentications",privateKey.isEmpty()?"password,keyboard-interactive":"publickey,password,keyboard-interactive");
+  session.setConfig("kex",FAST_KEX);
   session.setConfig("cipher.s2c",FAST_CIPHERS);
   session.setConfig("cipher.c2s",FAST_CIPHERS);
   session.setConfig("compression.s2c","none");
   session.setConfig("compression.c2s","none");
   session.setServerAliveInterval(25000);
   session.setServerAliveCountMax(3);
-  final int connectTimeout=Math.max(timeoutMs,6000);
   session.setSocketFactory(new SocketFactory(){
    @Override public Socket createSocket(String h,int p)throws IOException {
     Socket sock=new Socket();
     sock.setTcpNoDelay(true);
     sock.setKeepAlive(true);
-    try{sock.setReceiveBufferSize(262144);sock.setSendBufferSize(262144);}catch(Exception ignored){}
+    try{sock.setReceiveBufferSize(524288);sock.setSendBufferSize(524288);}catch(Exception ignored){}
     sock.connect(new InetSocketAddress(h,p),connectTimeout);
+    if(sni!=null&&!sni.isEmpty()){
+     SSLSocketFactory sf=(SSLSocketFactory)SSLSocketFactory.getDefault();
+     SSLSocket ssl=(SSLSocket)sf.createSocket(sock,sni,p,true);
+     ssl.setTcpNoDelay(true);
+     ssl.startHandshake();
+     return ssl;
+    }
     return sock;
    }
    @Override public InputStream getInputStream(Socket socket)throws IOException {return socket.getInputStream();}
@@ -58,6 +100,7 @@ public final class SshTunnel implements Closeable {
   });
   try{
    session.connect(connectTimeout);
+   return session;
   }catch(Exception e){
    try{session.disconnect();}catch(Exception ignored){}
    String msg=e.getMessage()==null?"":e.getMessage().toLowerCase(Locale.ROOT);
@@ -66,23 +109,31 @@ public final class SshTunnel implements Closeable {
    if(e.getCause() instanceof UnknownHostException)throw new UnknownHostException(host);
    throw new IOException("SSH_CONNECT",e);
   }
-  ServerSocket server;
-  try{
-   server=new ServerSocket(localPort,64,InetAddress.getByName("127.0.0.1"));
-  }catch(Exception e){
-   try{session.disconnect();}catch(Exception ignored){}
-   throw e;
-  }
-  return new SshTunnel(session,server,localPort);
  }
 
- public boolean isConnected(){return !closed.get()&&session.isConnected()&&!server.isClosed();}
+ public boolean isConnected(){
+  if(closed.get()||server.isClosed())return false;
+  for(Session s:sessions)if(s.isConnected())return true;
+  return false;
+ }
+
+ private Session pickSession(){
+  int size=sessions.size();
+  if(size==0)return null;
+  int start=Math.abs(rr.getAndIncrement()%size);
+  for(int i=0;i<size;i++){
+   Session s=sessions.get((start+i)%size);
+   if(s.isConnected())return s;
+  }
+  return null;
+ }
 
  private void acceptLoop(){
-  while(!closed.get()&&session.isConnected()){
+  while(!closed.get()&&isConnected()){
    try{
     Socket client=server.accept();
     client.setTcpNoDelay(true);
+    try{client.setReceiveBufferSize(131072);client.setSendBufferSize(131072);}catch(Exception ignored){}
     pool.execute(()->handleSocks5(client));
    }catch(Exception e){
     if(closed.get())break;
@@ -105,7 +156,7 @@ public final class SshTunnel implements Closeable {
 
    int reqVer=in.readUnsignedByte();
    int cmd=in.readUnsignedByte();
-   in.readUnsignedByte(); // rsv
+   in.readUnsignedByte();
    int atyp=in.readUnsignedByte();
    if(reqVer!=5||cmd!=1){
     out.write(new byte[]{0x05,0x07,0x00,0x01,0,0,0,0,0,0});
@@ -131,14 +182,16 @@ public final class SshTunnel implements Closeable {
    int destPort=in.readUnsignedShort();
    client.setSoTimeout(0);
 
-   channel=(ChannelDirectTCPIP)session.openChannel("direct-tcpip");
+   Session sess=pickSession();
+   if(sess==null)return;
+   channel=(ChannelDirectTCPIP)sess.openChannel("direct-tcpip");
    channel.setHost(destHost);
    channel.setPort(destPort);
    channel.setOrgIPAddress("127.0.0.1");
    channel.setOrgPort(0);
    InputStream chIn=channel.getInputStream();
    OutputStream chOut=channel.getOutputStream();
-   channel.connect(10000);
+   channel.connect(8000);
 
    out.write(new byte[]{0x05,0x00,0x00,0x01,0,0,0,0,0,0});
    out.flush();
@@ -166,14 +219,16 @@ public final class SshTunnel implements Closeable {
   int n;
   while((n=in.read(buf))!=-1){
    out.write(buf,0,n);
-   out.flush();
+   if(in.available()==0)out.flush();
   }
+  out.flush();
  }
 
  @Override public void close(){
   if(!closed.compareAndSet(false,true))return;
   try{server.close();}catch(Exception ignored){}
-  try{session.disconnect();}catch(Exception ignored){}
+  for(Session s:sessions)try{s.disconnect();}catch(Exception ignored){}
+  sessions.clear();
   pool.shutdownNow();
  }
 }

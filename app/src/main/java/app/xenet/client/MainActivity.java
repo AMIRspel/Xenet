@@ -66,9 +66,12 @@ public final class MainActivity extends Activity {
     if(!header){
      h.selectedMarkBg=shape(ink,12);
      h.selectedBg=new RippleDrawable(ColorStateList.valueOf(dark?0x22ffffff:0x11000000),outlined(dark?0xff2b323c:0xffedf1f7,dark?0xff8695aa:0xff9cacc0,12),shape(Color.WHITE,12));
-     add(h.body,new View(MainActivity.this),8,1,0);add(h.body,h.delete,44,44,0);
+     h.edit=action(R.drawable.ic_edit,"Edit SSH server",()->{});
+     add(h.body,new View(MainActivity.this),6,1,0);add(h.body,h.edit,44,44,0);
+     add(h.body,new View(MainActivity.this),6,1,0);add(h.body,h.delete,44,44,0);
      h.body.setOnClickListener(v->{Row cur=h.boundRow;if(cur!=null&&cur.p!=null&&(data==null||!data.optString("selected").equals(cur.p.id)))edit(d->d.put("selected",cur.p.id),FeedbackPolicy.Event.SELECTED);});
      h.body.setOnLongClickListener(v->{Row cur=h.boundRow;if(cur!=null&&cur.p!=null)details(cur.p);return true;});
+     h.edit.setOnClickListener(v->{Row cur=h.boundRow;if(cur!=null&&cur.p!=null)sshDialog(cur.p);});
      h.delete.setOnClickListener(v->{Row cur=h.boundRow;if(cur!=null&&cur.p!=null)confirm("Delete server?","Remove “"+cur.p.name+"”? This cannot be undone.","Delete",()->edit(d->Catalog.deleteProfile(d,cur.p.id),FeedbackPolicy.Event.DELETED));});
     }else{
      h.body.setBackground(h.plainBg);
@@ -89,11 +92,11 @@ public final class MainActivity extends Activity {
    if(header){
     h.mark.setImageResource(empty?R.drawable.ic_server:R.drawable.ic_right);h.mark.setRotation(empty?0:!collapsed.contains(r.id)?90:0);h.sub.setText(empty?"Add a config or subscription to get started.":r.id.equals(updating)?"Updating servers…":r.count+" servers");h.tools.setVisibility(empty?View.GONE:View.VISIBLE);h.caption.setText(!collapsed.contains(r.id)?R.string.hide_servers:R.string.show_servers);h.refresh.setVisibility(r.group!=null?View.VISIBLE:View.GONE);h.refresh.setEnabled(!working);h.refresh.setContentDescription(r.id.equals(updating)?"Updating subscription":"Update subscription");h.refresh.setAlpha(working?.4f:1f);h.delete.setContentDescription("Delete "+r.title+" and all its servers");
    }else{
-    Profile p=r.p;boolean selected=data!=null&&data.optString("selected").equals(p.id);h.mark.setImageResource(selected?R.drawable.ic_check:R.drawable.ic_server);h.mark.setRotation(0);h.mark.setColorFilter(selected?(dark?paper:Color.WHITE):muted);h.mark.setBackground(selected?h.selectedMarkBg:null);int mp=selected?dp(4):0;h.mark.setPadding(mp,mp,mp,mp);String info=facts(p);h.sub.setText((selected?"Selected · ":"")+info);h.body.setBackground(selected?h.selectedBg:h.plainBg);h.body.setContentDescription(p.name+(selected?", selected, ":", ")+info);h.delete.setContentDescription("Delete "+p.name);
+    Profile p=r.p;boolean selected=data!=null&&data.optString("selected").equals(p.id);h.mark.setImageResource(selected?R.drawable.ic_check:R.drawable.ic_server);h.mark.setRotation(0);h.mark.setColorFilter(selected?(dark?paper:Color.WHITE):muted);h.mark.setBackground(selected?h.selectedMarkBg:null);int mp=selected?dp(4):0;h.mark.setPadding(mp,mp,mp,mp);String info=facts(p);h.sub.setText((selected?"Selected · ":"")+info);h.body.setBackground(selected?h.selectedBg:h.plainBg);h.body.setContentDescription(p.name+(selected?", selected, ":", ")+info);h.edit.setVisibility("ssh".equals(p.protocol)?View.VISIBLE:View.GONE);h.edit.setContentDescription("Edit "+p.name);h.delete.setContentDescription("Delete "+p.name);
    }return recycled;
   }
  }
- private static final class Holder {Row boundRow;GroupPanel panelBg;Drawable plainBg,selectedBg,selectedMarkBg;LinearLayout outer,panel,body,tools;ImageView mark;TextView title,sub,caption;View bolt,refresh,test,delete,divider;}
+ private static final class Holder {Row boundRow;GroupPanel panelBg;Drawable plainBg,selectedBg,selectedMarkBg;LinearLayout outer,panel,body,tools;ImageView mark;TextView title,sub,caption;View bolt,refresh,test,edit,delete,divider;}
  private String facts(Profile p){
   JSONObject r=results.get(p.id);
   String proto=p.protocol.toUpperCase(Locale.ROOT);
@@ -169,6 +172,10 @@ public final class MainActivity extends Activity {
    add(b,report,-1,-2,0);
    gap(b,14);
   }
+  if("ssh".equals(p.protocol)){
+   add(b,button("Edit SSH server",R.drawable.ic_edit,true,()->{d.dismiss();sshDialog(p);}),-1,-2,0);
+   gap(b,10);
+  }
   add(b,button("Copy config JSON (private)",R.drawable.ic_copy,false,()->{d.dismiss();try{String value=Parser.obj("name",p.name,"outbounds",new JSONArray(p.outbounds)).toString();((android.content.ClipboardManager)getSystemService(CLIPBOARD_SERVICE)).setPrimaryClip(ClipData.newPlainText("Private Xenet config",value));notice(FeedbackPolicy.message(FeedbackPolicy.Event.PRIVATE_COPIED));}catch(Exception e){notice("Could not copy this config.");}d.dismiss();}),-1,-2,0);
  });}
  private void refresh(JSONObject group){if(group==null)return;fetch(group.optString("id"),group.optString("name"),group.optString("url"));}
@@ -179,29 +186,58 @@ public final class MainActivity extends Activity {
  private Dialog sheet(String title,SheetBuild build){Dialog d=new Dialog(this);d.requestWindowFeature(Window.FEATURE_NO_TITLE);LinearLayout b=col();b.setLayoutDirection(View.LAYOUT_DIRECTION_LTR);b.setPadding(dp(24),dp(18),dp(24),dp(26));b.setBackground(shape(paper,24));LinearLayout head=row();TextView name=text(title,22,true,ink);name.setMaxLines(3);add(head,name,0,-2,1);add(head,action(R.drawable.ic_close,"Close",d::dismiss),44,44,0);add(b,head,-1,-2,0);gap(b,20);InlineNotice localNotice=new InlineNotice(this,ink,card,line,face(false),false);add(b,localNotice,-1,-2,0);build.build(b,d);ScrollView scroll=new ScrollView(this);scroll.setVerticalScrollBarEnabled(false);scroll.setHorizontalScrollBarEnabled(false);scroll.setOverScrollMode(View.OVER_SCROLL_NEVER);scroll.addView(b);d.setContentView(scroll);d.getWindow().setBackgroundDrawableResource(android.R.color.transparent);d.getWindow().setGravity(Gravity.BOTTOM);d.getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);d.show();currentSheet=d;sheetNotice=localNotice;sheetScroll=scroll;d.setOnDismissListener(ignored->{if(currentSheet==d){currentSheet=null;sheetNotice=null;sheetScroll=null;}});d.getWindow().setLayout(-1,-2);scroll.post(()->d.getWindow().setLayout(-1,Math.min(b.getMeasuredHeight(),(int)(root.getHeight()*.88))));return d;}
  private void confirm(String title,String copy,String label,Runnable yes){sheet(title,(b,d)->{add(b,text(copy,16,false,muted),-1,-2,0);gap(b,20);add(b,button(label,0,true,()->{d.dismiss();yes.run();}),-1,-2,0);});}
  private EditText field(String hint,String value,boolean multi){EditText e=new EditText(this);e.setTextSize(16);e.setTypeface(face(false));e.setTextColor(ink);e.setHintTextColor(muted);e.setBackground(outlined(card,line,14));e.setPadding(dp(14),dp(12),dp(14),dp(12));e.setHint(hint);e.setText(value);e.setSingleLine(!multi);e.setTextDirection(View.TEXT_DIRECTION_LTR);e.setFilters(new InputFilter[]{new InputFilter.LengthFilter(262144)});if(multi){e.setMinLines(3);e.setMaxLines(6);}if(Build.VERSION.SDK_INT>=26)e.setImportantForAutofill(View.IMPORTANT_FOR_AUTOFILL_NO);return e;}
- private void addMenu(){sheet("Add Config",(b,d)->{add(b,button("Paste from clipboard",R.drawable.ic_copy,true,()->{d.dismiss();paste();}),-1,-2,0);gap(b,10);add(b,button("Enter a config link",R.drawable.ic_server,false,()->{d.dismiss();importDialog("");}),-1,-2,0);gap(b,10);add(b,button("Add SSH server",R.drawable.ic_bolt,false,()->{d.dismiss();sshDialog();}),-1,-2,0);gap(b,10);add(b,button("Add subscription",R.drawable.ic_link,false,()->{d.dismiss();subscription("");}),-1,-2,0);gap(b,10);add(b,button("Scan QR code",R.drawable.ic_qr,false,()->{d.dismiss();startActivityForResult(new Intent(this,ScanActivity.class),4);}),-1,-2,0);});}
- private void sshDialog(){
-  sheet("Add SSH server",(b,d)->{
-   EditText name=field("Server name (optional)","",false);
-   EditText host=field("Host / IP (e.g. 1.2.3.4)","",false);
-   EditText port=field("Port (default 22)","22",false);port.setInputType(InputType.TYPE_CLASS_NUMBER);
-   EditText user=field("Username","",false);
-   EditText pass=field("Password","",false);pass.setInputType(InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_VARIATION_PASSWORD);
+ private void addMenu(){sheet("Add Config",(b,d)->{add(b,button("Paste from clipboard",R.drawable.ic_copy,true,()->{d.dismiss();paste();}),-1,-2,0);gap(b,10);add(b,button("Enter a config link",R.drawable.ic_server,false,()->{d.dismiss();importDialog("");}),-1,-2,0);gap(b,10);add(b,button("Add SSH server",R.drawable.ic_bolt,false,()->{d.dismiss();sshDialog(null);}),-1,-2,0);gap(b,10);add(b,button("Add subscription",R.drawable.ic_link,false,()->{d.dismiss();subscription("");}),-1,-2,0);gap(b,10);add(b,button("Scan QR code",R.drawable.ic_qr,false,()->{d.dismiss();startActivityForResult(new Intent(this,ScanActivity.class),4);}),-1,-2,0);});}
+ private void sshDialog(Profile existing){
+  String initName="",initHost="",initPort="22",initUser="",initPass="",initSni="";
+  JSONObject origSettings=null;
+  if(existing!=null){
+   initName=existing.name;initHost=existing.host;initPort=existing.port>0?String.valueOf(existing.port):"22";
+   try{origSettings=new JSONArray(existing.outbounds).getJSONObject(0).optJSONObject("settings");}catch(Exception ignored){}
+   if(origSettings!=null){
+    if(initHost.isEmpty())initHost=origSettings.optString("address","");
+    initUser=origSettings.optString("user","");
+    initPass=origSettings.optString("password","");
+    initSni=origSettings.optString("sni","");
+   }
+  }
+  final JSONObject preserved=origSettings;
+  sheet(existing==null?"Add SSH server":"Edit SSH server",(b,d)->{
+   EditText name=field("Server name (optional)",initName,false);
+   EditText host=field("Host / IP (e.g. 1.2.3.4)",initHost,false);
+   EditText port=field("Port (default 22)",initPort,false);port.setInputType(InputType.TYPE_CLASS_NUMBER);
+   EditText user=field("Username",initUser,false);
+   EditText pass=field("Password",initPass,false);pass.setInputType(InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD);
+   EditText sni=field("SNI (optional, for SSH-SSL)",initSni,false);
    add(b,name,-1,-2,0);gap(b,10);
    add(b,host,-1,-2,0);gap(b,10);
    add(b,port,-1,-2,0);gap(b,10);
    add(b,user,-1,-2,0);gap(b,10);
-   add(b,pass,-1,-2,0);gap(b,16);
-   add(b,button("Save SSH server",0,true,()->{
-    String h=host.getText().toString().trim(),pt=port.getText().toString().trim(),u=user.getText().toString().trim(),pw=pass.getText().toString(),nm=name.getText().toString().trim();
+   add(b,pass,-1,-2,0);gap(b,10);
+   add(b,sni,-1,-2,0);gap(b,16);
+   add(b,button(existing==null?"Save SSH server":"Save changes",0,true,()->{
+    String h=host.getText().toString().trim(),pt=port.getText().toString().trim(),u=user.getText().toString().trim(),pw=pass.getText().toString(),nm=name.getText().toString().trim(),sniVal=sni.getText().toString().trim();
     if(pt.isEmpty())pt="22";
     try{
      int pNum=Parser.port(pt);
-     if(h.isEmpty()||u.isEmpty()||pw.isEmpty()){notice("Fill in host, username, and password.");return;}
-     JSONObject out=Parser.obj("protocol","ssh","tag","proxy","settings",Parser.obj("address",h,"port",pNum,"user",u,"password",pw));
-     Profile prof=new Profile(UUID.randomUUID().toString(),"",nm.isEmpty()?("SSH · "+h):nm,h,pNum,"ssh",Parser.arr(out).toString());
+     String existingKey=preserved==null?"":preserved.optString("privateKey","");
+     if(h.isEmpty()||u.isEmpty()||(pw.isEmpty()&&existingKey.isEmpty())){notice("Fill in host, username, and password.");return;}
+     JSONObject set=Parser.obj("address",h,"port",pNum,"user",u,"password",pw);
+     if(!sniVal.isEmpty())set.put("sni",sniVal);
+     if(preserved!=null){
+      if(!existingKey.isEmpty())set.put("privateKey",existingKey);
+      if(!preserved.optString("passphrase","").isEmpty())set.put("passphrase",preserved.optString("passphrase"));
+      if(preserved.has("udpgwPort"))set.put("udpgwPort",preserved.optInt("udpgwPort",7300));
+     }
+     JSONObject out=Parser.obj("protocol","ssh","tag","proxy","settings",set);
+     String id=existing!=null?existing.id:UUID.randomUUID().toString();
+     String grp=existing!=null?existing.group:"";
+     Profile prof=new Profile(id,grp,nm.isEmpty()?("SSH · "+h):nm,h,pNum,"ssh",Parser.arr(out).toString());
      d.dismiss();
-     edit(x->Store.append(x,Collections.singletonList(prof)),FeedbackPolicy.Event.IMPORTED);
+     if(existing!=null){
+      edit(x->Store.updateProfile(x,prof),FeedbackPolicy.Event.CONNECTION_SAVED);
+     }else{
+      edit(x->Store.append(x,Collections.singletonList(prof)),FeedbackPolicy.Event.IMPORTED);
+     }
     }catch(Exception e){notice("Check host and port number.");}
    }),-1,-2,0);
   });

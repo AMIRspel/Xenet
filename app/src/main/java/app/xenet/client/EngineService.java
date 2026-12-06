@@ -183,7 +183,7 @@ public final class EngineService extends VpnService {
        Tasks.Job localJob=localTasks.begin(PING);
        try {
         int http=port(),socks=port();while(socks==http)socks=port();
-        localEng=createStartedEngine(p,http,socks);
+        localEng=createStartedEngine(p,http,socks,false);
         probeCores.add(localEng.core);
         if(localEng.ssh!=null)probeSsh.add(localEng.ssh);
         if(job.cancelled.get())break;
@@ -256,7 +256,7 @@ public final class EngineService extends VpnService {
    Seq.setContext(getApplicationContext());Libv2ray.initCoreEnv(getFilesDir().getAbsolutePath(),"");engineReady=true;
   }
  }
- private StartedEngine createStartedEngine(Profile p,int http,int socks)throws Exception {
+ private StartedEngine createStartedEngine(Profile p,int http,int socks,boolean dualSsh)throws Exception {
   ensureEngineReady();
   boolean hasGeosite=options.adBlock&&new File(getFilesDir(),"geosite.dat").isFile();
   SshTunnel ssh=null;
@@ -264,7 +264,7 @@ public final class EngineService extends VpnService {
   if("ssh".equals(p.protocol)){
    int sshPort=port();
    while(sshPort==http||sshPort==socks)sshPort=port();
-   ssh=SshTunnel.start(p,sshPort,Math.max(options.pingTimeout,8000));
+   ssh=SshTunnel.start(p,sshPort,Math.max(options.pingTimeout,8000),dualSsh);
    configJson=CoreConfig.buildForLocalSocks(sshPort,http,socks,options,hasGeosite);
   }else{
    configJson=CoreConfig.build(p,http,socks,options,hasGeosite);
@@ -280,7 +280,7 @@ public final class EngineService extends VpnService {
   }
  }
  private void startCore(Profile p,int http,int socks)throws Exception {
-  StartedEngine eng=createStartedEngine(p,http,socks);
+  StartedEngine eng=createStartedEngine(p,http,socks,true);
   core=eng.core;sshTunnel=eng.ssh;subscriptionProxyPort=http;
  }
  private void stopCore(){

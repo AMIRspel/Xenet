@@ -53,7 +53,7 @@
 
 مبتنی بر هسته **Xray-core** (`AndroidLibXrayLite`):
 
-- **پشتیبانی می‌شود:** `VLESS` (از جمله Reality و Vision)، `VMess`، `Trojan`، `Shadowsocks`، **`SSH`** (پشتیبانی از لینک `ssh://` و فرم اختصاصی افزودن سرور SSH با رمزنگاری سریع AES-GCM/ChaCha20)، `SOCKS`، `HTTP(S)` و کانفیگ‌های استاندارد Xray Outbound JSON.
+- **پشتیبانی می‌شود:** `VLESS` (از جمله Reality و Vision)، `VMess`، `Trojan`، `Shadowsocks`، **`SSH`** (پشتیبانی از لینک `ssh://`، کدهای اشتراک‌گذاری **`npvt-ssh://`** برنامه NPV Tunnel، دکمه ویرایش مستقیم SSH، استخر ۲ سشن هم‌زمان با AES-GCM/ChaCha20 و پشتیبانی از SNI)، `SOCKS`، `HTTP(S)` و کانفیگ‌های استاندارد Xray Outbound JSON.
 - **پشتیبانی نمی‌شود:** `Hysteria2`، `TUIC`، `SSR` و پلاگین‌های Shadowsocks.
 
 ---
@@ -75,8 +75,8 @@
 ```
 
 - **شناسه برنامه:** `app.xenet.client.v1`
-- **نسخه فعلی:** `1.9` (`versionCode 110`)
-- **تست و انتشار خودکار:** با هر تغییر روی مخزن، **۱۴۶ تست واحد** و Android Lint از طریق [GitHub Actions](.github/workflows/android-build.yml) اجرا می‌شود.
+- **نسخه فعلی:** `2.0` (`versionCode 111`)
+- **تست و انتشار خودکار:** با هر تغییر روی مخزن، **۱۴۷ تست واحد** و Android Lint از طریق [GitHub Actions](.github/workflows/android-build.yml) اجرا می‌شود.
 
 ---
 
