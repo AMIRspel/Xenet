@@ -45,6 +45,8 @@ jobs:
       - name: Build Xenet Linux binary
         working-directory: desktop
         run: |
+          mkdir -p build
+          cp assets/appicon.png build/appicon.png
           export PATH="$HOME/go/bin:$PATH"
           wails build -tags webkit2_41 -clean -o Xenet
 
@@ -68,8 +70,9 @@ jobs:
           # Debian / Ubuntu .deb package
           DEB_VER="${VER}"
           if [[ "$DEB_VER" == "dev" ]]; then DEB_VER="0.0.1"; fi
-          mkdir -p dist/deb/DEBIAN dist/deb/opt/xenet dist/deb/usr/bin dist/deb/usr/share/applications
+          mkdir -p dist/deb/DEBIAN dist/deb/opt/xenet dist/deb/usr/bin dist/deb/usr/share/applications dist/deb/usr/share/icons/hicolor/256x256/apps
           cp dist/linux-pkg/* dist/deb/opt/xenet/
+          cp desktop/assets/appicon.png dist/deb/usr/share/icons/hicolor/256x256/apps/xenet.png
           ln -sf /opt/xenet/Xenet dist/deb/usr/bin/xenet
           cat > dist/deb/DEBIAN/control <<EOF
           Package: xenet
@@ -86,6 +89,7 @@ jobs:
           Name=Xenet
           Comment=Fast, minimalist VPN client (Xray + SSH)
           Exec=/opt/xenet/Xenet
+          Icon=xenet
           Terminal=false
           Type=Application
           Categories=Network;
@@ -125,6 +129,8 @@ jobs:
         working-directory: desktop
         shell: pwsh
         run: |
+          New-Item -ItemType Directory -Force -Path build | Out-Null
+          Copy-Item assets\appicon.png build\appicon.png -Force
           $env:Path = "$env:USERPROFILE\go\bin;" + $env:Path
           wails build -clean -o Xenet.exe
 

@@ -73,6 +73,15 @@ func (s *Store) loadUnlocked() model.StoreData {
 }
 
 func (s *Store) saveUnlocked(d model.StoreData) error {
+	if d.Profiles == nil {
+		d.Profiles = []model.Profile{}
+	}
+	if d.Groups == nil {
+		d.Groups = []model.Group{}
+	}
+	if d.Results == nil {
+		d.Results = map[string]model.TestResult{}
+	}
 	// Validate selected profile & prune stale results
 	valid := map[string]bool{}
 	foundSel := false

@@ -48,11 +48,17 @@ func FindXrayBinary() (string, string, error) {
 	}
 	exe, err := os.Executable()
 	if err == nil {
+		if resolved, rErr := filepath.EvalSymlinks(exe); rErr == nil {
+			exe = resolved
+		}
 		exeDir := filepath.Dir(exe)
 		candidates := []string{
 			filepath.Join(exeDir, name),
 			filepath.Join(exeDir, "bin", name),
 			filepath.Join(exeDir, "..", "lib", "xenet", name),
+		}
+		if runtime.GOOS != "windows" {
+			candidates = append(candidates, filepath.Join("/opt/xenet", name))
 		}
 		for _, c := range candidates {
 			if st, err := os.Stat(c); err == nil && !st.IsDir() {
@@ -61,6 +67,9 @@ func FindXrayBinary() (string, string, error) {
 		}
 	}
 	if p, err := exec.LookPath(name); err == nil {
+		if resolved, rErr := filepath.EvalSymlinks(p); rErr == nil {
+			p = resolved
+		}
 		return p, filepath.Dir(p), nil
 	}
 	return "", "", errors.New("XRAY_NOT_FOUND")
@@ -166,7 +175,14 @@ func Start(p model.Profile, opts model.ConnectionOptions, enableTUN bool, dualSS
 	}
 	_ = tmp.Close()
 
+	if runtime.GOOS != "windows" {
+		if st, stErr := os.Stat(xrayBin); stErr == nil && st.Mode()&0o111 == 0 {
+			_ = os.Chmod(xrayBin, 0o755)
+		}
+	}
+
 	cmd := exec.Command(xrayBin, "run", "-c", tmp.Name())
+	cmd.Dir = assetDir
 	cmd.Env = append(os.Environ(), "XRAY_LOCATION_ASSET="+assetDir)
 	hideWindow(cmd)
 
@@ -193,8 +209,12 @@ func Start(p model.Profile, opts model.ConnectionOptions, enableTUN bool, dualSS
 		close(inst.done)
 	}()
 
-	// Wait up to 3 seconds for local HTTP inbound to start listening (or detect early crash).
-	deadline := time.Now().Add(3 * time.Second)
+	// Wait for local HTTP inbound to start listening (longer window for first-time Wintun/TUN creation).
+	waitDur := 4 * time.Second
+	if enableTUN {
+		waitDur = 8 * time.Second
+	}
+	deadline := time.Now().Add(waitDur)
 	for time.Now().Before(deadline) {
 		select {
 		case <-inst.done:

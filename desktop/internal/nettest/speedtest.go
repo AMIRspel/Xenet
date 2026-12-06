@@ -16,7 +16,7 @@ import (
 )
 
 // RunCloudflareSpeedTest benchmarks direct internet and (if connected) VPN throughput, ping, jitter, and ISP/IP.
-func RunCloudflareSpeedTest(ctx context.Context, vpnPort int, serverName string) model.SpeedReport {
+func RunCloudflareSpeedTest(ctx context.Context, vpnPort int, tunActive bool, serverName string) model.SpeedReport {
 	report := model.SpeedReport{
 		ServerName: serverName,
 		TestedAt:   time.Now().UnixMilli(),
@@ -25,8 +25,10 @@ func RunCloudflareSpeedTest(ctx context.Context, vpnPort int, serverName string)
 		v := runProbe(ctx, vpnPort, true)
 		report.VPN = &v
 	}
-	d := runProbe(ctx, 0, false)
-	report.Direct = &d
+	if !tunActive {
+		d := runProbe(ctx, 0, false)
+		report.Direct = &d
+	}
 
 	if report.VPN != nil {
 		if !report.VPN.OK {
@@ -35,6 +37,9 @@ func RunCloudflareSpeedTest(ctx context.Context, vpnPort int, serverName string)
 			report.Verdict = fmt.Sprintf("VPN: %.1f Mbps down · %.1f Mbps up · %d ms | Direct: %.1f Mbps · %d ms",
 				report.VPN.DownloadMbps, report.VPN.UploadMbps, report.VPN.PingMs,
 				report.Direct.DownloadMbps, report.Direct.PingMs)
+		} else if tunActive {
+			report.Verdict = fmt.Sprintf("VPN (TUN Mode): %.1f Mbps down · %.1f Mbps up · %d ms",
+				report.VPN.DownloadMbps, report.VPN.UploadMbps, report.VPN.PingMs)
 		} else {
 			report.Verdict = fmt.Sprintf("VPN connected: %.1f Mbps down · %.1f Mbps up · %d ms",
 				report.VPN.DownloadMbps, report.VPN.UploadMbps, report.VPN.PingMs)

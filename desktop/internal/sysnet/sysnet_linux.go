@@ -79,10 +79,16 @@ func GetTunStatus() model.TunStatus {
 		}
 	}
 	_, hasPkexec := exec.LookPath("pkexec")
+	detail := "TUN Mode needs one-time CAP_NET_ADMIN permission on the bundled Xray engine to create tun0."
+	if hasPkexec != nil {
+		if xrayBin, _, err := core.FindXrayBinary(); err == nil {
+			detail = fmt.Sprintf("Run once in terminal: sudo setcap cap_net_admin,cap_net_bind_service=+eip %q", xrayBin)
+		}
+	}
 	return model.TunStatus{
 		Ready:      false,
 		Platform:   "linux",
-		Detail:     "TUN Mode needs one-time CAP_NET_ADMIN permission on the bundled Xray engine to create tun0.",
+		Detail:     detail,
 		CanRequest: hasPkexec == nil,
 	}
 }

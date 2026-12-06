@@ -13,7 +13,7 @@
   "info": {
     "companyName": "Xenet",
     "productName": "Xenet",
-    "productVersion": "1.4.0",
+    "productVersion": "1.5.0",
     "copyright": "Copyright © Xenet Contributors",
     "comments": "Fast, minimalist VPN client powered by Universal Xray-core & Turbo SSH"
   }

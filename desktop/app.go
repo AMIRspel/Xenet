@@ -29,6 +29,8 @@ type App struct {
 	kind            string
 	activeID        string
 	activeName      string
+	connectedAt     int64
+	activeTun       bool
 	done            int
 	total           int
 	lastErr         string
@@ -37,6 +39,7 @@ type App struct {
 	proxyApplied    bool
 	taskCancel      context.CancelFunc
 	stopAutoSub     chan struct{}
+	shutdownOnce    sync.Once
 }
 
 func NewApp() *App {
@@ -57,8 +60,10 @@ func (a *App) startup(ctx context.Context) {
 }
 
 func (a *App) shutdown(ctx context.Context) {
-	close(a.stopAutoSub)
-	_ = a.Disconnect()
+	a.shutdownOnce.Do(func() {
+		close(a.stopAutoSub)
+		_ = a.Disconnect()
+	})
 }
 
 func (a *App) emit() {
@@ -75,6 +80,7 @@ func (a *App) GetSnapshot() model.AppSnapshot {
 	kind := a.kind
 	activeID := a.activeID
 	activeName := a.activeName
+	connectedAt := a.connectedAt
 	done := a.done
 	total := a.total
 	lastErr := a.lastErr
@@ -98,6 +104,7 @@ func (a *App) GetSnapshot() model.AppSnapshot {
 		Error:           lastErr,
 		HTTPPort:        httpPort,
 		SocksPort:       socksPort,
+		ConnectedAt:     connectedAt,
 		Tun:             sysnet.GetTunStatus(),
 		Data:            data,
 		UpdatingGroupID: updatingID,
@@ -321,7 +328,7 @@ func (a *App) fetchAndSaveGroup(id, name, rawURL string) (int, error) {
 	return len(rows), err
 }
 
-// SaveOptions persists updated connection & UI settings.
+// SaveOptions persists updated connection & UI settings and auto-applies live when connected.
 func (a *App) SaveOptions(opts model.ConnectionOptions) error {
 	if opts.Mode != "proxy" && opts.Mode != "tun" {
 		opts.Mode = "proxy"
@@ -332,12 +339,40 @@ func (a *App) SaveOptions(opts model.ConnectionOptions) error {
 	if opts.DNS == "" {
 		opts.DNS = "1.1.1.1"
 	}
+	prev := a.store.Load().Options
 	_, err := a.store.Update(func(d *model.StoreData) error {
 		d.Options = opts
 		return nil
 	})
 	a.emit()
-	return err
+	if err != nil {
+		return err
+	}
+	netChanged := prev.Mode != opts.Mode || prev.AdBlock != opts.AdBlock || prev.Fragment != opts.Fragment || prev.MTU != opts.MTU || prev.KeepAlive != opts.KeepAlive || prev.DNS != opts.DNS
+	a.mu.Lock()
+	wasConnected := a.state == "connected" && a.kind == "vpn"
+	a.mu.Unlock()
+	if netChanged && wasConnected {
+		go func() { _ = a.Connect() }()
+	}
+	return nil
+}
+
+// CopyProfileJSON returns the profile's private outbound JSON for clipboard export.
+func (a *App) CopyProfileJSON(id string) (string, error) {
+	d := a.store.Load()
+	for _, p := range d.Profiles {
+		if p.ID == id {
+			var outs any
+			_ = json.Unmarshal([]byte(p.Outbounds), &outs)
+			b, err := json.MarshalIndent(map[string]any{"name": p.Name, "outbounds": outs}, "", "  ")
+			if err != nil {
+				return "", err
+			}
+			return string(b), nil
+		}
+	}
+	return "", errors.New("NO_PROFILE")
 }
 
 // Connect starts the VPN/Proxy tunnel for the selected profile.
@@ -400,6 +435,8 @@ func (a *App) connectProfile(p model.Profile, opts model.ConnectionOptions) erro
 	a.mu.Lock()
 	a.engine = inst
 	a.proxyApplied = proxySet
+	a.activeTun = enableTUN
+	a.connectedAt = time.Now().UnixMilli()
 	a.state = "connected"
 	a.mu.Unlock()
 	a.emit()
@@ -448,6 +485,8 @@ func (a *App) Disconnect() error {
 	a.kind = ""
 	a.activeID = ""
 	a.activeName = ""
+	a.connectedAt = 0
+	a.activeTun = false
 	a.done = 0
 	a.total = 0
 	a.mu.Unlock()
@@ -634,15 +673,17 @@ func (a *App) runRealOrSmart(scope string, autoConnect bool) error {
 func (a *App) RunSpeedTest() model.SpeedReport {
 	a.mu.Lock()
 	vpnPort := 0
+	tunActive := false
 	serverName := ""
 	if a.state == "connected" && a.engine != nil {
 		vpnPort = a.engine.HTTPPort
+		tunActive = a.activeTun
 		serverName = a.activeName
 	}
 	a.mu.Unlock()
 	ctx, cancel := context.WithTimeout(context.Background(), 45*time.Second)
 	defer cancel()
-	return nettest.RunCloudflareSpeedTest(ctx, vpnPort, serverName)
+	return nettest.RunCloudflareSpeedTest(ctx, vpnPort, tunActive, serverName)
 }
 
 func (a *App) autoSubLoop() {

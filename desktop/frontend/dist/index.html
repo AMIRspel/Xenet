@@ -25,7 +25,7 @@
           <button type="button" class="mode-btn" id="mode-tun" data-mode="tun">TUN</button>
         </div>
         <button type="button" class="icon-btn" id="btn-settings" aria-label="Settings" title="Settings">
-          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <circle cx="12" cy="12" r="3"></circle>
             <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
           </svg>
@@ -36,22 +36,40 @@
     <main class="content" id="main-scroll">
       <section class="hero">
         <button type="button" class="power-btn" id="power-btn" aria-label="Connect VPN">
-          <svg class="power-ring" viewBox="0 0 240 240" aria-hidden="true">
-            <circle class="ring-track" cx="120" cy="120" r="108"></circle>
-            <circle class="ring-inner" cx="120" cy="120" r="96"></circle>
-            <circle class="ring-arc" cx="120" cy="120" r="108"></circle>
+          <svg class="power-ring" viewBox="0 0 256 256" aria-hidden="true">
+            <defs>
+              <radialGradient id="haloGrad" cx="50%" cy="50%" r="50%">
+                <stop offset="0%" stop-color="#40df94" stop-opacity="0" />
+                <stop offset="76%" stop-color="#40df94" stop-opacity="0.16" />
+                <stop offset="100%" stop-color="#40df94" stop-opacity="0" />
+              </radialGradient>
+            </defs>
+            <circle class="ring-halo" cx="128" cy="128" r="112" fill="url(#haloGrad)"></circle>
+            <circle class="ring-pulse" cx="128" cy="128" r="96"></circle>
+            <circle class="ring-track" cx="128" cy="128" r="118"></circle>
+            <circle class="ring-inner" cx="128" cy="128" r="104"></circle>
+            <g class="ring-ticks" id="ring-ticks"></g>
+            <g class="ring-spinner">
+              <circle class="ring-arc" cx="128" cy="128" r="118"></circle>
+              <circle class="ring-dot" cx="128" cy="10" r="3.6"></circle>
+            </g>
           </svg>
           <span class="power-disk">
-            <svg class="power-glyph" viewBox="0 0 24 24" width="38" height="38" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true">
+            <svg class="power-glyph" viewBox="0 0 24 24" width="38" height="38" fill="none" stroke="currentColor" stroke-width="2.35" stroke-linecap="round" aria-hidden="true">
               <path d="M18.36 6.64a9 9 0 1 1-12.73 0"></path>
-              <line x1="12" y1="2" x2="12" y2="12"></line>
+              <line x1="12" y1="2" x2="12" y2="11.5"></line>
             </svg>
             <span class="power-label" id="power-label">Connect</span>
           </span>
         </button>
+
         <h2 class="status-title" id="status-title">Ready to connect</h2>
-        <p class="status-sub" id="status-sub">Add a config or subscription to get started.</p>
-        <p class="active-label" id="active-label" hidden></p>
+        <p class="status-sub" id="status-sub">Add a config to get started.</p>
+        <div class="active-wrap" id="active-wrap" hidden>
+          <span class="active-dot"></span>
+          <span class="active-label" id="active-label"></span>
+          <span class="active-timer" id="active-timer">00:00</span>
+        </div>
       </section>
 
       <section class="servers-section">
@@ -64,17 +82,31 @@
 
     <footer class="dock">
       <button type="button" class="btn-solid full" id="btn-add">
-        <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-          <line x1="12" y1="5" x2="12" y2="19"></line>
-          <line x1="5" y1="12" x2="19" y2="12"></line>
+        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <rect x="3" y="4" width="18" height="6" rx="2"></rect>
+          <rect x="3" y="14" width="18" height="6" rx="2"></rect>
+          <circle cx="7" cy="7" r="1" fill="currentColor"></circle>
+          <circle cx="7" cy="17" r="1" fill="currentColor"></circle>
         </svg>
         <span>Add Config</span>
       </button>
       <nav class="contacts" aria-label="Community links">
-        <button type="button" class="contact-link" data-url="https://t.me/XenetVPN">Channel</button>
-        <button type="button" class="contact-link" data-url="https://t.me/XenetBot">Bot</button>
-        <button type="button" class="contact-link" data-url="https://t.me/XenetSup">Support</button>
-        <button type="button" class="contact-link" data-url="https://github.com/AMIRspel/Xenet">GitHub</button>
+        <button type="button" class="contact-link" data-url="https://t.me/XenetVPN">
+          <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 2L11 13"></path><path d="M22 2l-7 20-4-9-9-4 20-7z"></path></svg>
+          <span>Channel</span>
+        </button>
+        <button type="button" class="contact-link" data-url="https://t.me/XenetBot">
+          <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="8" width="16" height="12" rx="3"></rect><path d="M12 4v4"></path><circle cx="9" cy="14" r="1" fill="currentColor"></circle><circle cx="15" cy="14" r="1" fill="currentColor"></circle></svg>
+          <span>Bot</span>
+        </button>
+        <button type="button" class="contact-link" data-url="https://t.me/XenetSup">
+          <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"></path></svg>
+          <span>Support</span>
+        </button>
+        <button type="button" class="contact-link" data-url="https://github.com/AMIRspel/Xenet">
+          <svg viewBox="0 0 24 24" width="15" height="15" fill="currentColor" aria-hidden="true"><path d="M12 2C6.48 2 2 6.58 2 12.24c0 4.52 2.87 8.36 6.84 9.71.5.1.68-.22.68-.48 0-.24-.01-.87-.01-1.71-2.78.62-3.37-1.37-3.37-1.37-.46-1.18-1.11-1.5-1.11-1.5-.91-.64.07-.62.07-.62 1 .07 1.53 1.05 1.53 1.05.89 1.56 2.34 1.11 2.91.85.09-.66.35-1.11.63-1.37-2.22-.26-4.56-1.14-4.56-5.07 0-1.12.39-2.03 1.03-2.75-.1-.26-.45-1.3.1-2.71 0 0 .84-.28 2.75 1.05A9.36 9.36 0 0 1 12 6.84c.85 0 1.71.12 2.51.35 1.91-1.33 2.75-1.05 2.75-1.05.55 1.41.2 2.45.1 2.71.64.72 1.03 1.63 1.03 2.75 0 3.94-2.34 4.81-4.57 5.06.36.32.68.94.68 1.9 0 1.37-.01 2.48-.01 2.82 0 .27.18.59.69.48A10.26 10.26 0 0 0 22 12.24C22 6.58 17.52 2 12 2z"/></svg>
+          <span>GitHub</span>
+        </button>
       </nav>
     </footer>
   </div>
@@ -83,7 +115,9 @@
   <dialog id="dlg-tun" closedby="any" aria-labelledby="dlg-tun-title">
     <div class="dlg-head">
       <h1 id="dlg-tun-title">Enable TUN Mode?</h1>
-      <button type="button" class="icon-btn sm" data-close="dlg-tun" aria-label="Close">✕</button>
+      <button type="button" class="icon-btn sm" data-close="dlg-tun" aria-label="Close">
+        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+      </button>
     </div>
     <p class="dlg-copy" id="dlg-tun-detail">TUN Mode routes all apps and games through VPN. It requires one-time system permission.</p>
     <p class="dlg-note">System Proxy mode is always ready without elevated permissions.</p>
@@ -93,25 +127,44 @@
     </div>
   </dialog>
 
+  <!-- Confirmation Dialog -->
+  <dialog id="dlg-confirm" closedby="any" aria-labelledby="dlg-confirm-title">
+    <div class="dlg-head">
+      <h1 id="dlg-confirm-title">Confirm</h1>
+      <button type="button" class="icon-btn sm" data-close="dlg-confirm" aria-label="Close">
+        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+      </button>
+    </div>
+    <p class="dlg-copy" id="dlg-confirm-copy"></p>
+    <div class="dlg-actions">
+      <button type="button" class="btn-outline full" data-close="dlg-confirm" autofocus>Cancel</button>
+      <button type="button" class="btn-solid full" id="btn-confirm-yes">Delete</button>
+    </div>
+  </dialog>
+
   <!-- Add Config Menu Dialog -->
   <dialog id="dlg-add" closedby="any" aria-labelledby="dlg-add-title">
     <div class="dlg-head">
       <h1 id="dlg-add-title">Add Config</h1>
-      <button type="button" class="icon-btn sm" data-close="dlg-add" aria-label="Close">✕</button>
+      <button type="button" class="icon-btn sm" data-close="dlg-add" aria-label="Close">
+        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+      </button>
     </div>
     <div class="dlg-actions col">
       <button type="button" class="btn-solid full" id="btn-paste-clip" autofocus>Paste from clipboard</button>
-      <button type="button" class="btn-outline full" id="btn-open-import">Enter config link / JSON</button>
+      <button type="button" class="btn-outline full" id="btn-open-import">Enter a config link or JSON</button>
       <button type="button" class="btn-outline full" id="btn-open-ssh">Add SSH server</button>
-      <button type="button" class="btn-outline full" id="btn-open-sub">Add subscription link</button>
+      <button type="button" class="btn-outline full" id="btn-open-sub">Add subscription</button>
     </div>
   </dialog>
 
   <!-- Import Config Dialog -->
   <dialog id="dlg-import" closedby="any" aria-labelledby="dlg-import-title">
     <div class="dlg-head">
-      <h1 id="dlg-import-title">Import Config</h1>
-      <button type="button" class="icon-btn sm" data-close="dlg-import" aria-label="Close">✕</button>
+      <h1 id="dlg-import-title">Add Config</h1>
+      <button type="button" class="icon-btn sm" data-close="dlg-import" aria-label="Close">
+        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+      </button>
     </div>
     <label class="field-label" for="import-text">VLESS, VMess, Trojan, SS, SSH, npvt-ssh:// or JSON</label>
     <textarea id="import-text" class="field multi" rows="5" placeholder="Paste config link(s) or outbound JSON..." autofocus></textarea>
@@ -124,14 +177,16 @@
   <dialog id="dlg-sub" closedby="any" aria-labelledby="dlg-sub-title">
     <div class="dlg-head">
       <h1 id="dlg-sub-title">Add Subscription</h1>
-      <button type="button" class="icon-btn sm" data-close="dlg-sub" aria-label="Close">✕</button>
+      <button type="button" class="icon-btn sm" data-close="dlg-sub" aria-label="Close">
+        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+      </button>
     </div>
-    <label class="field-label" for="sub-name">Name</label>
+    <label class="field-label" for="sub-name">Subscription name</label>
     <input id="sub-name" class="field" type="text" placeholder="My Subscription" autofocus />
     <label class="field-label" for="sub-url">Subscription URL</label>
     <input id="sub-url" class="field" type="url" placeholder="https://..." />
     <div class="dlg-actions">
-      <button type="button" class="btn-solid full" id="btn-save-sub">Fetch &amp; Save</button>
+      <button type="button" class="btn-solid full" id="btn-save-sub">Add subscription</button>
     </div>
   </dialog>
 
@@ -139,7 +194,9 @@
   <dialog id="dlg-ssh" closedby="any" aria-labelledby="dlg-ssh-title">
     <div class="dlg-head">
       <h1 id="dlg-ssh-title">Add SSH Server</h1>
-      <button type="button" class="icon-btn sm" data-close="dlg-ssh" aria-label="Close">✕</button>
+      <button type="button" class="icon-btn sm" data-close="dlg-ssh" aria-label="Close">
+        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+      </button>
     </div>
     <input type="hidden" id="ssh-id" />
     <label class="field-label" for="ssh-name">Server name (optional)</label>
@@ -175,9 +232,11 @@
   <dialog id="dlg-test" closedby="any" aria-labelledby="dlg-test-title">
     <div class="dlg-head">
       <h1 id="dlg-test-title">Connection Tests</h1>
-      <button type="button" class="icon-btn sm" data-close="dlg-test" aria-label="Close">✕</button>
+      <button type="button" class="icon-btn sm" data-close="dlg-test" aria-label="Close">
+        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+      </button>
     </div>
-    <p class="dlg-copy">Ping measures real HTTP proxy delay through Xray/SSH. Real Test checks both real delay and download speed.</p>
+    <p class="dlg-copy">Real Ping measures actual HTTP proxy delay through Xray/SSH. Real Test measures both real latency and download speed.</p>
     <div class="dlg-actions col">
       <button type="button" class="btn-outline full" id="btn-run-ping" autofocus>Real Ping (5× Parallel)</button>
       <button type="button" class="btn-solid full" id="btn-run-real">Real Speed Test</button>
@@ -188,7 +247,9 @@
   <dialog id="dlg-settings" closedby="any" aria-labelledby="dlg-settings-title">
     <div class="dlg-head">
       <h1 id="dlg-settings-title">Settings</h1>
-      <button type="button" class="icon-btn sm" data-close="dlg-settings" aria-label="Close">✕</button>
+      <button type="button" class="icon-btn sm" data-close="dlg-settings" aria-label="Close">
+        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+      </button>
     </div>
 
     <div class="set-label">APPEARANCE</div>
@@ -200,6 +261,9 @@
 
     <div class="set-label">TOOLS &amp; CONNECTION</div>
     <button type="button" class="set-card" id="btn-open-speedtest">
+      <span class="set-ic">
+        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 14l4-4"/><path d="M3.34 19a10 10 0 1 1 17.32 0"/></svg>
+      </span>
       <div class="set-card-text">
         <strong>Internet &amp; VPN Speed Test</strong>
         <span>Cloudflare ping, jitter, download &amp; upload</span>
@@ -208,6 +272,9 @@
     </button>
 
     <button type="button" class="set-card" id="btn-toggle-antidpi">
+      <span class="set-ic">
+        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
+      </span>
       <div class="set-card-text">
         <strong>Iran / Anti-DPI Mode</strong>
         <span id="sub-antidpi">MTU 1280 · TLS Hello Fragment · Keep-Alive</span>
@@ -216,6 +283,9 @@
     </button>
 
     <button type="button" class="set-card" id="btn-toggle-adblock">
+      <span class="set-ic">
+        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+      </span>
       <div class="set-card-text">
         <strong>Ad Blocker (3-Layer)</strong>
         <span>Blocks web, app &amp; tracker ads + AdGuard DNS</span>
@@ -224,6 +294,9 @@
     </button>
 
     <button type="button" class="set-card" id="btn-settings-tun">
+      <span class="set-ic">
+        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+      </span>
       <div class="set-card-text">
         <strong>TUN Mode Permission</strong>
         <span id="sub-tun-status">Checking OS permission...</span>
@@ -255,14 +328,16 @@
       </div>
     </div>
 
-    <p class="version-foot">Xenet Desktop v1.3 · Universal Xray-core + Turbo SSH</p>
+    <p class="version-foot">Xenet Desktop v1.5 · Universal Xray-core + Turbo SSH</p>
   </dialog>
 
   <!-- Cloudflare Speed Test Dialog -->
   <dialog id="dlg-speed" closedby="any" aria-labelledby="dlg-speed-title">
     <div class="dlg-head">
       <h1 id="dlg-speed-title">Cloudflare Speed Test</h1>
-      <button type="button" class="icon-btn sm" data-close="dlg-speed" aria-label="Close">✕</button>
+      <button type="button" class="icon-btn sm" data-close="dlg-speed" aria-label="Close">
+        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+      </button>
     </div>
     <div class="gauge-wrap">
       <svg class="gauge-svg" viewBox="0 0 200 130" aria-hidden="true">

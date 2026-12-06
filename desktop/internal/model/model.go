@@ -95,6 +95,7 @@ type AppSnapshot struct {
 	Error           string                `json:"error"`
 	HTTPPort        int                   `json:"httpPort"`
 	SocksPort       int                   `json:"socksPort"`
+	ConnectedAt     int64                 `json:"connectedAt"`
 	Tun             TunStatus             `json:"tun"`
 	Data            StoreData             `json:"data"`
 	UpdatingGroupID string                `json:"updatingGroupId"`

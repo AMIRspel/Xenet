@@ -8,6 +8,39 @@
   let lastSpeedReport = null;
   let toastTimer = null;
   let tunPrompted = false;
+  let confirmAction = null;
+
+  const ICONS = {
+    chev: '<svg class="group-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>',
+    bolt: '<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>',
+    refresh: '<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>',
+    speed: '<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M12 14l4-4"/><path d="M3.34 19a10 10 0 1 1 17.32 0"/></svg>',
+    trash: '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/></svg>',
+    edit: '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>',
+    copy: '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>',
+    check: '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>',
+    server: '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="6" rx="2"/><rect x="3" y="14" width="18" height="6" rx="2"/></svg>',
+  };
+
+  // Build 60 radial precision ticks around the Power button ring (exact Android Xenet look)
+  (function buildTicks() {
+    const g = $('ring-ticks');
+    if (!g) return;
+    const ns = 'http://www.w3.org/2000/svg';
+    for (let i = 0; i < 60; i++) {
+      const a = (i * 6 - 90) * Math.PI / 180;
+      const major = i % 5 === 0;
+      const r1 = major ? 110 : 112;
+      const r2 = 114.5;
+      const line = document.createElementNS(ns, 'line');
+      line.setAttribute('x1', (128 + r1 * Math.cos(a)).toFixed(2));
+      line.setAttribute('y1', (128 + r1 * Math.sin(a)).toFixed(2));
+      line.setAttribute('x2', (128 + r2 * Math.cos(a)).toFixed(2));
+      line.setAttribute('y2', (128 + r2 * Math.sin(a)).toFixed(2));
+      if (major) line.setAttribute('class', 'major');
+      g.appendChild(line);
+    }
+  })();
 
   // Fallback for <dialog closedby="any"> on WebKitGTK
   if (!('closedBy' in HTMLDialogElement.prototype)) {
@@ -27,6 +60,21 @@
       const d = $(btn.dataset.close);
       if (d && d.open) d.close();
     });
+  });
+
+  function openConfirm(title, copy, label, onYes) {
+    $('dlg-confirm-title').textContent = title;
+    $('dlg-confirm-copy').textContent = copy;
+    $('btn-confirm-yes').textContent = label || 'Delete';
+    confirmAction = onYes;
+    $('dlg-confirm').showModal();
+  }
+
+  $('btn-confirm-yes').addEventListener('click', () => {
+    $('dlg-confirm').close();
+    const fn = confirmAction;
+    confirmAction = null;
+    if (fn) fn();
   });
 
   function showToast(msg) {
@@ -52,6 +100,21 @@
     });
   }
 
+  function formatDuration(ms) {
+    const s = Math.max(0, Math.floor(ms / 1000));
+    const h = Math.floor(s / 3600);
+    const m = Math.floor((s % 3600) / 60);
+    const sec = s % 60;
+    const pad = (n) => String(n).padStart(2, '0');
+    return h > 0 ? `${pad(h)}:${pad(m)}:${pad(sec)}` : `${pad(m)}:${pad(sec)}`;
+  }
+
+  setInterval(() => {
+    if (snap && snap.state === 'connected' && snap.connectedAt > 0) {
+      $('active-timer').textContent = formatDuration(Date.now() - snap.connectedAt);
+    }
+  }, 1000);
+
   function qualityLabel(res) {
     if (!res) return null;
     if (res.error) return { text: res.error, cls: 'bad' };
@@ -66,14 +129,6 @@
     return null;
   }
 
-  function sortProfiles(list, results) {
-    return [...list].sort((a, b) => {
-      const ra = results[a.id], rb = results[b.id];
-      const sa = scoreResult(ra), sb = scoreResult(rb);
-      return sb - sa;
-    });
-  }
-
   function scoreResult(r) {
     if (!r) return -1;
     if (r.error) return -2;
@@ -82,18 +137,23 @@
     return -1;
   }
 
+  function sortProfiles(list, results) {
+    return [...list].sort((a, b) => scoreResult(results[b.id]) - scoreResult(results[a.id]));
+  }
+
   function render() {
     if (!snap) return;
-    const { state, kind, activeName, done, total, error, tun, data, updatingGroupId } = snap;
-    const opts = data.options || {};
+    const { state, kind, activeName, done, total, error, tun, data, updatingGroupId, connectedAt } = snap;
+    const opts = (data && data.options) || {};
+    const profiles = (data && data.profiles) || [];
+    const groups = (data && data.groups) || [];
+    const results = (data && data.results) || {};
     applyTheme(opts.theme || 'system');
 
-    // Mode pill
     $('mode-proxy').classList.toggle('active', opts.mode !== 'tun');
     $('mode-tun').classList.toggle('active', opts.mode === 'tun');
     $('mode-tun').classList.toggle('tun-ready', !!(tun && tun.ready));
 
-    // Power button & status
     const pBtn = $('power-btn');
     const busy = state !== 'idle';
     const connected = state === 'connected';
@@ -103,15 +163,15 @@
     $('power-label').textContent = connected ? 'Stop' : state === 'stopping' ? 'Stopping' : busy ? 'Cancel' : 'Connect';
 
     let title = 'Ready to connect';
-    let sub = data.profiles.length ? 'Select a server, then click Connect.' : 'Add a config or subscription to get started.';
+    let sub = profiles.length ? 'Select a server, then click Connect.' : 'Add a config to get started.';
     if (connected) {
-      title = opts.mode === 'tun' ? 'Connected (TUN VPN)' : `Connected (Proxy :${snap.httpPort})`;
-      sub = 'Click the button to disconnect.';
+      title = "You're connected";
+      sub = opts.mode === 'tun' ? 'Full-device TUN VPN active · click to disconnect.' : `System Proxy active (:${snap.httpPort}) · click to disconnect.`;
     } else if (state === 'starting') {
       title = kind === 'smart' ? 'Finding fastest server…' : 'Connecting…';
       sub = 'Click again to cancel.';
     } else if (state === 'testing') {
-      title = kind === 'smart' ? 'Smart Auto-Connect…' : 'Testing servers…';
+      title = kind === 'smart' ? 'Smart Auto-Connect…' : 'Testing your servers';
       sub = `${done} of ${total} checked · click to stop`;
     } else if (state === 'stopping') {
       title = 'Stopping…';
@@ -122,15 +182,16 @@
     }
     $('status-title').textContent = title;
     $('status-sub').textContent = sub;
-    const act = $('active-label');
+
+    const actWrap = $('active-wrap');
     if (connected && activeName) {
-      act.textContent = `Active: ${activeName}`;
-      act.hidden = false;
+      $('active-label').textContent = activeName;
+      $('active-timer').textContent = connectedAt > 0 ? formatDuration(Date.now() - connectedAt) : '00:00';
+      actWrap.hidden = false;
     } else {
-      act.hidden = true;
+      actWrap.hidden = true;
     }
 
-    // Settings state sync
     const antiDpiOn = opts.fragment === 'tlshello' && opts.mtu === 1280 && opts.keepAlive === 'on';
     $('btn-toggle-antidpi').classList.toggle('on', antiDpiOn);
     $('badge-antidpi').textContent = antiDpiOn ? 'ON' : 'OFF';
@@ -142,12 +203,8 @@
     $('opt-autoupdate').value = String(opts.subAutoUpdateHours ?? 8);
     $('opt-dns').value = opts.dns || '1.1.1.1';
 
-    // Groups & servers
     const container = $('groups-container');
     container.innerHTML = '';
-    const profiles = data.profiles || [];
-    const groups = data.groups || [];
-    const results = data.results || {};
     $('servers-heading').hidden = profiles.length === 0;
 
     const manual = profiles.filter((p) => !p.group);
@@ -160,72 +217,83 @@
     if (sections.length === 0) {
       const empty = document.createElement('div');
       empty.className = 'empty-card';
-      empty.innerHTML = '<strong>Your first connection</strong><span>Click here or Add Config to paste a VLESS, VMess, Trojan, SSH, or Subscription link.</span>';
+      empty.innerHTML = '<strong>Your first connection</strong><span>Add a VLESS, VMess, Trojan, SSH, npvt-ssh://, or subscription link to get started.</span>';
       empty.addEventListener('click', () => $('dlg-add').showModal());
       container.appendChild(empty);
       return;
     }
 
     for (const sec of sections) {
-      const card = document.createElement('div');
-      card.className = 'group-card';
-
       const isCollapsed = collapsed.has(sec.id);
+      const card = document.createElement('div');
+      card.className = 'group-card' + (isCollapsed ? '' : ' open');
+
       const head = document.createElement('div');
       head.className = 'group-head';
-      const upd = updatingGroupId === sec.id ? 'Updating…' : `${sec.items.length} servers`;
-      head.innerHTML = `<div><div class="group-title">${esc(sec.name)}</div><div class="group-sub">${upd}</div></div><span class="pill">${isCollapsed ? 'Show' : 'Hide'}</span>`;
-      head.addEventListener('click', () => {
+      const upd = updatingGroupId === sec.id ? 'Updating servers…' : `${sec.items.length} servers`;
+      head.innerHTML = `${ICONS.chev}<div class="group-meta"><div class="group-title">${esc(sec.name)}</div><div class="group-sub">${upd}</div></div>`;
+      const toggleCollapse = () => {
         if (collapsed.has(sec.id)) collapsed.delete(sec.id); else collapsed.add(sec.id);
         render();
-      });
+      };
+      head.addEventListener('click', toggleCollapse);
       card.appendChild(head);
 
       const tools = document.createElement('div');
       tools.className = 'group-tools';
+      const cap = document.createElement('span');
+      cap.className = 'group-caption';
+      cap.textContent = isCollapsed ? 'Show servers' : 'Hide servers';
+      cap.addEventListener('click', toggleCollapse);
+      tools.appendChild(cap);
+
+      const rowTools = document.createElement('div');
+      rowTools.className = 'tool-row';
 
       const bolt = document.createElement('button');
       bolt.type = 'button';
-      bolt.className = 'tool-btn bolt';
-      bolt.textContent = '⚡ Fastest';
+      bolt.className = 'tool-ic bolt';
       bolt.title = 'Smart Auto-Connect to fastest server';
+      bolt.innerHTML = ICONS.bolt;
       bolt.addEventListener('click', () => callSafe(() => api().SmartConnect(sec.id)));
-      tools.appendChild(bolt);
+      rowTools.appendChild(bolt);
 
       if (sec.group) {
         const ref = document.createElement('button');
         ref.type = 'button';
-        ref.className = 'tool-btn';
-        ref.textContent = '↻ Update';
+        ref.className = 'tool-ic';
+        ref.title = 'Update subscription';
+        ref.innerHTML = ICONS.refresh;
         ref.addEventListener('click', async () => {
           try {
             const n = await api().RefreshSubscription(sec.id);
             showToast(`Updated ${n} servers.`);
           } catch (e) { showToast(friendlyError(String(e))); }
         });
-        tools.appendChild(ref);
+        rowTools.appendChild(ref);
       }
 
       const tst = document.createElement('button');
       tst.type = 'button';
-      tst.className = 'tool-btn';
-      tst.textContent = 'Test';
-      tst.addEventListener('click', () => {
-        testScope = sec.id;
-        $('dlg-test').showModal();
-      });
-      tools.appendChild(tst);
+      tst.className = 'tool-ic';
+      tst.title = 'Test servers';
+      tst.innerHTML = ICONS.speed;
+      tst.addEventListener('click', () => { testScope = sec.id; $('dlg-test').showModal(); });
+      rowTools.appendChild(tst);
 
       const del = document.createElement('button');
       del.type = 'button';
-      del.className = 'tool-btn';
-      del.textContent = 'Delete';
+      del.className = 'tool-ic';
+      del.title = 'Delete group';
+      del.innerHTML = ICONS.trash;
       del.addEventListener('click', () => {
-        if (confirm(`Delete "${sec.name}" and all its servers?`)) {
+        openConfirm('Delete group?', `Remove "${sec.name}" and all ${sec.items.length} servers? This cannot be undone.`, 'Delete', () => {
           callSafe(() => api().DeleteGroup(sec.id));
-        }
+        });
       });
-      tools.appendChild(del);
+      rowTools.appendChild(del);
+
+      tools.appendChild(rowTools);
       card.appendChild(tools);
 
       if (!isCollapsed && sec.items.length) {
@@ -238,7 +306,7 @@
           const q = qualityLabel(results[p.id]);
           const qHtml = q ? `<span class="pill ${q.cls}">${esc(q.text)}</span>` : '';
           row.innerHTML = `
-            <span class="server-mark">${sel ? '✓' : '•'}</span>
+            <span class="server-mark">${sel ? ICONS.check : ICONS.server}</span>
             <div class="server-info">
               <div class="server-name">${esc(p.name)}</div>
               <div class="server-meta">
@@ -257,18 +325,35 @@
             ed.type = 'button';
             ed.className = 'row-act';
             ed.title = 'Edit SSH server';
-            ed.textContent = '✎';
+            ed.innerHTML = ICONS.edit;
             ed.addEventListener('click', (e) => { e.stopPropagation(); openEditSSH(p); });
             acts.appendChild(ed);
+          } else {
+            const cp = document.createElement('button');
+            cp.type = 'button';
+            cp.className = 'row-act';
+            cp.title = 'Copy config JSON';
+            cp.innerHTML = ICONS.copy;
+            cp.addEventListener('click', async (e) => {
+              e.stopPropagation();
+              try {
+                const raw = await api().CopyProfileJSON(p.id);
+                await navigator.clipboard.writeText(raw);
+                showToast('Config JSON copied.');
+              } catch (_) { showToast('Could not copy config.'); }
+            });
+            acts.appendChild(cp);
           }
           const rm = document.createElement('button');
           rm.type = 'button';
           rm.className = 'row-act';
           rm.title = 'Delete server';
-          rm.textContent = '✕';
+          rm.innerHTML = ICONS.trash;
           rm.addEventListener('click', (e) => {
             e.stopPropagation();
-            callSafe(() => api().DeleteProfile(p.id));
+            openConfirm('Delete server?', `Remove "${p.name}"?`, 'Delete', () => {
+              callSafe(() => api().DeleteProfile(p.id));
+            });
           });
           acts.appendChild(rm);
           listEl.appendChild(row);
@@ -298,11 +383,7 @@
   }
 
   async function callSafe(fn) {
-    try {
-      await fn();
-    } catch (e) {
-      showToast(friendlyError(String(e)));
-    }
+    try { await fn(); } catch (e) { showToast(friendlyError(String(e))); }
   }
 
   async function requestTunFlow() {
@@ -339,12 +420,11 @@
     $('dlg-ssh').showModal();
   }
 
-  // Event wiring
   $('power-btn').addEventListener('click', () => {
     if (!snap) return;
     if (snap.state !== 'idle') {
       callSafe(() => api().Disconnect());
-    } else if (!snap.data.profiles.length) {
+    } else if (!(snap.data && snap.data.profiles && snap.data.profiles.length)) {
       $('dlg-add').showModal();
     } else {
       callSafe(async () => {
@@ -364,8 +444,7 @@
 
   $('mode-proxy').addEventListener('click', () => {
     if (!snap) return;
-    const opts = { ...snap.data.options, mode: 'proxy' };
-    callSafe(() => api().SaveOptions(opts));
+    callSafe(() => api().SaveOptions({ ...snap.data.options, mode: 'proxy' }));
   });
 
   $('mode-tun').addEventListener('click', () => {
@@ -375,17 +454,13 @@
       $('dlg-tun').showModal();
       return;
     }
-    const opts = { ...snap.data.options, mode: 'tun' };
-    callSafe(() => api().SaveOptions(opts));
+    callSafe(() => api().SaveOptions({ ...snap.data.options, mode: 'tun' }));
   });
 
   $('btn-grant-tun').addEventListener('click', requestTunFlow);
   $('btn-settings-tun').addEventListener('click', () => {
-    if (snap && snap.tun && snap.tun.ready) {
-      showToast('TUN Mode permission is already active.');
-    } else {
-      requestTunFlow();
-    }
+    if (snap && snap.tun && snap.tun.ready) showToast('TUN Mode permission is already active.');
+    else requestTunFlow();
   });
 
   $('btn-settings').addEventListener('click', () => $('dlg-settings').showModal());
@@ -477,26 +552,20 @@
 
   $('btn-toggle-adblock').addEventListener('click', () => {
     if (!snap) return;
-    const opts = { ...snap.data.options, adBlock: !snap.data.options.adBlock };
-    callSafe(() => api().SaveOptions(opts));
+    callSafe(() => api().SaveOptions({ ...snap.data.options, adBlock: !snap.data.options.adBlock }));
   });
 
   $('opt-autoupdate').addEventListener('change', () => {
     if (!snap) return;
-    const opts = { ...snap.data.options, subAutoUpdateHours: parseInt($('opt-autoupdate').value, 10) || 0 };
-    callSafe(() => api().SaveOptions(opts));
+    callSafe(() => api().SaveOptions({ ...snap.data.options, subAutoUpdateHours: parseInt($('opt-autoupdate').value, 10) || 0 }));
   });
 
   $('opt-dns').addEventListener('change', () => {
     if (!snap) return;
-    const opts = { ...snap.data.options, dns: $('opt-dns').value };
-    callSafe(() => api().SaveOptions(opts));
+    callSafe(() => api().SaveOptions({ ...snap.data.options, dns: $('opt-dns').value }));
   });
 
-  $('btn-open-speedtest').addEventListener('click', () => {
-    $('dlg-settings').close();
-    $('dlg-speed').showModal();
-  });
+  $('btn-open-speedtest').addEventListener('click', () => { $('dlg-settings').close(); $('dlg-speed').showModal(); });
 
   $('btn-start-speed').addEventListener('click', async () => {
     const btn = $('btn-start-speed');
@@ -512,8 +581,7 @@
       const primary = rep.vpn && rep.vpn.ok ? rep.vpn : rep.direct;
       const mbps = primary && primary.downloadMbps > 0 ? primary.downloadMbps : 0;
       $('speed-val').textContent = mbps.toFixed(1);
-      const frac = Math.min(1, mbps / 100);
-      $('gauge-fill').style.strokeDashoffset = String(Math.round(245 * (1 - frac)));
+      $('gauge-fill').style.strokeDashoffset = String(Math.round(245 * (1 - Math.min(1, mbps / 100))));
       $('speed-verdict').textContent = rep.verdict;
       const cards = $('speed-cards');
       const addCard = (title, p) => {
@@ -556,23 +624,17 @@
   });
 
   async function init() {
-    if (!api()) {
-      setTimeout(init, 100);
-      return;
-    }
+    if (!api()) { setTimeout(init, 100); return; }
     if (window.runtime && window.runtime.EventsOn) {
       window.runtime.EventsOn('state', (s) => { snap = s; render(); });
     }
     snap = await api().GetSnapshot();
     render();
 
-    // Prompt for TUN permissions on launch when not yet granted
     if (!tunPrompted && snap.tun && !snap.tun.ready && snap.tun.canRequest) {
       tunPrompted = true;
       $('dlg-tun-detail').textContent = snap.tun.detail;
-      setTimeout(() => {
-        if (!$('dlg-tun').open) $('dlg-tun').showModal();
-      }, 350);
+      setTimeout(() => { if (!$('dlg-tun').open) $('dlg-tun').showModal(); }, 350);
     }
   }
 
