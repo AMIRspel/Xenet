@@ -21,11 +21,14 @@ Manage subscriptions, import Xray & NPV Tunnel (`npvt-ssh://`) configs, run real
 
 Get the latest signed release APK from **[GitHub Releases](https://github.com/AMIRspel/Xenet/releases/latest)**:
 
-| APK | Recommended For |
+| APK / Package | Recommended For |
 | --- | --- |
-| **`Xenet-*-universal.apk`** | **Recommended** — works on all Android phones and tablets |
-| **`Xenet-*-arm64-v8a.apk`** | Modern 64-bit ARM devices (smaller download) |
-| **`Xenet-*-armeabi-v7a.apk`** | Older 32-bit ARM devices |
+| **`Xenet-*-universal.apk`** | **Android (Recommended)** — works on all Android 7.0+ phones and tablets |
+| **`Xenet-*-arm64-v8a.apk`** | Android 64-bit ARM devices (smaller download) |
+| **`Xenet-*-armeabi-v7a.apk`** | Older 32-bit ARM Android devices |
+| **`Xenet-*-windows-amd64.zip`** | **Windows 10 / 11 (64-bit)** — portable package with Universal Xray-core & Wintun |
+| **`Xenet-*-linux-amd64.deb`** | **Ubuntu / Debian (64-bit)** — native `.deb` installer |
+| **`Xenet-*-linux-amd64.tar.gz`** | **Linux (64-bit)** — portable archive for any distro |
 
 > **Seamless Updates:** All releases from `v1.1` onward are signed with a permanent release certificate so future updates install directly over the previous version without uninstalling. Verify downloads using `SHA256SUMS.txt`.
 

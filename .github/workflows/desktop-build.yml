@@ -1,0 +1,188 @@
+name: Desktop CI & Build (Windows & Linux)
+
+on:
+  push:
+    branches: [ main ]
+    paths:
+      - 'desktop/**'
+      - '.github/workflows/desktop-build.yml'
+    tags: [ 'v*' ]
+  pull_request:
+    branches: [ main ]
+    paths:
+      - 'desktop/**'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-linux:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install GTK3 & WebKitGTK 4.1
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libgtk-3-dev libwebkit2gtk-4.1-dev pkg-config unzip curl
+
+      - name: Set up Go
+        uses: actions/setup-go@v5
+        with:
+          go-version: '1.22'
+
+      - name: Install Wails CLI
+        run: go install github.com/wailsapp/wails/v2/cmd/wails@v2.9.2
+
+      - name: Tidy & Run Go Unit Tests
+        working-directory: desktop
+        run: |
+          go mod tidy
+          go test -v ./...
+
+      - name: Build Xenet Linux binary
+        working-directory: desktop
+        run: |
+          export PATH="$HOME/go/bin:$PATH"
+          wails build -tags webkit2_41 -clean -o Xenet
+
+      - name: Bundle Universal Xray-core v26.6.27 & Package (.tar.gz + .deb)
+        run: |
+          VER="${GITHUB_REF_NAME#v}"
+          if [[ "${GITHUB_REF_TYPE}" != "tag" ]]; then VER="dev"; fi
+          mkdir -p dist/linux-pkg dist/out
+
+          curl -fSL --retry 3 -o /tmp/xray-linux.zip \
+            "https://github.com/XTLS/Xray-core/releases/download/v26.6.27/Xray-linux-64.zip"
+          unzip -o /tmp/xray-linux.zip xray geoip.dat geosite.dat -d dist/linux-pkg/
+          chmod +x dist/linux-pkg/xray
+
+          cp desktop/build/bin/Xenet dist/linux-pkg/Xenet
+          chmod +x dist/linux-pkg/Xenet
+
+          # Portable .tar.gz
+          tar -czf "dist/out/Xenet-${VER}-linux-amd64.tar.gz" -C dist/linux-pkg .
+
+          # Debian / Ubuntu .deb package
+          DEB_VER="${VER}"
+          if [[ "$DEB_VER" == "dev" ]]; then DEB_VER="0.0.1"; fi
+          mkdir -p dist/deb/DEBIAN dist/deb/opt/xenet dist/deb/usr/bin dist/deb/usr/share/applications
+          cp dist/linux-pkg/* dist/deb/opt/xenet/
+          ln -sf /opt/xenet/Xenet dist/deb/usr/bin/xenet
+          cat > dist/deb/DEBIAN/control <<EOF
+          Package: xenet
+          Version: ${DEB_VER}
+          Section: net
+          Priority: optional
+          Architecture: amd64
+          Depends: libgtk-3-0, libwebkit2gtk-4.1-0, libcap2-bin
+          Maintainer: Xenet <support@xenet.app>
+          Description: Fast, minimalist VPN client powered by Universal Xray-core & Turbo SSH
+          EOF
+          cat > dist/deb/usr/share/applications/xenet.desktop <<EOF
+          [Desktop Entry]
+          Name=Xenet
+          Comment=Fast, minimalist VPN client (Xray + SSH)
+          Exec=/opt/xenet/Xenet
+          Terminal=false
+          Type=Application
+          Categories=Network;
+          EOF
+          dpkg-deb --build dist/deb "dist/out/Xenet-${VER}-linux-amd64.deb"
+          ls -lh dist/out/
+
+      - name: Upload Linux packages
+        uses: actions/upload-artifact@v4
+        with:
+          name: Xenet-linux
+          path: dist/out/*
+          if-no-files-found: error
+
+  build-windows:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Go
+        uses: actions/setup-go@v5
+        with:
+          go-version: '1.22'
+
+      - name: Install Wails CLI
+        run: go install github.com/wailsapp/wails/v2/cmd/wails@v2.9.2
+
+      - name: Tidy & Run Go Unit Tests
+        working-directory: desktop
+        shell: pwsh
+        run: |
+          go mod tidy
+          go test -v ./...
+
+      - name: Build Xenet Windows binary
+        working-directory: desktop
+        shell: pwsh
+        run: |
+          $env:Path = "$env:USERPROFILE\go\bin;" + $env:Path
+          wails build -clean -o Xenet.exe
+
+      - name: Bundle Universal Xray-core v26.6.27 + Wintun & Package (.zip)
+        shell: pwsh
+        run: |
+          $ver = "${{ github.ref_name }}" -replace '^v',''
+          if ("${{ github.ref_type }}" -ne "tag") { $ver = "dev" }
+          New-Item -ItemType Directory -Force -Path dist\win-pkg, dist\out | Out-Null
+
+          curl.exe -fSL --retry 3 -o "$env:TEMP\xray-win.zip" `
+            "https://github.com/XTLS/Xray-core/releases/download/v26.6.27/Xray-windows-64.zip"
+          Expand-Archive -Path "$env:TEMP\xray-win.zip" -DestinationPath "$env:TEMP\xray-win" -Force
+          Copy-Item "$env:TEMP\xray-win\xray.exe", "$env:TEMP\xray-win\geoip.dat", "$env:TEMP\xray-win\geosite.dat" dist\win-pkg\
+
+          curl.exe -fSL --retry 3 -o "$env:TEMP\wintun.zip" `
+            "https://www.wintun.net/builds/wintun-0.14.1.zip"
+          Expand-Archive -Path "$env:TEMP\wintun.zip" -DestinationPath "$env:TEMP\wintun" -Force
+          Copy-Item "$env:TEMP\wintun\wintun\bin\amd64\wintun.dll" dist\win-pkg\
+
+          Copy-Item desktop\build\bin\Xenet.exe dist\win-pkg\Xenet.exe
+          Compress-Archive -Path dist\win-pkg\* -DestinationPath "dist\out\Xenet-$ver-windows-amd64.zip" -Force
+          Get-ChildItem dist\out\
+
+      - name: Upload Windows package
+        uses: actions/upload-artifact@v4
+        with:
+          name: Xenet-windows
+          path: dist/out/*
+          if-no-files-found: error
+
+  publish-desktop-release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [ build-linux, build-windows ]
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Download Linux artifacts
+        uses: actions/download-artifact@v4
+        with:
+          name: Xenet-linux
+          path: release-assets
+
+      - name: Download Windows artifacts
+        uses: actions/download-artifact@v4
+        with:
+          name: Xenet-windows
+          path: release-assets
+
+      - name: Generate desktop checksums
+        run: |
+          (cd release-assets && sha256sum Xenet-* > DESKTOP-SHA256SUMS.txt)
+          ls -lh release-assets/
+
+      - name: Attach Desktop builds to GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            release-assets/Xenet-*.zip
+            release-assets/Xenet-*.deb
+            release-assets/Xenet-*.tar.gz
+            release-assets/DESKTOP-SHA256SUMS.txt

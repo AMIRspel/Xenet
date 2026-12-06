@@ -1,0 +1,580 @@
+(() => {
+  const api = () => window.go && window.go.main && window.go.main.App;
+  const $ = (id) => document.getElementById(id);
+
+  let snap = null;
+  let collapsed = new Set();
+  let testScope = '';
+  let lastSpeedReport = null;
+  let toastTimer = null;
+  let tunPrompted = false;
+
+  // Fallback for <dialog closedby="any"> on WebKitGTK
+  if (!('closedBy' in HTMLDialogElement.prototype)) {
+    const outside = (e, d) => {
+      const r = d.getBoundingClientRect();
+      return e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom;
+    };
+    document.querySelectorAll('dialog[closedby="any"]').forEach((d) => {
+      let downOutside = false;
+      d.addEventListener('pointerdown', (e) => { downOutside = outside(e, d); });
+      d.addEventListener('pointerup', (e) => { if (downOutside && outside(e, d)) d.close(); });
+    });
+  }
+
+  document.querySelectorAll('[data-close]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const d = $(btn.dataset.close);
+      if (d && d.open) d.close();
+    });
+  });
+
+  function showToast(msg) {
+    if (!msg) return;
+    const t = $('toast');
+    t.textContent = msg;
+    t.hidden = false;
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => { t.hidden = true; }, 3500);
+  }
+
+  function applyTheme(theme) {
+    const meta = document.querySelector('meta[name="color-scheme"]');
+    if (theme === 'light' || theme === 'dark') {
+      meta.content = theme;
+      try { localStorage.setItem('xenet-color-scheme', theme); } catch (_) {}
+    } else {
+      meta.content = 'light dark';
+      try { localStorage.removeItem('xenet-color-scheme'); } catch (_) {}
+    }
+    document.querySelectorAll('#theme-seg .seg-btn').forEach((b) => {
+      b.classList.toggle('active', b.dataset.theme === (theme || 'system'));
+    });
+  }
+
+  function qualityLabel(res) {
+    if (!res) return null;
+    if (res.error) return { text: res.error, cls: 'bad' };
+    if (res.mbps > 0) {
+      const tag = res.mbps >= 15 ? 'Fast' : res.mbps >= 5 ? 'Good' : res.mbps >= 1.5 ? 'Fair' : 'Slow';
+      return { text: `${res.ping} ms · ${res.mbps.toFixed(1)} Mbps · ${tag}`, cls: 'good' };
+    }
+    if (res.ping > 0) {
+      const tag = res.ping <= 180 ? 'Fast' : res.ping <= 380 ? 'Good' : 'Slow';
+      return { text: `${res.ping} ms · ${tag}`, cls: 'good' };
+    }
+    return null;
+  }
+
+  function sortProfiles(list, results) {
+    return [...list].sort((a, b) => {
+      const ra = results[a.id], rb = results[b.id];
+      const sa = scoreResult(ra), sb = scoreResult(rb);
+      return sb - sa;
+    });
+  }
+
+  function scoreResult(r) {
+    if (!r) return -1;
+    if (r.error) return -2;
+    if (r.mbps > 0) return 10000 + r.mbps / (1 + Math.max(1, r.ping || 250) / 250);
+    if (r.ping > 0) return 1000 / r.ping;
+    return -1;
+  }
+
+  function render() {
+    if (!snap) return;
+    const { state, kind, activeName, done, total, error, tun, data, updatingGroupId } = snap;
+    const opts = data.options || {};
+    applyTheme(opts.theme || 'system');
+
+    // Mode pill
+    $('mode-proxy').classList.toggle('active', opts.mode !== 'tun');
+    $('mode-tun').classList.toggle('active', opts.mode === 'tun');
+    $('mode-tun').classList.toggle('tun-ready', !!(tun && tun.ready));
+
+    // Power button & status
+    const pBtn = $('power-btn');
+    const busy = state !== 'idle';
+    const connected = state === 'connected';
+    const working = state === 'starting' || state === 'testing';
+    pBtn.classList.toggle('connected', connected);
+    pBtn.classList.toggle('working', working);
+    $('power-label').textContent = connected ? 'Stop' : state === 'stopping' ? 'Stopping' : busy ? 'Cancel' : 'Connect';
+
+    let title = 'Ready to connect';
+    let sub = data.profiles.length ? 'Select a server, then click Connect.' : 'Add a config or subscription to get started.';
+    if (connected) {
+      title = opts.mode === 'tun' ? 'Connected (TUN VPN)' : `Connected (Proxy :${snap.httpPort})`;
+      sub = 'Click the button to disconnect.';
+    } else if (state === 'starting') {
+      title = kind === 'smart' ? 'Finding fastest server…' : 'Connecting…';
+      sub = 'Click again to cancel.';
+    } else if (state === 'testing') {
+      title = kind === 'smart' ? 'Smart Auto-Connect…' : 'Testing servers…';
+      sub = `${done} of ${total} checked · click to stop`;
+    } else if (state === 'stopping') {
+      title = 'Stopping…';
+      sub = 'Please wait a moment.';
+    } else if (error) {
+      title = 'Something needs attention';
+      sub = friendlyError(error);
+    }
+    $('status-title').textContent = title;
+    $('status-sub').textContent = sub;
+    const act = $('active-label');
+    if (connected && activeName) {
+      act.textContent = `Active: ${activeName}`;
+      act.hidden = false;
+    } else {
+      act.hidden = true;
+    }
+
+    // Settings state sync
+    const antiDpiOn = opts.fragment === 'tlshello' && opts.mtu === 1280 && opts.keepAlive === 'on';
+    $('btn-toggle-antidpi').classList.toggle('on', antiDpiOn);
+    $('badge-antidpi').textContent = antiDpiOn ? 'ON' : 'OFF';
+    $('btn-toggle-adblock').classList.toggle('on', !!opts.adBlock);
+    $('badge-adblock').textContent = opts.adBlock ? 'ON' : 'OFF';
+    $('btn-settings-tun').classList.toggle('on', !!(tun && tun.ready));
+    $('badge-tun').textContent = tun && tun.ready ? 'READY' : 'GRANT';
+    $('sub-tun-status').textContent = (tun && tun.detail) || '';
+    $('opt-autoupdate').value = String(opts.subAutoUpdateHours ?? 8);
+    $('opt-dns').value = opts.dns || '1.1.1.1';
+
+    // Groups & servers
+    const container = $('groups-container');
+    container.innerHTML = '';
+    const profiles = data.profiles || [];
+    const groups = data.groups || [];
+    const results = data.results || {};
+    $('servers-heading').hidden = profiles.length === 0;
+
+    const manual = profiles.filter((p) => !p.group);
+    const sections = [];
+    if (manual.length) sections.push({ id: 'manual', name: 'My configs', group: null, items: manual });
+    for (const g of groups) {
+      sections.push({ id: g.id, name: g.name, group: g, items: profiles.filter((p) => p.group === g.id) });
+    }
+
+    if (sections.length === 0) {
+      const empty = document.createElement('div');
+      empty.className = 'empty-card';
+      empty.innerHTML = '<strong>Your first connection</strong><span>Click here or Add Config to paste a VLESS, VMess, Trojan, SSH, or Subscription link.</span>';
+      empty.addEventListener('click', () => $('dlg-add').showModal());
+      container.appendChild(empty);
+      return;
+    }
+
+    for (const sec of sections) {
+      const card = document.createElement('div');
+      card.className = 'group-card';
+
+      const isCollapsed = collapsed.has(sec.id);
+      const head = document.createElement('div');
+      head.className = 'group-head';
+      const upd = updatingGroupId === sec.id ? 'Updating…' : `${sec.items.length} servers`;
+      head.innerHTML = `<div><div class="group-title">${esc(sec.name)}</div><div class="group-sub">${upd}</div></div><span class="pill">${isCollapsed ? 'Show' : 'Hide'}</span>`;
+      head.addEventListener('click', () => {
+        if (collapsed.has(sec.id)) collapsed.delete(sec.id); else collapsed.add(sec.id);
+        render();
+      });
+      card.appendChild(head);
+
+      const tools = document.createElement('div');
+      tools.className = 'group-tools';
+
+      const bolt = document.createElement('button');
+      bolt.type = 'button';
+      bolt.className = 'tool-btn bolt';
+      bolt.textContent = '⚡ Fastest';
+      bolt.title = 'Smart Auto-Connect to fastest server';
+      bolt.addEventListener('click', () => callSafe(() => api().SmartConnect(sec.id)));
+      tools.appendChild(bolt);
+
+      if (sec.group) {
+        const ref = document.createElement('button');
+        ref.type = 'button';
+        ref.className = 'tool-btn';
+        ref.textContent = '↻ Update';
+        ref.addEventListener('click', async () => {
+          try {
+            const n = await api().RefreshSubscription(sec.id);
+            showToast(`Updated ${n} servers.`);
+          } catch (e) { showToast(friendlyError(String(e))); }
+        });
+        tools.appendChild(ref);
+      }
+
+      const tst = document.createElement('button');
+      tst.type = 'button';
+      tst.className = 'tool-btn';
+      tst.textContent = 'Test';
+      tst.addEventListener('click', () => {
+        testScope = sec.id;
+        $('dlg-test').showModal();
+      });
+      tools.appendChild(tst);
+
+      const del = document.createElement('button');
+      del.type = 'button';
+      del.className = 'tool-btn';
+      del.textContent = 'Delete';
+      del.addEventListener('click', () => {
+        if (confirm(`Delete "${sec.name}" and all its servers?`)) {
+          callSafe(() => api().DeleteGroup(sec.id));
+        }
+      });
+      tools.appendChild(del);
+      card.appendChild(tools);
+
+      if (!isCollapsed && sec.items.length) {
+        const listEl = document.createElement('div');
+        listEl.className = 'server-list';
+        for (const p of sortProfiles(sec.items, results)) {
+          const row = document.createElement('div');
+          const sel = data.selected === p.id;
+          row.className = 'server-row' + (sel ? ' selected' : '');
+          const q = qualityLabel(results[p.id]);
+          const qHtml = q ? `<span class="pill ${q.cls}">${esc(q.text)}</span>` : '';
+          row.innerHTML = `
+            <span class="server-mark">${sel ? '✓' : '•'}</span>
+            <div class="server-info">
+              <div class="server-name">${esc(p.name)}</div>
+              <div class="server-meta">
+                <span class="pill">${esc(p.protocol.toUpperCase())}</span>
+                <span>${esc(p.host)}:${p.port}</span>
+                ${qHtml}
+              </div>
+            </div>
+            <div class="row-actions"></div>
+          `;
+          row.addEventListener('click', () => callSafe(() => api().SelectProfile(p.id)));
+
+          const acts = row.querySelector('.row-actions');
+          if (p.protocol === 'ssh') {
+            const ed = document.createElement('button');
+            ed.type = 'button';
+            ed.className = 'row-act';
+            ed.title = 'Edit SSH server';
+            ed.textContent = '✎';
+            ed.addEventListener('click', (e) => { e.stopPropagation(); openEditSSH(p); });
+            acts.appendChild(ed);
+          }
+          const rm = document.createElement('button');
+          rm.type = 'button';
+          rm.className = 'row-act';
+          rm.title = 'Delete server';
+          rm.textContent = '✕';
+          rm.addEventListener('click', (e) => {
+            e.stopPropagation();
+            callSafe(() => api().DeleteProfile(p.id));
+          });
+          acts.appendChild(rm);
+          listEl.appendChild(row);
+        }
+        card.appendChild(listEl);
+      }
+      container.appendChild(card);
+    }
+  }
+
+  function esc(s) {
+    return String(s || '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  }
+
+  function friendlyError(code) {
+    const map = {
+      TUN_PERMISSION_REQUIRED: 'TUN Mode requires system permission. Grant permission or switch to Proxy mode.',
+      XRAY_NOT_FOUND: 'Bundled Xray engine binary was not found next to Xenet.',
+      NO_PROFILE: 'Add and select a server first.',
+      NO_WORKING_SERVER: 'No working server found in this group.',
+      SSH_AUTH_FAILED: 'SSH authentication failed. Check username and password.',
+      SSH_CONNECT: 'Could not reach SSH server. Check host, port, and internet.',
+      SUBSCRIPTION_HTML: 'Link returned a web page instead of a raw subscription.',
+      CORE_START: 'Xray core failed to start for this config.',
+    };
+    return map[code] || code;
+  }
+
+  async function callSafe(fn) {
+    try {
+      await fn();
+    } catch (e) {
+      showToast(friendlyError(String(e)));
+    }
+  }
+
+  async function requestTunFlow() {
+    try {
+      const res = await api().RequestTunPermission();
+      if ($('dlg-tun').open) $('dlg-tun').close();
+      showToast(res.message || (res.granted ? 'TUN Mode ready!' : 'Permission not granted.'));
+      if (res.granted && !res.relaunching) {
+        snap = await api().GetSnapshot();
+        render();
+      }
+    } catch (e) {
+      showToast(String(e));
+    }
+  }
+
+  function openEditSSH(p) {
+    let user = '', pass = '', sni = '';
+    try {
+      const outs = JSON.parse(p.outbounds);
+      const set = outs[0].settings || {};
+      user = set.user || '';
+      pass = set.password || '';
+      sni = set.sni || '';
+    } catch (_) {}
+    $('dlg-ssh-title').textContent = p ? 'Edit SSH Server' : 'Add SSH Server';
+    $('ssh-id').value = p ? p.id : '';
+    $('ssh-name').value = p ? p.name : '';
+    $('ssh-host').value = p ? p.host : '';
+    $('ssh-port').value = p ? String(p.port || 22) : '22';
+    $('ssh-user').value = user;
+    $('ssh-pass').value = pass;
+    $('ssh-sni').value = sni;
+    $('dlg-ssh').showModal();
+  }
+
+  // Event wiring
+  $('power-btn').addEventListener('click', () => {
+    if (!snap) return;
+    if (snap.state !== 'idle') {
+      callSafe(() => api().Disconnect());
+    } else if (!snap.data.profiles.length) {
+      $('dlg-add').showModal();
+    } else {
+      callSafe(async () => {
+        try {
+          await api().Connect();
+        } catch (e) {
+          if (String(e).includes('TUN_PERMISSION_REQUIRED')) {
+            $('dlg-tun-detail').textContent = snap.tun.detail;
+            $('dlg-tun').showModal();
+          } else {
+            showToast(friendlyError(String(e)));
+          }
+        }
+      });
+    }
+  });
+
+  $('mode-proxy').addEventListener('click', () => {
+    if (!snap) return;
+    const opts = { ...snap.data.options, mode: 'proxy' };
+    callSafe(() => api().SaveOptions(opts));
+  });
+
+  $('mode-tun').addEventListener('click', () => {
+    if (!snap) return;
+    if (!snap.tun || !snap.tun.ready) {
+      $('dlg-tun-detail').textContent = (snap.tun && snap.tun.detail) || 'TUN Mode needs system permission.';
+      $('dlg-tun').showModal();
+      return;
+    }
+    const opts = { ...snap.data.options, mode: 'tun' };
+    callSafe(() => api().SaveOptions(opts));
+  });
+
+  $('btn-grant-tun').addEventListener('click', requestTunFlow);
+  $('btn-settings-tun').addEventListener('click', () => {
+    if (snap && snap.tun && snap.tun.ready) {
+      showToast('TUN Mode permission is already active.');
+    } else {
+      requestTunFlow();
+    }
+  });
+
+  $('btn-settings').addEventListener('click', () => $('dlg-settings').showModal());
+  $('btn-add').addEventListener('click', () => $('dlg-add').showModal());
+
+  $('btn-paste-clip').addEventListener('click', async () => {
+    $('dlg-add').close();
+    try {
+      const txt = (await navigator.clipboard.readText()).trim();
+      if (!txt) { showToast('Clipboard is empty.'); return; }
+      if ((txt.startsWith('http://') || txt.startsWith('https://')) && !txt.includes('\n')) {
+        $('sub-url').value = txt;
+        $('sub-name').value = '';
+        $('dlg-sub').showModal();
+      } else {
+        const n = await api().ImportConfigs(txt);
+        showToast(`Imported ${n} server${n === 1 ? '' : 's'}.`);
+      }
+    } catch (_) {
+      $('import-text').value = '';
+      $('dlg-import').showModal();
+    }
+  });
+
+  $('btn-open-import').addEventListener('click', () => { $('dlg-add').close(); $('import-text').value = ''; $('dlg-import').showModal(); });
+  $('btn-open-ssh').addEventListener('click', () => { $('dlg-add').close(); openEditSSH(null); });
+  $('btn-open-sub').addEventListener('click', () => { $('dlg-add').close(); $('sub-name').value = ''; $('sub-url').value = ''; $('dlg-sub').showModal(); });
+
+  $('btn-save-import').addEventListener('click', async () => {
+    const raw = $('import-text').value.trim();
+    if (!raw) return;
+    try {
+      const n = await api().ImportConfigs(raw);
+      $('dlg-import').close();
+      showToast(`Imported ${n} server${n === 1 ? '' : 's'}.`);
+    } catch (e) { showToast(friendlyError(String(e))); }
+  });
+
+  $('btn-save-sub').addEventListener('click', async () => {
+    const name = $('sub-name').value.trim();
+    const url = $('sub-url').value.trim();
+    if (!url) return;
+    $('dlg-sub').close();
+    showToast('Updating subscription…');
+    try {
+      const n = await api().AddSubscription(name || 'Subscription', url);
+      showToast(`Subscription added (${n} servers).`);
+    } catch (e) { showToast(friendlyError(String(e))); }
+  });
+
+  $('btn-save-ssh').addEventListener('click', async () => {
+    const payload = {
+      id: $('ssh-id').value,
+      name: $('ssh-name').value.trim(),
+      host: $('ssh-host').value.trim(),
+      port: parseInt($('ssh-port').value, 10) || 22,
+      user: $('ssh-user').value.trim(),
+      password: $('ssh-pass').value,
+      sni: $('ssh-sni').value.trim(),
+    };
+    try {
+      await api().AddOrEditSSH(payload);
+      $('dlg-ssh').close();
+      showToast(payload.id ? 'SSH server updated.' : 'SSH server added.');
+    } catch (e) { showToast(String(e)); }
+  });
+
+  $('btn-run-ping').addEventListener('click', () => { $('dlg-test').close(); callSafe(() => api().StartPing(testScope)); });
+  $('btn-run-real').addEventListener('click', () => { $('dlg-test').close(); callSafe(() => api().StartRealTest(testScope)); });
+
+  document.querySelectorAll('#theme-seg .seg-btn').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      if (!snap) return;
+      const opts = { ...snap.data.options, theme: btn.dataset.theme };
+      applyTheme(opts.theme);
+      callSafe(() => api().SaveOptions(opts));
+    });
+  });
+
+  $('btn-toggle-antidpi').addEventListener('click', () => {
+    if (!snap) return;
+    const cur = snap.data.options;
+    const on = cur.fragment === 'tlshello' && cur.mtu === 1280 && cur.keepAlive === 'on';
+    const opts = on
+      ? { ...cur, mtu: 1400, keepAlive: 'config', fragment: 'config', fragmentSize: '100-200', fragmentDelay: '10-20' }
+      : { ...cur, mtu: 1280, keepAlive: 'on', fragment: 'tlshello', fragmentSize: '50-100', fragmentDelay: '1-3' };
+    callSafe(() => api().SaveOptions(opts));
+  });
+
+  $('btn-toggle-adblock').addEventListener('click', () => {
+    if (!snap) return;
+    const opts = { ...snap.data.options, adBlock: !snap.data.options.adBlock };
+    callSafe(() => api().SaveOptions(opts));
+  });
+
+  $('opt-autoupdate').addEventListener('change', () => {
+    if (!snap) return;
+    const opts = { ...snap.data.options, subAutoUpdateHours: parseInt($('opt-autoupdate').value, 10) || 0 };
+    callSafe(() => api().SaveOptions(opts));
+  });
+
+  $('opt-dns').addEventListener('change', () => {
+    if (!snap) return;
+    const opts = { ...snap.data.options, dns: $('opt-dns').value };
+    callSafe(() => api().SaveOptions(opts));
+  });
+
+  $('btn-open-speedtest').addEventListener('click', () => {
+    $('dlg-settings').close();
+    $('dlg-speed').showModal();
+  });
+
+  $('btn-start-speed').addEventListener('click', async () => {
+    const btn = $('btn-start-speed');
+    btn.disabled = true;
+    btn.textContent = 'Testing Cloudflare…';
+    $('speed-verdict').textContent = 'Measuring 5-sample ping, jitter, download & upload…';
+    $('speed-cards').innerHTML = '';
+    $('btn-copy-speed').hidden = true;
+    $('gauge-fill').style.strokeDashoffset = '180';
+    try {
+      const rep = await api().RunSpeedTest();
+      lastSpeedReport = rep;
+      const primary = rep.vpn && rep.vpn.ok ? rep.vpn : rep.direct;
+      const mbps = primary && primary.downloadMbps > 0 ? primary.downloadMbps : 0;
+      $('speed-val').textContent = mbps.toFixed(1);
+      const frac = Math.min(1, mbps / 100);
+      $('gauge-fill').style.strokeDashoffset = String(Math.round(245 * (1 - frac)));
+      $('speed-verdict').textContent = rep.verdict;
+      const cards = $('speed-cards');
+      const addCard = (title, p) => {
+        if (!p) return;
+        const el = document.createElement('div');
+        el.className = 'speed-card';
+        if (!p.ok) {
+          el.innerHTML = `<strong>${esc(title)}</strong><span>Failed (${esc(p.error || 'NETWORK')})</span>`;
+        } else {
+          el.innerHTML = `
+            <strong>${esc(title)}</strong>
+            <span>Ping: ${p.pingMs} ms · Jitter: ${p.jitterMs} ms</span>
+            <span>Down: ${p.downloadMbps >= 0 ? p.downloadMbps.toFixed(1) + ' Mbps' : '—'} · Up: ${p.uploadMbps >= 0 ? p.uploadMbps.toFixed(1) + ' Mbps' : '—'}</span>
+            <span>${esc(p.isp || 'Unknown ISP')} ${p.country ? '(' + esc(p.country) + ')' : ''} · ${esc(p.ip || '')}</span>
+          `;
+        }
+        cards.appendChild(el);
+      };
+      if (rep.vpn) addCard(`VPN (${rep.serverName || 'Active'})`, rep.vpn);
+      if (rep.direct) addCard('Direct Internet', rep.direct);
+      $('btn-copy-speed').hidden = false;
+    } catch (e) {
+      $('speed-verdict').textContent = 'Speed test failed: ' + String(e);
+    } finally {
+      btn.disabled = false;
+      btn.textContent = 'Run Again';
+    }
+  });
+
+  $('btn-copy-speed').addEventListener('click', async () => {
+    if (!lastSpeedReport) return;
+    try {
+      await navigator.clipboard.writeText(lastSpeedReport.verdict);
+      showToast('Speed report copied.');
+    } catch (_) {}
+  });
+
+  document.querySelectorAll('.contact-link').forEach((btn) => {
+    btn.addEventListener('click', () => callSafe(() => api().OpenExternal(btn.dataset.url)));
+  });
+
+  async function init() {
+    if (!api()) {
+      setTimeout(init, 100);
+      return;
+    }
+    if (window.runtime && window.runtime.EventsOn) {
+      window.runtime.EventsOn('state', (s) => { snap = s; render(); });
+    }
+    snap = await api().GetSnapshot();
+    render();
+
+    // Prompt for TUN permissions on launch when not yet granted
+    if (!tunPrompted && snap.tun && !snap.tun.ready && snap.tun.canRequest) {
+      tunPrompted = true;
+      $('dlg-tun-detail').textContent = snap.tun.detail;
+      setTimeout(() => {
+        if (!$('dlg-tun').open) $('dlg-tun').showModal();
+      }, 350);
+    }
+  }
+
+  init();
+})();

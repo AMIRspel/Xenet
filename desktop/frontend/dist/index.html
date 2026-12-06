@@ -1,0 +1,287 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="color-scheme" content="light dark" />
+  <script>
+    try {
+      const saved = localStorage.getItem('xenet-color-scheme');
+      if (saved === 'light' || saved === 'dark') {
+        document.querySelector('meta[name="color-scheme"]').content = saved;
+      }
+    } catch (_) {}
+  </script>
+  <title>Xenet</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div class="shell">
+    <header class="topbar">
+      <div class="brand">Xenet</div>
+      <div class="topbar-actions">
+        <div class="mode-pill" role="group" aria-label="Connection mode">
+          <button type="button" class="mode-btn" id="mode-proxy" data-mode="proxy">Proxy</button>
+          <button type="button" class="mode-btn" id="mode-tun" data-mode="tun">TUN</button>
+        </div>
+        <button type="button" class="icon-btn" id="btn-settings" aria-label="Settings" title="Settings">
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="12" cy="12" r="3"></circle>
+            <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
+          </svg>
+        </button>
+      </div>
+    </header>
+
+    <main class="content" id="main-scroll">
+      <section class="hero">
+        <button type="button" class="power-btn" id="power-btn" aria-label="Connect VPN">
+          <svg class="power-ring" viewBox="0 0 240 240" aria-hidden="true">
+            <circle class="ring-track" cx="120" cy="120" r="108"></circle>
+            <circle class="ring-inner" cx="120" cy="120" r="96"></circle>
+            <circle class="ring-arc" cx="120" cy="120" r="108"></circle>
+          </svg>
+          <span class="power-disk">
+            <svg class="power-glyph" viewBox="0 0 24 24" width="38" height="38" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true">
+              <path d="M18.36 6.64a9 9 0 1 1-12.73 0"></path>
+              <line x1="12" y1="2" x2="12" y2="12"></line>
+            </svg>
+            <span class="power-label" id="power-label">Connect</span>
+          </span>
+        </button>
+        <h2 class="status-title" id="status-title">Ready to connect</h2>
+        <p class="status-sub" id="status-sub">Add a config or subscription to get started.</p>
+        <p class="active-label" id="active-label" hidden></p>
+      </section>
+
+      <section class="servers-section">
+        <div class="section-heading" id="servers-heading" hidden>Your servers</div>
+        <div id="groups-container" class="groups"></div>
+      </section>
+    </main>
+
+    <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+
+    <footer class="dock">
+      <button type="button" class="btn-solid full" id="btn-add">
+        <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <line x1="12" y1="5" x2="12" y2="19"></line>
+          <line x1="5" y1="12" x2="19" y2="12"></line>
+        </svg>
+        <span>Add Config</span>
+      </button>
+      <nav class="contacts" aria-label="Community links">
+        <button type="button" class="contact-link" data-url="https://t.me/XenetVPN">Channel</button>
+        <button type="button" class="contact-link" data-url="https://t.me/XenetBot">Bot</button>
+        <button type="button" class="contact-link" data-url="https://t.me/XenetSup">Support</button>
+        <button type="button" class="contact-link" data-url="https://github.com/AMIRspel/Xenet">GitHub</button>
+      </nav>
+    </footer>
+  </div>
+
+  <!-- Startup TUN Mode Permission Dialog -->
+  <dialog id="dlg-tun" closedby="any" aria-labelledby="dlg-tun-title">
+    <div class="dlg-head">
+      <h1 id="dlg-tun-title">Enable TUN Mode?</h1>
+      <button type="button" class="icon-btn sm" data-close="dlg-tun" aria-label="Close">✕</button>
+    </div>
+    <p class="dlg-copy" id="dlg-tun-detail">TUN Mode routes all apps and games through VPN. It requires one-time system permission.</p>
+    <p class="dlg-note">System Proxy mode is always ready without elevated permissions.</p>
+    <div class="dlg-actions col">
+      <button type="button" class="btn-solid full" id="btn-grant-tun" autofocus>Grant TUN Permission</button>
+      <button type="button" class="btn-outline full" data-close="dlg-tun">Use System Proxy for now</button>
+    </div>
+  </dialog>
+
+  <!-- Add Config Menu Dialog -->
+  <dialog id="dlg-add" closedby="any" aria-labelledby="dlg-add-title">
+    <div class="dlg-head">
+      <h1 id="dlg-add-title">Add Config</h1>
+      <button type="button" class="icon-btn sm" data-close="dlg-add" aria-label="Close">✕</button>
+    </div>
+    <div class="dlg-actions col">
+      <button type="button" class="btn-solid full" id="btn-paste-clip" autofocus>Paste from clipboard</button>
+      <button type="button" class="btn-outline full" id="btn-open-import">Enter config link / JSON</button>
+      <button type="button" class="btn-outline full" id="btn-open-ssh">Add SSH server</button>
+      <button type="button" class="btn-outline full" id="btn-open-sub">Add subscription link</button>
+    </div>
+  </dialog>
+
+  <!-- Import Config Dialog -->
+  <dialog id="dlg-import" closedby="any" aria-labelledby="dlg-import-title">
+    <div class="dlg-head">
+      <h1 id="dlg-import-title">Import Config</h1>
+      <button type="button" class="icon-btn sm" data-close="dlg-import" aria-label="Close">✕</button>
+    </div>
+    <label class="field-label" for="import-text">VLESS, VMess, Trojan, SS, SSH, npvt-ssh:// or JSON</label>
+    <textarea id="import-text" class="field multi" rows="5" placeholder="Paste config link(s) or outbound JSON..." autofocus></textarea>
+    <div class="dlg-actions">
+      <button type="button" class="btn-solid full" id="btn-save-import">Save config</button>
+    </div>
+  </dialog>
+
+  <!-- Add Subscription Dialog -->
+  <dialog id="dlg-sub" closedby="any" aria-labelledby="dlg-sub-title">
+    <div class="dlg-head">
+      <h1 id="dlg-sub-title">Add Subscription</h1>
+      <button type="button" class="icon-btn sm" data-close="dlg-sub" aria-label="Close">✕</button>
+    </div>
+    <label class="field-label" for="sub-name">Name</label>
+    <input id="sub-name" class="field" type="text" placeholder="My Subscription" autofocus />
+    <label class="field-label" for="sub-url">Subscription URL</label>
+    <input id="sub-url" class="field" type="url" placeholder="https://..." />
+    <div class="dlg-actions">
+      <button type="button" class="btn-solid full" id="btn-save-sub">Fetch &amp; Save</button>
+    </div>
+  </dialog>
+
+  <!-- Add/Edit SSH Dialog -->
+  <dialog id="dlg-ssh" closedby="any" aria-labelledby="dlg-ssh-title">
+    <div class="dlg-head">
+      <h1 id="dlg-ssh-title">Add SSH Server</h1>
+      <button type="button" class="icon-btn sm" data-close="dlg-ssh" aria-label="Close">✕</button>
+    </div>
+    <input type="hidden" id="ssh-id" />
+    <label class="field-label" for="ssh-name">Server name (optional)</label>
+    <input id="ssh-name" class="field" type="text" placeholder="SSH Germany" autofocus />
+    <div class="row-2">
+      <div>
+        <label class="field-label" for="ssh-host">Host / IP</label>
+        <input id="ssh-host" class="field" type="text" placeholder="1.2.3.4" />
+      </div>
+      <div>
+        <label class="field-label" for="ssh-port">Port</label>
+        <input id="ssh-port" class="field" type="number" value="22" min="1" max="65535" />
+      </div>
+    </div>
+    <div class="row-2">
+      <div>
+        <label class="field-label" for="ssh-user">Username</label>
+        <input id="ssh-user" class="field" type="text" placeholder="root" />
+      </div>
+      <div>
+        <label class="field-label" for="ssh-pass">Password</label>
+        <input id="ssh-pass" class="field" type="text" placeholder="Password" />
+      </div>
+    </div>
+    <label class="field-label" for="ssh-sni">SNI (optional, for SSH-SSL)</label>
+    <input id="ssh-sni" class="field" type="text" placeholder="example.com" />
+    <div class="dlg-actions">
+      <button type="button" class="btn-solid full" id="btn-save-ssh">Save SSH Server</button>
+    </div>
+  </dialog>
+
+  <!-- Group Tests Dialog -->
+  <dialog id="dlg-test" closedby="any" aria-labelledby="dlg-test-title">
+    <div class="dlg-head">
+      <h1 id="dlg-test-title">Connection Tests</h1>
+      <button type="button" class="icon-btn sm" data-close="dlg-test" aria-label="Close">✕</button>
+    </div>
+    <p class="dlg-copy">Ping measures real HTTP proxy delay through Xray/SSH. Real Test checks both real delay and download speed.</p>
+    <div class="dlg-actions col">
+      <button type="button" class="btn-outline full" id="btn-run-ping" autofocus>Real Ping (5× Parallel)</button>
+      <button type="button" class="btn-solid full" id="btn-run-real">Real Speed Test</button>
+    </div>
+  </dialog>
+
+  <!-- Settings Dialog -->
+  <dialog id="dlg-settings" closedby="any" aria-labelledby="dlg-settings-title">
+    <div class="dlg-head">
+      <h1 id="dlg-settings-title">Settings</h1>
+      <button type="button" class="icon-btn sm" data-close="dlg-settings" aria-label="Close">✕</button>
+    </div>
+
+    <div class="set-label">APPEARANCE</div>
+    <div class="seg-3" id="theme-seg">
+      <button type="button" class="seg-btn" data-theme="system">System</button>
+      <button type="button" class="seg-btn" data-theme="light">Light</button>
+      <button type="button" class="seg-btn" data-theme="dark">Dark</button>
+    </div>
+
+    <div class="set-label">TOOLS &amp; CONNECTION</div>
+    <button type="button" class="set-card" id="btn-open-speedtest">
+      <div class="set-card-text">
+        <strong>Internet &amp; VPN Speed Test</strong>
+        <span>Cloudflare ping, jitter, download &amp; upload</span>
+      </div>
+      <span class="badge">Open</span>
+    </button>
+
+    <button type="button" class="set-card" id="btn-toggle-antidpi">
+      <div class="set-card-text">
+        <strong>Iran / Anti-DPI Mode</strong>
+        <span id="sub-antidpi">MTU 1280 · TLS Hello Fragment · Keep-Alive</span>
+      </div>
+      <span class="badge" id="badge-antidpi">OFF</span>
+    </button>
+
+    <button type="button" class="set-card" id="btn-toggle-adblock">
+      <div class="set-card-text">
+        <strong>Ad Blocker (3-Layer)</strong>
+        <span>Blocks web, app &amp; tracker ads + AdGuard DNS</span>
+      </div>
+      <span class="badge" id="badge-adblock">OFF</span>
+    </button>
+
+    <button type="button" class="set-card" id="btn-settings-tun">
+      <div class="set-card-text">
+        <strong>TUN Mode Permission</strong>
+        <span id="sub-tun-status">Checking OS permission...</span>
+      </div>
+      <span class="badge" id="badge-tun">...</span>
+    </button>
+
+    <div class="set-label">SUBSCRIPTIONS &amp; NETWORK</div>
+    <div class="set-grid">
+      <div>
+        <label class="field-label" for="opt-autoupdate">Auto-Update Subs</label>
+        <select id="opt-autoupdate" class="field">
+          <option value="0">Off</option>
+          <option value="1">Every 1 hour</option>
+          <option value="3">Every 3 hours</option>
+          <option value="6">Every 6 hours</option>
+          <option value="8">Every 8 hours (default)</option>
+          <option value="12">Every 12 hours</option>
+          <option value="24">Every 24 hours</option>
+        </select>
+      </div>
+      <div>
+        <label class="field-label" for="opt-dns">Tunnel DNS</label>
+        <select id="opt-dns" class="field">
+          <option value="1.1.1.1">Cloudflare (1.1.1.1)</option>
+          <option value="8.8.8.8">Google (8.8.8.8)</option>
+          <option value="9.9.9.9">Quad9 (9.9.9.9)</option>
+        </select>
+      </div>
+    </div>
+
+    <p class="version-foot">Xenet Desktop v1.3 · Universal Xray-core + Turbo SSH</p>
+  </dialog>
+
+  <!-- Cloudflare Speed Test Dialog -->
+  <dialog id="dlg-speed" closedby="any" aria-labelledby="dlg-speed-title">
+    <div class="dlg-head">
+      <h1 id="dlg-speed-title">Cloudflare Speed Test</h1>
+      <button type="button" class="icon-btn sm" data-close="dlg-speed" aria-label="Close">✕</button>
+    </div>
+    <div class="gauge-wrap">
+      <svg class="gauge-svg" viewBox="0 0 200 130" aria-hidden="true">
+        <path class="gauge-bg" d="M 22 110 A 78 78 0 0 1 178 110" />
+        <path class="gauge-fill" id="gauge-fill" d="M 22 110 A 78 78 0 0 1 178 110" />
+      </svg>
+      <div class="gauge-readout">
+        <span class="gauge-val" id="speed-val">0.0</span>
+        <span class="gauge-unit">Mbps</span>
+      </div>
+    </div>
+    <p class="speed-verdict" id="speed-verdict">Press Start to measure real Cloudflare ping, jitter, download &amp; upload.</p>
+    <div class="speed-cards" id="speed-cards"></div>
+    <div class="dlg-actions">
+      <button type="button" class="btn-solid full" id="btn-start-speed" autofocus>Start Speed Test</button>
+      <button type="button" class="btn-outline" id="btn-copy-speed" hidden>Copy</button>
+    </div>
+  </dialog>
+
+  <script src="app.js"></script>
+</body>
+</html>

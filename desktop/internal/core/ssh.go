@@ -1,0 +1,308 @@
+package core
+
+import (
+	"crypto/tls"
+	"encoding/binary"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"net"
+	"sync"
+	"sync/atomic"
+	"time"
+
+	"app.xenet.desktop/internal/model"
+	"golang.org/x/crypto/ssh"
+)
+
+// SSHTunnel runs a high-speed dual-session SSH pool exposing a local SOCKS5 proxy.
+type SSHTunnel struct {
+	LocalPort int
+
+	ln       net.Listener
+	mu       sync.Mutex
+	clients  []*ssh.Client
+	rr       uint64
+	closed   atomic.Bool
+	dialFunc func() (*ssh.Client, error)
+}
+
+// StartSSHTunnel connects to the SSH server (with optional 2nd parallel session) and starts a local SOCKS5 listener.
+func StartSSHTunnel(p model.Profile, timeout time.Duration, dual bool) (*SSHTunnel, error) {
+	if timeout <= 0 {
+		timeout = 10 * time.Second
+	}
+	var outs []map[string]any
+	if err := json.Unmarshal([]byte(p.Outbounds), &outs); err != nil || len(outs) == 0 {
+		return nil, errors.New("BAD_SSH_CONFIG")
+	}
+	set, _ := outs[0]["settings"].(map[string]any)
+	if set == nil {
+		return nil, errors.New("BAD_SSH_CONFIG")
+	}
+	host, _ := set["address"].(string)
+	if host == "" {
+		host = p.Host
+	}
+	port := p.Port
+	if pf, ok := set["port"].(float64); ok && pf > 0 {
+		port = int(pf)
+	}
+	if port <= 0 {
+		port = 22
+	}
+	user, _ := set["user"].(string)
+	pass, _ := set["password"].(string)
+	privKey, _ := set["privateKey"].(string)
+	passphrase, _ := set["passphrase"].(string)
+	sni, _ := set["sni"].(string)
+
+	var auths []ssh.AuthMethod
+	if privKey != "" {
+		var signer ssh.Signer
+		var err error
+		if passphrase != "" {
+			signer, err = ssh.ParsePrivateKeyWithPassphrase([]byte(privKey), []byte(passphrase))
+		} else {
+			signer, err = ssh.ParsePrivateKey([]byte(privKey))
+		}
+		if err == nil {
+			auths = append(auths, ssh.PublicKeys(signer))
+		}
+	}
+	if pass != "" {
+		auths = append(auths, ssh.Password(pass))
+		auths = append(auths, ssh.KeyboardInteractive(func(u, instruction string, questions []string, echos []bool) ([]string, error) {
+			ans := make([]string, len(questions))
+			for i := range ans {
+				ans[i] = pass
+			}
+			return ans, nil
+		}))
+	}
+	if user == "" || len(auths) == 0 {
+		return nil, errors.New("BAD_SSH_AUTH")
+	}
+
+	cfg := &ssh.ClientConfig{
+		User:            user,
+		Auth:            auths,
+		HostKeyCallback: ssh.InsecureIgnoreHostKey(),
+		Timeout:         timeout,
+		Config: ssh.Config{
+			Ciphers: []string{"chacha20-poly1305@openssh.com", "aes128-gcm@openssh.com", "aes256-gcm@openssh.com", "aes128-ctr", "aes256-ctr"},
+		},
+	}
+
+	addr := net.JoinHostPort(host, fmt.Sprintf("%d", port))
+	dialOne := func() (*ssh.Client, error) {
+		var rawConn net.Conn
+		var err error
+		d := &net.Dialer{Timeout: timeout, KeepAlive: 15 * time.Second}
+		if sni != "" {
+			rawConn, err = tls.DialWithDialer(d, "tcp", addr, &tls.Config{
+				ServerName:         sni,
+				InsecureSkipVerify: true,
+			})
+		} else {
+			rawConn, err = d.Dial("tcp", addr)
+		}
+		if err != nil {
+			return nil, errors.New("SSH_CONNECT")
+		}
+		if tc, ok := rawConn.(*net.TCPConn); ok {
+			_ = tc.SetNoDelay(true)
+			_ = tc.SetReadBuffer(512 * 1024)
+			_ = tc.SetWriteBuffer(512 * 1024)
+		}
+		c, chans, reqs, err := ssh.NewClientConn(rawConn, addr, cfg)
+		if err != nil {
+			_ = rawConn.Close()
+			return nil, errors.New("SSH_AUTH_FAILED")
+		}
+		return ssh.NewClient(c, chans, reqs), nil
+	}
+
+	primary, err := dialOne()
+	if err != nil {
+		return nil, err
+	}
+
+	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		_ = primary.Close()
+		return nil, err
+	}
+
+	t := &SSHTunnel{
+		LocalPort: ln.Addr().(*net.TCPAddr).Port,
+		ln:        ln,
+		clients:   []*ssh.Client{primary},
+		dialFunc:  dialOne,
+	}
+
+	// Open second parallel SSH session asynchronously to double throughput.
+	if dual {
+		go func() {
+			if t.closed.Load() {
+				return
+			}
+			if c2, err := dialOne(); err == nil {
+				t.mu.Lock()
+				if t.closed.Load() {
+					_ = c2.Close()
+				} else {
+					t.clients = append(t.clients, c2)
+				}
+				t.mu.Unlock()
+			}
+		}()
+	}
+
+	go t.keepAliveLoop()
+	go t.acceptLoop()
+	return t, nil
+}
+
+func (t *SSHTunnel) keepAliveLoop() {
+	ticker := time.NewTicker(20 * time.Second)
+	defer ticker.Stop()
+	for range ticker.C {
+		if t.closed.Load() {
+			return
+		}
+		t.mu.Lock()
+		list := append([]*ssh.Client(nil), t.clients...)
+		t.mu.Unlock()
+		for _, c := range list {
+			_, _, _ = c.SendRequest("keepalive@openssh.com", true, nil)
+		}
+	}
+}
+
+func (t *SSHTunnel) acceptLoop() {
+	for {
+		conn, err := t.ln.Accept()
+		if err != nil {
+			return
+		}
+		go t.handleSocks5(conn)
+	}
+}
+
+func (t *SSHTunnel) pickClient() *ssh.Client {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	if len(t.clients) == 0 {
+		return nil
+	}
+	idx := atomic.AddUint64(&t.rr, 1) % uint64(len(t.clients))
+	return t.clients[idx]
+}
+
+func (t *SSHTunnel) handleSocks5(conn net.Conn) {
+	defer conn.Close()
+	if tc, ok := conn.(*net.TCPConn); ok {
+		_ = tc.SetNoDelay(true)
+	}
+	_ = conn.SetDeadline(time.Now().Add(15 * time.Second))
+
+	hdr := make([]byte, 2)
+	if _, err := io.ReadFull(conn, hdr); err != nil || hdr[0] != 5 {
+		return
+	}
+	methods := make([]byte, hdr[1])
+	if _, err := io.ReadFull(conn, methods); err != nil {
+		return
+	}
+	if _, err := conn.Write([]byte{5, 0}); err != nil {
+		return
+	}
+
+	req := make([]byte, 4)
+	if _, err := io.ReadFull(conn, req); err != nil || req[0] != 5 || req[1] != 1 {
+		_, _ = conn.Write([]byte{5, 7, 0, 1, 0, 0, 0, 0, 0, 0})
+		return
+	}
+
+	var host string
+	switch req[3] {
+	case 1:
+		ip := make([]byte, 4)
+		if _, err := io.ReadFull(conn, ip); err != nil {
+			return
+		}
+		host = net.IP(ip).String()
+	case 3:
+		lb := make([]byte, 1)
+		if _, err := io.ReadFull(conn, lb); err != nil {
+			return
+		}
+		dom := make([]byte, lb[0])
+		if _, err := io.ReadFull(conn, dom); err != nil {
+			return
+		}
+		host = string(dom)
+	case 4:
+		ip := make([]byte, 16)
+		if _, err := io.ReadFull(conn, ip); err != nil {
+			return
+		}
+		host = net.IP(ip).String()
+	default:
+		_, _ = conn.Write([]byte{5, 8, 0, 1, 0, 0, 0, 0, 0, 0})
+		return
+	}
+	pb := make([]byte, 2)
+	if _, err := io.ReadFull(conn, pb); err != nil {
+		return
+	}
+	port := binary.BigEndian.Uint16(pb)
+	target := net.JoinHostPort(host, fmt.Sprintf("%d", port))
+
+	client := t.pickClient()
+	if client == nil {
+		_, _ = conn.Write([]byte{5, 1, 0, 1, 0, 0, 0, 0, 0, 0})
+		return
+	}
+	remote, err := client.Dial("tcp", target)
+	if err != nil {
+		_, _ = conn.Write([]byte{5, 4, 0, 1, 0, 0, 0, 0, 0, 0})
+		return
+	}
+	defer remote.Close()
+	_ = conn.SetDeadline(time.Time{})
+
+	if _, err := conn.Write([]byte{5, 0, 0, 1, 0, 0, 0, 0, 0, 0}); err != nil {
+		return
+	}
+
+	var wg sync.WaitGroup
+	wg.Add(2)
+	copyBuf := func(dst io.Writer, src io.Reader) {
+		defer wg.Done()
+		buf := make([]byte, 64*1024)
+		_, _ = io.CopyBuffer(dst, src, buf)
+	}
+	go copyBuf(remote, conn)
+	go copyBuf(conn, remote)
+	wg.Wait()
+}
+
+// Close shuts down the local SOCKS5 listener and all SSH sessions.
+func (t *SSHTunnel) Close() {
+	if !t.closed.CompareAndSwap(false, true) {
+		return
+	}
+	if t.ln != nil {
+		_ = t.ln.Close()
+	}
+	t.mu.Lock()
+	list := t.clients
+	t.clients = nil
+	t.mu.Unlock()
+	for _, c := range list {
+		_ = c.Close()
+	}
+}
