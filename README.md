@@ -1,88 +1,175 @@
 <div align="center">
 
-# Xenet
+<img src="docs/banner.svg" alt="Xenet — Fast, minimalist VPN client for Android, Windows & Linux" width="100%" />
 
-**Fast, minimalist Android VPN client powered by Xray & Turbo SSH**
+<br/>
 
-Manage subscriptions, import Xray & NPV Tunnel (`npvt-ssh://`) configs, run real proxy speed & latency tests, smart-connect to the fastest server in one tap, block ads, and benchmark your VPN vs. direct internet with Cloudflare Speed Test.
+[![Latest Release](https://img.shields.io/github/v/release/AMIRspel/Xenet?style=for-the-badge&label=Latest%20Version&color=13774a)](https://github.com/AMIRspel/Xenet/releases/latest)
+[![Android CI](https://img.shields.io/github/actions/workflow/status/AMIRspel/Xenet/android-build.yml?style=for-the-badge&label=Android&logo=android&logoColor=white)](https://github.com/AMIRspel/Xenet/actions/workflows/android-build.yml)
+[![Desktop CI](https://img.shields.io/github/actions/workflow/status/AMIRspel/Xenet/desktop-build.yml?style=for-the-badge&label=Windows%20%26%20Linux&logo=go&logoColor=white)](https://github.com/AMIRspel/Xenet/actions/workflows/desktop-build.yml)
+[![License: GPL-3.0](https://img.shields.io/badge/License-GPL--3.0-2b3137?style=for-the-badge)](LICENSE)
 
-[![Latest Release](https://img.shields.io/github/v/release/AMIRspel/Xenet?style=flat-square&label=Release&color=13774a)](https://github.com/AMIRspel/Xenet/releases/latest)
-[![Android CI](https://img.shields.io/github/actions/workflow/status/AMIRspel/Xenet/android-build.yml?style=flat-square&label=Build%20%26%20Tests)](https://github.com/AMIRspel/Xenet/actions)
-[![License: GPL-3.0](https://img.shields.io/badge/License-GPL--3.0-blue.svg?style=flat-square)](LICENSE)
-[![Android 7.0+](https://img.shields.io/badge/Android-7.0%2B%20(API%2024)-3DDC84?style=flat-square)](https://github.com/AMIRspel/Xenet/releases/latest)
+<br/>
 
-[**🇮🇷 فارسی (Persian README)**](README.fa.md) · [**Download Latest APK**](https://github.com/AMIRspel/Xenet/releases/latest) · [**Telegram Channel**](https://t.me/XenetVPN) · [**Support**](https://t.me/XenetSup) · [**Bot**](https://t.me/XenetBot)
+[**🇮🇷 نسخه فارسی (Persian README)**](README.fa.md) &nbsp;·&nbsp; [**📢 Telegram Channel**](https://t.me/XenetVPN) &nbsp;·&nbsp; [**🤖 Telegram Bot**](https://t.me/XenetBot) &nbsp;·&nbsp; [**💬 Support**](https://t.me/XenetSup)
 
 </div>
 
 ---
 
-## Download
+## Direct Download — Xenet `v1.5`
 
-Get the latest signed release APK from **[GitHub Releases](https://github.com/AMIRspel/Xenet/releases/latest)**:
+Click your platform below to **download directly** — no need to browse the Releases page:
 
-| APK / Package | Recommended For |
-| --- | --- |
-| **`Xenet-*-universal.apk`** | **Android (Recommended)** — works on all Android 7.0+ phones and tablets |
-| **`Xenet-*-arm64-v8a.apk`** | Android 64-bit ARM devices (smaller download) |
-| **`Xenet-*-armeabi-v7a.apk`** | Older 32-bit ARM Android devices |
-| **`Xenet-*-windows-amd64.zip`** | **Windows 10 / 11 (64-bit)** — portable package with Universal Xray-core & Wintun |
-| **`Xenet-*-linux-amd64.deb`** | **Ubuntu / Debian (64-bit)** — native `.deb` installer |
-| **`Xenet-*-linux-amd64.tar.gz`** | **Linux (64-bit)** — portable archive for any distro |
+<table>
+  <tr>
+    <th align="center" width="33%">Android (7.0+)</th>
+    <th align="center" width="33%">Windows (10 / 11 · 64-bit)</th>
+    <th align="center" width="33%">Linux (64-bit)</th>
+  </tr>
+  <tr>
+    <td align="center" valign="top">
+      <br/>
+      <a href="https://github.com/AMIRspel/Xenet/releases/download/v1.5/Xenet-1.5-universal.apk">
+        <img src="https://img.shields.io/badge/Download_APK-Universal_(Recommended)-13774a?style=for-the-badge&logo=android&logoColor=white" alt="Download Android Universal APK" />
+      </a>
+      <br/><br/>
+      <a href="https://github.com/AMIRspel/Xenet/releases/download/v1.5/Xenet-1.5-arm64-v8a.apk">ARM64 (64-bit)</a> ·
+      <a href="https://github.com/AMIRspel/Xenet/releases/download/v1.5/Xenet-1.5-armeabi-v7a.apk">ARMv7 (32-bit)</a>
+      <br/><br/>
+      <sub>Signed release APK · Updates in-place over previous versions</sub>
+      <br/>
+    </td>
+    <td align="center" valign="top">
+      <br/>
+      <a href="https://github.com/AMIRspel/Xenet/releases/download/v1.5/Xenet-1.5-windows-amd64.zip">
+        <img src="https://img.shields.io/badge/Download_ZIP-Windows_64--bit-0078D4?style=for-the-badge&logo=windows&logoColor=white" alt="Download Windows 64-bit" />
+      </a>
+      <br/><br/>
+      <sub>Portable package · Includes <code>Xenet.exe</code>, Universal <code>xray.exe</code>, <code>wintun.dll</code> &amp; geodata</sub>
+      <br/><br/>
+      <sub>Supports <b>System Proxy</b> + <b>TUN Mode</b> (UAC prompt on launch)</sub>
+      <br/>
+    </td>
+    <td align="center" valign="top">
+      <br/>
+      <a href="https://github.com/AMIRspel/Xenet/releases/download/v1.5/Xenet-1.5-linux-amd64.deb">
+        <img src="https://img.shields.io/badge/Download_.DEB-Ubuntu_%2F_Debian-E95420?style=for-the-badge&logo=ubuntu&logoColor=white" alt="Download Linux DEB" />
+      </a>
+      <br/><br/>
+      <a href="https://github.com/AMIRspel/Xenet/releases/download/v1.5/Xenet-1.5-linux-amd64.tar.gz">
+        <img src="https://img.shields.io/badge/Download_.TAR.GZ-All_Linux_Distros-30363D?style=for-the-badge&logo=linux&logoColor=white" alt="Download Linux tar.gz" />
+      </a>
+      <br/><br/>
+      <sub>Includes Universal <code>xray</code> &amp; geodata · One-time Polkit TUN setup</sub>
+      <br/>
+    </td>
+  </tr>
+</table>
 
-> **Seamless Updates:** All releases from `v1.1` onward are signed with a permanent release certificate so future updates install directly over the previous version without uninstalling. Verify downloads using `SHA256SUMS.txt`.
+<p align="center">
+  <sub>
+    Verify checksums:
+    <a href="https://github.com/AMIRspel/Xenet/releases/download/v1.5/SHA256SUMS.txt">Android SHA256SUMS</a> ·
+    <a href="https://github.com/AMIRspel/Xenet/releases/download/v1.5/DESKTOP-SHA256SUMS.txt">Desktop SHA256SUMS</a> ·
+    <a href="https://github.com/AMIRspel/Xenet/releases">All Releases</a>
+  </sub>
+</p>
+
+<details>
+<summary><b>Quick Installation &amp; TUN Mode Guide (Windows / Linux / Android)</b></summary>
+
+- **Windows:** Extract `Xenet-1.5-windows-amd64.zip` and run `Xenet.exe`. On first launch, click **Grant TUN Permission** (Windows UAC) if you want full-device TUN VPN, or choose **Use System Proxy** to connect without admin privileges.
+- **Linux (Ubuntu / Debian):**
+  ```bash
+  sudo apt install ./Xenet-1.5-linux-amd64.deb
+  xenet
+  ```
+  On first launch, click **Grant TUN Permission** (Polkit password prompt once) to grant `CAP_NET_ADMIN` to `xray` while keeping the GUI safely non-root.
+- **Linux (Portable `.tar.gz`):** Extract and run `./Xenet`.
+- **Android:** Tap `Xenet-1.5-universal.apk` to install or update directly over your existing Xenet app (permanent release signing key).
+
+</details>
 
 ---
 
-## Key Features
+## Why Xenet?
 
-| Feature | Description |
-| --- | --- |
-| **Universal Xray-core v26.7.5 (Modern + Legacy)** | Full support for **VLESS Encryption** (`mlkem768x25519plus`), **XHTTP** (`packet-up`, `stream-up`, `auto`), **`vcn` / `pcs` / `ech` / `pqv`**, non-TLS `httpupgrade`/`ws` configs, plus automatic migration & TLS cert pinning for older `allowInsecure=1` and `splithttp` configs. |
-| **Auto-Update Subscriptions (8h Default)** | Automatically refreshes subscription links in the background and on launch with a configurable interval (`Off`, `1h`, `3h`, `6h`, `8h`, `12h`, `24h`) in Connection Settings. |
-| **Smart Auto-Connect (⚡)** | Tap the lightning button on any subscription or config group to run real speed tests across all configs and automatically connect to the fastest working server. |
-| **Turbo Dual-Session SSH** | Native-speed multiplexed SSH tunnel with a 2-session parallel pool, `AES-GCM` / `ChaCha20-Poly1305`, 512 KiB buffers, optional `SSH-SSL (SNI)`, in-place Edit button, and full **`npvt-ssh://` (NPV Tunnel)** import support. |
-| **Real Ping (5× Parallel) & Real Test** | Measures real HTTP/HTTPS proxy delay (`generate_204`) through Xray/SSH — never fake TCP pings — and samples real download speed with `Fast` / `Good` / `Fair` / `Slow` badges and detailed long-press reports. |
-| **Persistent Test Results** | Test scores stay saved securely in encrypted local storage across app restarts until you re-test or update that subscription. |
-| **Cloudflare Speed Test Screen** | Dedicated full-screen **Speed Test** in Settings with animated speedometer gauge, Start button, body-timed Download/Upload, 5-sample Median Ping & Jitter, Route/ISP & IP verification, VPN vs. Direct verdict, and one-tap **Copy report**. |
-| **3-Layer Ad Blocker (ON/OFF)** | Combines Xray `geosite:category-ads-all` (`blackhole` with instant HTTP 403), 85+ global/popup/tracker & Iranian ad network rules, and IPv4/IPv6 AdGuard DNS (`94.140.14.14`). |
-| **Iran / Anti-DPI Mode (ON/OFF)** | One-tap toggle in Connection Settings (`MTU 1280`, TLS Hello fragmentation `50–100` / `1–3 ms`, TCP Keep-Alive, 5 recovery retries) plus 32 KiB Xray buffers and `tcpNoDelay`. |
-| **Auto-Pause on Offline & Phone Calls** | Cleanly pauses the VPN when internet drops (e.g. during incoming phone calls) and automatically reconnects on fresh ports once internet returns — with zero spurious disconnects on signal/RSSI changes. |
-| **Modern App Routing** | 3-tab selector (**All apps** / **Bypass VPN** / **Only VPN**) with real app icons, switches, chosen-first sorting, search, and instant apply to active VPN tunnels. |
-| **Smooth Native UI** | Hardware-accelerated 60–120fps scrolling, Light & Dark themes, sleek auto-dismiss floating notices, QR/clipboard/JSON/subscription import, and quick access to Telegram & GitHub. |
+<table>
+  <tr>
+    <td width="50%" valign="top">
+      <h3>Universal Xray-core (Modern + Legacy)</h3>
+      Connects seamlessly to <b>both</b> modern 2026 configs (<b>VLESS Encryption</b> <code>mlkem768x25519plus</code>, <b>XHTTP</b> <code>packet-up</code>/<code>stream-up</code>, <code>vcn</code>, <code>pcs</code>, <code>ech</code>, REALITY <code>pqv</code>) <b>and</b> legacy / non-TLS configs (<code>httpupgrade</code>/<code>ws</code> with <code>security=none</code>, <code>splithttp</code>, and automatic TLS cert SHA-256 pinning for old <code>allowInsecure=1</code> links).
+    </td>
+    <td width="50%" valign="top">
+      <h3>Turbo Dual-Session SSH + NPV Tunnel</h3>
+      Built-in 2-session parallel SSH engine with fast ciphers (<code>ChaCha20-Poly1305</code> / <code>AES-GCM</code>), 512 KiB buffers, optional <b>SSH-SSL (SNI)</b>, in-place <b>Edit</b> button, and direct import of <b><code>npvt-ssh://</code></b> share codes from NPV Tunnel.
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <h3>Smart Auto-Connect (⚡) &amp; Real Tests</h3>
+      Never relies on fake TCP pings. Measures real HTTP/HTTPS proxy latency (5× parallel <code>generate_204</code>) and real download speed, persists results across restarts, and auto-connects to the fastest working server in one tap.
+    </td>
+    <td width="50%" valign="top">
+      <h3>Cloudflare Speed Test &amp; Diagnostics</h3>
+      Dedicated Speed Test screen with animated gauge, 5-sample median ping &amp; jitter, body-timed download/upload, Route/ISP &amp; IP verification (comparing VPN vs. Direct), and one-tap report copy.
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <h3>3-Layer Ad Blocker &amp; Iran / Anti-DPI</h3>
+      One-tap <b>ON/OFF</b> toggles for 3-layer Ad Blocking (<code>geosite:category-ads-all</code> + 85+ global/popup/Iranian ad rules + AdGuard DNS) and <b>Iran / Anti-DPI Mode</b> (<code>MTU 1280</code>, TLS Hello Fragmentation, TCP Keep-Alive).
+    </td>
+    <td width="50%" valign="top">
+      <h3>Auto-Update Subs &amp; Rock-Solid Stability</h3>
+      Subscriptions refresh automatically every <b>8 hours</b> (configurable: Off, 1h–24h). Android auto-pauses during offline/phone calls and reconnects on fresh ports; Desktop cleans up system proxy automatically on exit.
+    </td>
+  </tr>
+</table>
 
 ---
 
-## Supported Protocols
+## Supported Protocols & Transports
 
-- **Xray Core (`AndroidLibXrayLite`):** `VLESS` (Reality & Vision), `VMess`, `Trojan`, `Shadowsocks`, `SOCKS`, `HTTP(S)`, and valid Xray outbound JSON.
-- **Turbo SSH Engine (`JSch`):** `ssh://`, `npvt-ssh://` (NPV Tunnel share codes), and manual SSH Add/Edit with optional `SNI` (SSH-SSL) — chained seamlessly with Xray so SSH servers support Ad Blocker, Real Ping, Real Test, Smart Connect, Speed Test, and App Routing.
-- **Not bundled:** `Hysteria2`, `TUIC`, `SSR`, and Shadowsocks plugins.
+<div align="center">
+
+`VLESS (incl. Encryption)` · `VMess` · `Trojan` · `Shadowsocks` · `WireGuard (JSON)` · `SOCKS5` · `HTTP/HTTPS` · `SSH` · `npvt-ssh://`
+
+`XHTTP` · `REALITY` · `TLS (vcn / pcs / ech)` · `WebSocket` · `HTTPUpgrade` · `gRPC` · `TCP` · `mKCP` · `SSH-SSL`
+
+</div>
 
 ---
 
 ## Build from Source
 
-**Requirements:** JDK 21, Android SDK Platform 35, Build Tools 35.0.0.
+<details>
+<summary><b>Android (Gradle) &amp; Desktop (Go + Wails) build commands</b></summary>
 
-```sh
+### Android
+```bash
 ./gradlew :app:testReleaseUnitTest :app:lintRelease :app:assembleDebug
 ```
 
-- **Application ID:** `app.xenet.client.v1`
-- **Current Version:** `1.1` (`versionCode 112`)
-- **CI & Automated Testing:** Every push runs **147 JVM unit tests**, Android Lint, and builds signed Release APKs via [GitHub Actions](.github/workflows/android-build.yml).
-- **Release Certificate SHA-256:** `13:8A:0B:09:E6:7A:5A:52:64:B3:B9:61:0B:96:E7:02:6C:63:E4:AD:CB:5B:8B:C0:DD:DE:01:73:2B:AC:08:E2`
+### Desktop (Windows & Linux)
+```bash
+cd desktop
+go test -v ./...
+# Linux:
+wails build -tags webkit2_41 -clean -o Xenet
+# Windows:
+wails build -clean -o Xenet.exe
+```
+
+</details>
 
 ---
 
-## Community & Support
+<div align="center">
 
-- **GitHub:** [AMIRspel/Xenet](https://github.com/AMIRspel/Xenet)
-- **Telegram Channel:** [@XenetVPN](https://t.me/XenetVPN)
-- **Support:** [@XenetSup](https://t.me/XenetSup)
-- **Bot:** [@XenetBot](https://t.me/XenetBot)
+Built with ❤️ by the **Xenet** community · Licensed under [GPL-3.0](LICENSE)
 
-## License
+[**Telegram Channel**](https://t.me/XenetVPN) · [**Telegram Bot**](https://t.me/XenetBot) · [**Support**](https://t.me/XenetSup) · [**Issues**](https://github.com/AMIRspel/Xenet/issues)
 
-Licensed under [GPL-3.0](LICENSE). Third-party components retain their respective licenses; see `app/src/main/assets/licenses/` and `third_party/`.
+</div>

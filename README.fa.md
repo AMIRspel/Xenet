@@ -1,17 +1,17 @@
 <div align="center">
 
-# Xenet (زنت)
+<img src="docs/banner.svg" alt="Xenet — کلاینت سریع و مینیمال برای اندروید، ویندوز و لینوکس" width="100%" />
 
-**کلاینت اندروید سریع، سبک و مینیمال با پشتیبانی از Xray و SSH پرسرعت**
+<br/>
 
-مدیریت سابسکریپشن‌ها، ایمپورت کانفیگ‌های Xray و کدهای **`npvt-ssh://`** (NPV Tunnel)، تست واقعی پینگ و سرعت، اتصال هوشمند به سریع‌ترین سرور با یک کلیک، ضد تبلیغ ۳ لایه و تست سرعت دقیق کلودفلر.
+[![آخرین نسخه](https://img.shields.io/github/v/release/AMIRspel/Xenet?style=for-the-badge&label=%D8%A2%D8%AE%D8%B1%DB%8C%D9%86%20%D9%86%D8%B3%D8%AE%D9%87&color=13774a)](https://github.com/AMIRspel/Xenet/releases/latest)
+[![بیلد اندروید](https://img.shields.io/github/actions/workflow/status/AMIRspel/Xenet/android-build.yml?style=for-the-badge&label=Android&logo=android&logoColor=white)](https://github.com/AMIRspel/Xenet/actions/workflows/android-build.yml)
+[![بیلد دسکتاپ](https://img.shields.io/github/actions/workflow/status/AMIRspel/Xenet/desktop-build.yml?style=for-the-badge&label=Windows%20%26%20Linux&logo=go&logoColor=white)](https://github.com/AMIRspel/Xenet/actions/workflows/desktop-build.yml)
+[![لایسنس](https://img.shields.io/badge/License-GPL--3.0-2b3137?style=for-the-badge)](LICENSE)
 
-[![Latest Release](https://img.shields.io/github/v/release/AMIRspel/Xenet?style=flat-square&label=%D8%A2%D8%AE%D8%B1%DB%8C%D9%86%20%D9%86%D8%B3%D8%AE%D9%87&color=13774a)](https://github.com/AMIRspel/Xenet/releases/latest)
-[![Android CI](https://img.shields.io/github/actions/workflow/status/AMIRspel/Xenet/android-build.yml?style=flat-square&label=%D8%A8%DB%8C%D9%84%D8%AF%20%D9%88%20%D8%AA%D8%B3%D8%AA)](https://github.com/AMIRspel/Xenet/actions)
-[![License: GPL-3.0](https://img.shields.io/badge/%D9%84%D8%A7%DB%8C%D8%B3%D9%86%D8%B3-GPL--3.0-blue.svg?style=flat-square)](LICENSE)
-[![Android 7.0+](https://img.shields.io/badge/%D8%A7%D9%86%D8%AF%D8%B1%D9%88%DB%8C%D8%AF-7.0%2B-3DDC84?style=flat-square)](https://github.com/AMIRspel/Xenet/releases/latest)
+<br/>
 
-[**🇬🇧 English README**](README.md) · [**دانلود آخرین نسخه (APK)**](https://github.com/AMIRspel/Xenet/releases/latest) · [**کانال تلگرام**](https://t.me/XenetVPN) · [**پشتیبانی**](https://t.me/XenetSup) · [**ربات تلگرام**](https://t.me/XenetBot)
+[**🇬🇧 English README**](README.md) &nbsp;·&nbsp; [**📢 کانال تلگرام**](https://t.me/XenetVPN) &nbsp;·&nbsp; [**🤖 ربات تلگرام**](https://t.me/XenetBot) &nbsp;·&nbsp; [**💬 پشتیبانی**](https://t.me/XenetSup)
 
 </div>
 
@@ -19,73 +19,137 @@
 
 <div dir="rtl">
 
-## دانلود برنامه
+## دانلود مستقیم — Xenet نسخه `v1.5`
 
-آخرین نسخه امضاشده **Xenet** را از صفحه **[Releases](https://github.com/AMIRspel/Xenet/releases/latest)** دانلود کنید:
+بدون نیاز به ورود به صفحه Releases، مستقیماً روی سیستم‌عامل خود کلیک کنید تا دانلود شروع شود:
 
-| فایل | مناسب برای |
-| --- | --- |
-| **`Xenet-*-universal.apk`** | **اندروید (پیشنهادی)** — قابل نصب روی تمام گوشی‌ها و تبلت‌های اندروید ۷ به بالا |
-| **`Xenet-*-arm64-v8a.apk`** | گوشی‌های اندروید ۶۴ بیتی (حجم کمتر) |
-| **`Xenet-*-armeabi-v7a.apk`** | گوشی‌های اندروید ۳۲ بیتی |
-| **`Xenet-*-windows-amd64.zip`** | **ویندوز ۱۰ و ۱۱ (۶۴ بیتی)** — نسخه پرتابل همراه با Xray-core و درایور Wintun (System Proxy + TUN) |
-| **`Xenet-*-linux-amd64.deb`** | **لینوکس اوبونتو / دبیان (۶۴ بیتی)** — بسته نصبی `.deb` |
-| **`Xenet-*-linux-amd64.tar.gz`** | **سایر توزیع‌های لینوکس (۶۴ بیتی)** — نسخه پرتابل |
+<table>
+  <tr>
+    <th align="center" width="33%">اندروید (۷.۰ به بالا)</th>
+    <th align="center" width="33%">ویندوز (۱۰ و ۱۱ · ۶۴ بیتی)</th>
+    <th align="center" width="33%">لینوکس (۶۴ بیتی)</th>
+  </tr>
+  <tr>
+    <td align="center" valign="top">
+      <br/>
+      <a href="https://github.com/AMIRspel/Xenet/releases/download/v1.5/Xenet-1.5-universal.apk">
+        <img src="https://img.shields.io/badge/%D8%AF%D8%A7%D9%86%D9%84%D9%88%D8%AF_APK-%D9%86%D8%B3%D8%AE%D9%87_%D8%AC%D8%A7%D9%85%D8%B9_(%D9%BE%DB%8C%D8%B4%D9%86%D9%87%D8%A7%D8%AF%DB%8C)-13774a?style=for-the-badge&logo=android&logoColor=white" alt="دانلود نسخه جامع اندروید" />
+      </a>
+      <br/><br/>
+      <a href="https://github.com/AMIRspel/Xenet/releases/download/v1.5/Xenet-1.5-arm64-v8a.apk">نسخه ۶۴ بیتی (ARM64)</a> ·
+      <a href="https://github.com/AMIRspel/Xenet/releases/download/v1.5/Xenet-1.5-armeabi-v7a.apk">نسخه ۳۲ بیتی (ARMv7)</a>
+      <br/><br/>
+      <sub>امضاشده دائمی · آپدیت مستقیم روی نسخه قبلی بدون حذف برنامه</sub>
+      <br/>
+    </td>
+    <td align="center" valign="top">
+      <br/>
+      <a href="https://github.com/AMIRspel/Xenet/releases/download/v1.5/Xenet-1.5-windows-amd64.zip">
+        <img src="https://img.shields.io/badge/%D8%AF%D8%A7%D9%86%D9%84%D9%88%D8%AF_ZIP-%D9%88%DB%8C%D9%86%D8%AF%D9%88%D8%B2_64_%D8%A8%DB%8C%D8%AA%DB%8C-0078D4?style=for-the-badge&logo=windows&logoColor=white" alt="دانلود نسخه ویندوز" />
+      </a>
+      <br/><br/>
+      <sub>نسخه پرتابل کامل · شامل <code>Xenet.exe</code>، هسته <code>xray.exe</code> و درایور <code>wintun.dll</code></sub>
+      <br/><br/>
+      <sub>پشتیبانی از <b>System Proxy</b> و <b>TUN Mode</b> (درخواست دسترسی خودکار)</sub>
+      <br/>
+    </td>
+    <td align="center" valign="top">
+      <br/>
+      <a href="https://github.com/AMIRspel/Xenet/releases/download/v1.5/Xenet-1.5-linux-amd64.deb">
+        <img src="https://img.shields.io/badge/%D8%AF%D8%A7%D9%86%D9%84%D9%88%D8%AF_.DEB-%D8%A7%D9%88%D8%A8%D9%88%D9%86%D8%AA%D9%88_%2F_%D8%AF%D8%A8%DB%8C%D8%A7%D9%86-E95420?style=for-the-badge&logo=ubuntu&logoColor=white" alt="دانلود بسته لینوکس DEB" />
+      </a>
+      <br/><br/>
+      <a href="https://github.com/AMIRspel/Xenet/releases/download/v1.5/Xenet-1.5-linux-amd64.tar.gz">
+        <img src="https://img.shields.io/badge/%D8%AF%D8%A7%D9%86%D9%84%D9%88%D8%AF_.TAR.GZ-%D8%B3%D8%A7%DB%8C%D8%B1_%D8%AA%D9%88%D8%B2%DB%8C%D8%B9%E2%80%8C%D9%87%D8%A7-30363D?style=for-the-badge&logo=linux&logoColor=white" alt="دانلود نسخه پرتابل لینوکس" />
+      </a>
+      <br/><br/>
+      <sub>شامل هسته جامع <code>xray</code> · فعال‌سازی یک‌باره TUN با Polkit بدون نیاز به Root</sub>
+      <br/>
+    </td>
+  </tr>
+</table>
 
-> **آپدیت بدون حذف برنامه:** تمام نسخه‌ها از `v1.1` به بعد با کلید ریلیز دائمی یکسان امضا می‌شوند و مستقیم روی نسخه قبلی بدون نیاز به پاک کردن برنامه آپدیت می‌شوند. فایل `SHA256SUMS.txt` نیز برای بررسی اصالت فایل‌ها در هر ریلیز قرار دارد.
+<p align="center">
+  <sub>
+    بررسی اصالت فایل‌ها:
+    <a href="https://github.com/AMIRspel/Xenet/releases/download/v1.5/SHA256SUMS.txt">SHA256 اندروید</a> ·
+    <a href="https://github.com/AMIRspel/Xenet/releases/download/v1.5/DESKTOP-SHA256SUMS.txt">SHA256 دسکتاپ</a> ·
+    <a href="https://github.com/AMIRspel/Xenet/releases">آرشیو نسخه‌ها</a>
+  </sub>
+</p>
+
+<details>
+<summary><b>راهنمای سریع نصب و فعال‌سازی TUN Mode (ویندوز، لینوکس و اندروید)</b></summary>
+
+- **ویندوز:** فایل `Xenet-1.5-windows-amd64.zip` را استخراج و `Xenet.exe` را اجرا کنید. در اولین اجرا، برای فعال‌سازی حالت VPN کامل سیستم (**TUN Mode**) روی **Grant TUN Permission** کلیک کنید؛ یا از حالت **System Proxy** بدون نیاز به دسترسی ادمین استفاده کنید.
+- **لینوکس (اوبونتو / دبیان):**
+  ```bash
+  sudo apt install ./Xenet-1.5-linux-amd64.deb
+  xenet
+  ```
+  در اولین اجرا روی **Grant TUN Permission** بزنید تا فقط یک بار مجوز `CAP_NET_ADMIN` به فایل `xray` داده شود و حالت TUN بدون اجرای گرافیکی با Root کار کند.
+- **لینوکس (پرتابل `.tar.gz`):** فایل را اکسترکت و `./Xenet` را اجرا کنید.
+- **اندروید:** فایل `Xenet-1.5-universal.apk` را نصب کنید (مستقیماً روی نسخه قبلی آپدیت می‌شود).
+
+</details>
 
 ---
 
-## امکانات و ویژگی‌های کلیدی
+## ویژگی‌ها و امکانات کلیدی
 
-| ویژگی | توضیحات |
-| --- | --- |
-| **هسته جامع Xray-core v26.7.5 (سازگار با قدیم و جدید)** | پشتیبانی کامل از **VLESS Encryption** (`mlkem768x25519plus`)، **XHTTP** (`packet-up` و `stream-up`)، پارامترهای **`vcn` / `pcs` / `ech` / `pqv`**، کانفیگ‌های بدون TLS (`httpupgrade`/`ws` با `security=none`) و سازگاری خودکار با کانفیگ‌های قدیمی (`allowInsecure=1` و `splithttp`). |
-| **آپدیت خودکار ساب (پیش‌فرض هر ۸ ساعت)** | به‌روزرسانی خودکار لینک‌های ساب در پس‌زمینه و هنگام باز کردن برنامه، با قابلیت تنظیم بازه زمانی (`خاموش`، `۱`، `۳`، `۶`، `۸`، `۱۲` یا `۲۴` ساعت) در تنظیمات اتصال. |
-| **اتصال هوشمند به سریع‌ترین کانفیگ (⚡)** | با لمس آیکون صاعقه در کادر هر ساب یا گروه، برنامه از تمام کانفیگ‌ها تست سرعت واقعی می‌گیرد و به‌طور خودکار به سریع‌ترین سرور متصل می‌شود. |
-| **موتور پرسرعت SSH + ایمپورت NPV Tunnel** | استخر **۲ سشن موازی SSH** برای حذف گلوگاه TCP، رمزنگاری سریع `AES-GCM`/`ChaCha20`، بافر ۵۱۲ کیلوبایتی، پشتیبانی از `SSH-SSL (SNI)`، دکمه **ویرایش (Edit)** روی کانفیگ‌های SSH و ایمپورت مستقیم کدهای **`npvt-ssh://`** برنامه NPV Tunnel. |
-| **تست پینگ واقعی (۵× موازی) و Real Test** | به‌جای پینگ خام و غیرواقعی TCP، تأخیر واقعی HTTP/HTTPS (`generate_204`) را از داخل هسته اندازه‌گیری می‌کند و در Real Test سرعت دانلود واقعی را با برچسب کیفیت (`Fast`/`Good`/`Fair`/`Slow`) و گزارش کامل نمایش می‌دهد. |
-| **ماندگاری گزارش‌های تست** | نتایج تست هر کانفیگ در حافظه رمزنگاری‌شده ذخیره می‌شود و با بستن و باز کردن مجدد برنامه پاک نمی‌شود (تا زمان تست مجدد یا آپدیت لینک ساب). |
-| **صفحه اختصاصی تست سرعت کلودفلر** | صفحه تمام‌صفحه **Speed Test** در تنظیمات با گیج سرعت انیمیشن‌دار، دکمه شروع، اندازه‌گیری دقیق پینگ، جیتر، دانلود، آپلود، مسیر/ISP و IP (مقایسه VPN و اینترنت مستقیم) و دکمه **Copy report**. |
-| **ضد تبلیغ ۳ لایه (ON / OFF)** | ترکیب دیتابیس `geosite:category-ads-all` با پاسخ فوری `HTTP 403`، بیش از ۸۵ شبکه تبلیغاتی، پاپ‌آپ، ردیاب و ۱۸ شبکه تبلیغاتی ایرانی (یکتانت، تپسل، ادیوری، نجوا و...) و AdGuard DNS (IPv4 + IPv6). |
-| **حالت ضد فیلترینگ ایران (ON / OFF)** | دکمه فعال/غیرفعال در **Connection Settings** با `MTU 1280`، فرگمنت `TLS Hello` (`50–100` / `1–3 ms`)، `TCP Keep-Alive` و ۵ بار تلاش مجدد، به‌همراه بافر ۳۲ کیلوبایتی Xray و `tcpNoDelay`. |
-| **توقف و وصل مجدد خودکار هنگام قطعی نت** | هنگام قطع شدن اینترنت (مثلاً زنگ خوردن گوشی و قطع دیتای موبایل) اتصال را تمیز متوقف می‌کند و به‌محض بازگشت نت، خودکار با پورت تازه متصل می‌شود — بدون قطعی‌های بی‌دلیل ناشی از تغییر آنتن‌دهی. |
-| **مدیریت مدرن برنامه‌ها (App Routing)** | ۳ تب واضح (**All apps** / **Bypass VPN** / **Only VPN**) با آیکون واقعی برنامه‌ها، جستجو، سوییچ‌های مدرن و اعمال فوری روی تونل فعال. |
-| **رابط کاربری روان و سبک** | اسکرول ۶۰ تا ۱۲۰ فریم سخت‌افزاری بدون لگ، تم روشن و تاریک، اعلان‌های شناور با محو شدن خودکار، ایمپورت از کلیپ‌بورد/QR/JSON/ساب و دسترسی سریع به تلگرام و گیت‌هاب. |
-
----
-
-## پروتکل‌های پشتیبانی‌شده
-
-- **هسته Xray (`AndroidLibXrayLite`):** `VLESS` (شامل Reality و Vision)، `VMess`، `Trojan`، `Shadowsocks`، `SOCKS`، `HTTP(S)` و Xray Outbound JSON.
-- **موتور SSH پرسرعت (`JSch`):** لینک‌های `ssh://`، کدهای **`npvt-ssh://`** (NPV Tunnel) و فرم افزودن/ویرایش SSH با پشتیبانی از `SNI` — یکپارچه با Xray (پشتیبانی کامل از ضد تبلیغ، تست پینگ/سرعت، اتصال هوشمند و App Routing).
-- **پشتیبانی نمی‌شود:** `Hysteria2`، `TUIC`، `SSR` و پلاگین‌های Shadowsocks.
-
----
-
-## ساخت از سورس (Build from Source)
-
-**پیش‌نیازها:** JDK 21، Android SDK Platform 35، Build Tools 35.0.0.
-
-```sh
-./gradlew :app:testReleaseUnitTest :app:lintRelease :app:assembleDebug
-```
-
-- **شناسه برنامه:** `app.xenet.client.v1`
-- **نسخه فعلی:** `1.1` (`versionCode 112`)
-- **تست و انتشار خودکار:** با هر تغییر روی مخزن، **۱۴۷ تست واحد** و Android Lint از طریق [GitHub Actions](.github/workflows/android-build.yml) اجرا می‌شود.
+<table>
+  <tr>
+    <td width="50%" valign="top">
+      <h3>هسته جامع Xray-core (سازگار با قدیم و جدید)</h3>
+      اتصال همزمان و بدون خطا به <b>کانفیگ‌های جدید ۲۰۲۶</b> (شامل <b>VLESS Encryption</b> <code>mlkem768x25519plus</code>، <b>XHTTP</b>، پارامترهای <code>vcn</code>، <code>pcs</code>، <code>ech</code>، REALITY <code>pqv</code>) و <b>کانفیگ‌های قدیمی و بدون TLS</b> (مثل <code>httpupgrade</code>/<code>ws</code> با <code>security=none</code>، <code>splithttp</code> و پین خودکار گواهی TLS برای <code>allowInsecure=1</code>).
+    </td>
+    <td width="50%" valign="top">
+      <h3>موتور SSH پرسرعت + ایمپورت NPV Tunnel</h3>
+      استخر <b>۲ سشن موازی SSH</b> با رمزنگاری سریع <code>ChaCha20-Poly1305</code> / <code>AES-GCM</code>، بافر ۵۱۲ کیلوبایتی، پشتیبانی از <b>SSH-SSL (SNI)</b>، دکمه <b>ویرایش (Edit)</b> و ایمپورت مستقیم کدهای <b><code>npvt-ssh://</code></b> برنامه NPV Tunnel.
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <h3>اتصال هوشمند (⚡) و تست واقعی پینگ و سرعت</h3>
+      به‌جای پینگ خام TCP، تأخیر واقعی HTTP/HTTPS (۵× موازی) و سرعت دانلود واقعی را از داخل هسته می‌سنجد، نتایج را ذخیره می‌کند و با یک لمس به سریع‌ترین سرور متصل می‌شود.
+    </td>
+    <td width="50%" valign="top">
+      <h3>صفحه اختصاصی تست سرعت کلودفلر</h3>
+      اندازه‌گیری دقیق پینگ میانه (۵ نمونه)، جیتر، سرعت دانلود و آپلود واقعی، نمایش IP و ISP (مقایسه اینترنت مستقیم و VPN) با گیج سرعت انیمیشن‌دار و دکمه کپی گزارش.
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <h3>ضد تبلیغ ۳ لایه و حالت Iran / Anti-DPI</h3>
+      کلیدهای مجزای <b>روشن/خاموش</b> برای حذف تبلیغات سایت‌ها و اپلیکیشن‌ها (<code>geosite:category-ads-all</code> + بیش از ۸۵ شبکه جهانی و ایرانی + AdGuard DNS) و عبور از فیلترینگ DPI (<code>MTU 1280</code>، TLS Hello Fragment و Keep-Alive).
+    </td>
+    <td width="50%" valign="top">
+      <h3>آپدیت خودکار ساب و پایداری فوق‌العاده</h3>
+      به‌روزرسانی خودکار لینک‌های ساب هر <b>۸ ساعت</b> (قابل تغییر در تنظیمات). توقف و اتصال مجدد خودکار هنگام قطع نت یا تماس تلفنی در اندروید و پاک‌سازی تضمینی پراکسی سیستم هنگام بستن برنامه در ویندوز و لینوکس.
+    </td>
+  </tr>
+</table>
 
 ---
 
-## ارتباط و پشتیبانی
+## پروتکل‌ها و ترنسپورت‌های پشتیبانی‌شده
 
-- **گیت‌هاب پروژه:** [AMIRspel/Xenet](https://github.com/AMIRspel/Xenet)
-- **کانال تلگرام:** [@XenetVPN](https://t.me/XenetVPN)
-- **پشتیبانی:** [@XenetSup](https://t.me/XenetSup)
-- **ربات تلگرام:** [@XenetBot](https://t.me/XenetBot)
+<div align="center" dir="ltr">
 
-## لایسنس
+`VLESS (incl. Encryption)` · `VMess` · `Trojan` · `Shadowsocks` · `WireGuard (JSON)` · `SOCKS5` · `HTTP/HTTPS` · `SSH` · `npvt-ssh://`
 
-این پروژه تحت مجوز [GPL-3.0](LICENSE) منتشر شده است.
+`XHTTP` · `REALITY` · `TLS (vcn / pcs / ech)` · `WebSocket` · `HTTPUpgrade` · `gRPC` · `TCP` · `mKCP` · `SSH-SSL`
+
+</div>
+
+</div>
+
+---
+
+<div align="center">
+
+ساخته‌شده با ❤️ برای جامعه **Xenet** · منتشرشده تحت لایسنس [GPL-3.0](LICENSE)
+
+[**کانال تلگرام**](https://t.me/XenetVPN) · [**ربات تلگرام**](https://t.me/XenetBot) · [**پشتیبانی**](https://t.me/XenetSup) · [**گزارش مشکل**](https://github.com/AMIRspel/Xenet/issues)
 
 </div>
