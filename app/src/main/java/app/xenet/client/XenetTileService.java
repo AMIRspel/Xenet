@@ -79,6 +79,7 @@ public final class XenetTileService extends TileService {
   });
  }
 
+ @android.annotation.SuppressLint("StartActivityAndCollapseDeprecated")
  private void openApp(){
   Intent open=new Intent(this,MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
   try{
