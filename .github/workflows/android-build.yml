@@ -99,11 +99,11 @@ jobs:
           body: |
             ## Xenet ${{ github.ref_name }}
 
-            ### What's new in Xenet 1.7
-            - **Subscription Data Usage & Expiry Progress Bar (Android + Windows + Linux):** automatically reads `Subscription-Userinfo` headers from your subscription links and displays remaining data, expiry countdown, and a color-coded progress bar (`green` / `amber` / `red`) right inside each subscription card.
-            - **Android Quick Settings Tile:** add the **Xenet** tile to your Android notification shade (next to Wi-Fi & Bluetooth) to see live VPN status and toggle VPN ON/OFF in one tap without even opening the app.
-            - **Desktop Keyboard Shortcuts (Windows & Linux):** press `Ctrl+Shift+X` (or `Space`) to Connect/Disconnect, `Ctrl+N` to Add Config, `Ctrl+,` for Settings, and `Ctrl+T` for Cloudflare Speed Test.
-            - **Everything from Xenet 1.6:** Native System Tray (Windows & Linux), circular framed Xenet logo, expanded Connection Settings (Bypass LAN, Bypass Iran `.ir`, Sniffing, Domain Strategy, 5 DNS providers, MTU, IPv6, TCP Fast Open, Mux, TLS Fragment, Ping Server), Universal Xray-core & Turbo SSH (`npvt-ssh://`).
+            ### What's new in Xenet 1.1 (Android + Windows + Linux)
+            - **Cross-Platform Desktop Release (Windows & Linux):** native Go + Wails desktop app with **System Proxy**, **Full-Device TUN Mode** (UAC on Windows + one-time Polkit `pkexec` on Linux), **System Tray** next to the clock & battery, and keyboard shortcuts (`Ctrl+Shift+X`, `Ctrl+N`, `Ctrl+,`, `Ctrl+T`).
+            - **Universal Xray-core + Turbo Dual-Session SSH:** full support for modern 2026 configs (**VLESS Encryption** `mlkem768x25519plus`, **XHTTP**, `vcn`, `pcs`, `ech`, REALITY `pqv`), non-TLS `httpupgrade`/`ws`, legacy `allowInsecure=1` automatic cert pinning, and **NPV Tunnel (`npvt-ssh://`)** import + SSH Edit.
+            - **Subscription Quota & Expiry Progress Bar:** reads `Subscription-Userinfo` headers and displays remaining data, expiry countdown, and color-coded progress bars on every subscription card, plus **8-hour automatic subscription updates** (configurable).
+            - **Android Quick Settings Tile & Expanded Connection Settings:** one-tap VPN toggle from Android's notification shade (next to Wi-Fi/Bluetooth), circular Xenet logo everywhere, Bypass LAN, Bypass Iran (`.ir`), Protocol Sniffing, Domain Strategy, 5 DNS providers, MTU, IPv6, TCP Fast Open, Mux, TLS Fragment, Smart Auto-Connect (⚡), 5× Parallel Real Ping, and Cloudflare Speed Test.
             - **Automatic Subscription Updates (Default: Every 8 Hours):** refreshes all subscription links automatically in the background (`JobScheduler`) and on app launch, with configurable intervals (`Off`, `1h`, `3h`, `6h`, `8h`, `12h`, `24h`) in **Settings → Connection Settings → Auto-Update Subscriptions**.
             - **Everything from Xenet 1.1:** Turbo Dual-Session SSH + `npvt-ssh://` (NPV Tunnel) import & Edit button, Real Ping (5× parallel) & Smart Auto-Connect (⚡), Dedicated Cloudflare Speed Test, 3-Layer Ad Blocker & Iran / Anti-DPI toggles, Auto-Pause on offline/calls, and seamless in-place updates.
 
