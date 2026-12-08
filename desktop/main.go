@@ -30,11 +30,12 @@ func main() {
 	}()
 
 	err := wails.Run(&options.App{
-		Title:     "Xenet",
-		Width:     440,
-		Height:    780,
-		MinWidth:  390,
-		MinHeight: 620,
+		Title:             "Xenet",
+		Width:             440,
+		Height:            780,
+		MinWidth:          390,
+		MinHeight:         620,
+		HideWindowOnClose: true,
 		AssetServer: &assetserver.Options{
 			Assets: assets,
 		},

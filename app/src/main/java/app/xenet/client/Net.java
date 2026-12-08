@@ -4,6 +4,12 @@ public final class Net {
  public static final int BYTES=2*1024*1024;public static final long BODY_MS=4000;
  public static final String PING_URL_PRIMARY="https://www.gstatic.com/generate_204";
  public static final String PING_URL_FALLBACK="https://cp.cloudflare.com/generate_204";
+ public static final String PING_URL_ANDROID="https://connectivitycheck.android.com/generate_204";
+ public static String resolvePingUrl(String key){
+  if("cloudflare".equals(key))return PING_URL_FALLBACK;
+  if("android".equals(key))return PING_URL_ANDROID;
+  return PING_URL_PRIMARY;
+ }
  public static final String REAL_FALLBACK_URL="https://cachefly.cachefly.net/10mb.test";
  public static final OkHttpClient CLIENT=new OkHttpClient.Builder().protocols(Collections.singletonList(Protocol.HTTP_1_1)).connectTimeout(7,TimeUnit.SECONDS).readTimeout(5,TimeUnit.SECONDS).callTimeout(12,TimeUnit.SECONDS).followRedirects(false).followSslRedirects(false).build();
  public static String subscription(String url)throws Exception {return subscription(url,0);}
@@ -38,10 +44,15 @@ public final class Net {
  public static double mbps(long bytes,long nanos){return bytes<16384||nanos<=0?-1:bytes*8000.0/nanos;}
  /** Real proxy HTTP delay test through local Xray HTTP inbound. */
  public static Result pingThroughProxy(Profile p,int httpPort,int timeoutMs,Tasks tasks,Tasks.Job job)throws Exception {
-  Result r=pingAt(p,httpPort,timeoutMs,tasks,job,PING_URL_PRIMARY);
+  return pingThroughProxy(p,httpPort,timeoutMs,"gstatic",tasks,job);
+ }
+ public static Result pingThroughProxy(Profile p,int httpPort,int timeoutMs,String pingUrlKey,Tasks tasks,Tasks.Job job)throws Exception {
+  String primary=resolvePingUrl(pingUrlKey);
+  String fallback=primary.equals(PING_URL_FALLBACK)?PING_URL_PRIMARY:PING_URL_FALLBACK;
+  Result r=pingAt(p,httpPort,timeoutMs,tasks,job,primary);
   if(r.error.startsWith("HTTP_")||r.error.equals("RESPONSE")){
    job.check();
-   Result fb=pingAt(p,httpPort,timeoutMs,tasks,job,PING_URL_FALLBACK);
+   Result fb=pingAt(p,httpPort,timeoutMs,tasks,job,fallback);
    if(fb.error.isEmpty())return fb;
   }
   return r;

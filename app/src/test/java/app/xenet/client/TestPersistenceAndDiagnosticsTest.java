@@ -136,22 +136,24 @@ public class TestPersistenceAndDiagnosticsTest {
   assertEquals(10,NetDiagnostics.computeJitter(Arrays.asList(100L,115L,110L)));
  }
 
- @Test public void adBlockAddsBlackholeAndGeositeRule()throws Exception {
-  ConnectionOptions on=new ConnectionOptions(Parser.obj("adBlock",true));
-  assertTrue(on.adBlock);
-  assertTrue(new ConnectionOptions(on.json()).adBlock);
+ @Test public void routingAndNetworkOptionsApplyCleanly()throws Exception {
+  ConnectionOptions on=new ConnectionOptions(Parser.obj("bypassLan",true,"bypassIran",true,"sniffing",false,"domainStrategy","IPIfNonMatch","ipv6",false,"tcpFastOpen",true,"dns","94.140.14.14","pingUrl","cloudflare"));
+  assertTrue(on.bypassLan);
+  assertTrue(on.bypassIran);
+  assertFalse(on.sniffing);
+  assertFalse(on.ipv6);
+  assertTrue(on.tcpFastOpen);
+  assertEquals("IPIfNonMatch",on.domainStrategy);
+  assertEquals("cloudflare",on.pingUrl);
+  assertEquals(on.json().toString(),new ConnectionOptions(on.json()).json().toString());
   JSONObject c=new JSONObject(CoreConfig.build(p("id",""),21001,21002,on,true));
   JSONArray outs=c.getJSONArray("outbounds");
-  JSONObject blk=outs.getJSONObject(outs.length()-1);
-  assertEquals("block",blk.getString("tag"));
-  assertEquals("blackhole",blk.getString("protocol"));
-  assertEquals("http",blk.getJSONObject("settings").getJSONObject("response").getString("type"));
+  assertEquals("direct",outs.getJSONObject(outs.length()-1).getString("tag"));
+  assertTrue(outs.getJSONObject(0).getJSONObject("streamSettings").getJSONObject("sockopt").getBoolean("tcpFastOpen"));
   JSONArray rules=c.getJSONObject("routing").getJSONArray("rules");
-  assertEquals("block",rules.getJSONObject(0).getString("outboundTag"));
-  assertEquals("geosite:category-ads-all",rules.getJSONObject(0).getJSONArray("domain").getString(0));
-  assertEquals("proxy",rules.getJSONObject(1).getString("outboundTag"));
+  assertEquals("direct",rules.getJSONObject(0).getString("outboundTag"));
   assertEquals("IPIfNonMatch",c.getJSONObject("routing").getString("domainStrategy"));
-  assertTrue(c.has("dns"));
+  assertFalse(c.getJSONArray("inbounds").getJSONObject(0).getJSONObject("sniffing").getBoolean("enabled"));
  }
 
  @Test public void sshUriAndLocalSocksChainParseCleanly()throws Exception {

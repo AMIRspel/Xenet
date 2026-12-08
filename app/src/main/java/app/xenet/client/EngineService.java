@@ -192,7 +192,7 @@ public final class EngineService extends VpnService {
         probeCores.add(localEng.core);
         if(localEng.ssh!=null)probeSsh.add(localEng.ssh);
         if(job.cancelled.get())break;
-        result=Net.pingThroughProxy(p,http,options.pingTimeout,localTasks,localJob);
+        result=Net.pingThroughProxy(p,http,options.pingTimeout,options.pingUrl,localTasks,localJob);
        } catch(InterruptedException e){break;}
        catch(Exception e){
         if(job.cancelled.get())break;
@@ -249,14 +249,16 @@ public final class EngineService extends VpnService {
  private int port()throws Exception {try(ServerSocket s=new ServerSocket(0,1,InetAddress.getByName("127.0.0.1"))){return s.getLocalPort();}}
  private synchronized void ensureEngineReady(){
   if(!engineReady){
-   File geo=new File(getFilesDir(),"geosite.dat");
-   if(!geo.isFile()||geo.length()<100000){
-    File tmp=new File(getFilesDir(),"geosite.dat.tmp");
-    try(InputStream in=getAssets().open("geosite.dat");FileOutputStream out=new FileOutputStream(tmp)){
-     byte[] buf=new byte[32768];int n;while((n=in.read(buf))!=-1)out.write(buf,0,n);
-     out.flush();
-     tmp.renameTo(geo);
-    }catch(Exception ignored){tmp.delete();}
+   for(String asset:new String[]{"geosite.dat","geoip.dat"}){
+    File geo=new File(getFilesDir(),asset);
+    if(!geo.isFile()||geo.length()<100000){
+     File tmp=new File(getFilesDir(),asset+".tmp");
+     try(InputStream in=getAssets().open(asset);FileOutputStream out=new FileOutputStream(tmp)){
+      byte[] buf=new byte[32768];int n;while((n=in.read(buf))!=-1)out.write(buf,0,n);
+      out.flush();
+      tmp.renameTo(geo);
+     }catch(Exception ignored){tmp.delete();}
+    }
    }
    Seq.setContext(getApplicationContext());Libv2ray.initCoreEnv(getFilesDir().getAbsolutePath(),"");engineReady=true;
   }
@@ -283,7 +285,7 @@ public final class EngineService extends VpnService {
  }
  private StartedEngine createStartedEngine(Profile p,int http,int socks,boolean dualSsh)throws Exception {
   ensureEngineReady();
-  boolean hasGeosite=options.adBlock&&new File(getFilesDir(),"geosite.dat").isFile();
+  boolean hasGeosite=options.bypassIran&&new File(getFilesDir(),"geosite.dat").isFile()&&new File(getFilesDir(),"geoip.dat").isFile();
   SshTunnel ssh=null;
   String configJson;
   if("ssh".equals(p.protocol)){
@@ -314,11 +316,9 @@ public final class EngineService extends VpnService {
  }
  private void startVpn(Tasks.Job job,Profile p)throws Exception {
   vpnHttp=port();vpnSocks=port();while(vpnSocks==vpnHttp)vpnSocks=port();
-  Builder b=new Builder().setSession("Xenet").setMtu(options.mtu).addAddress("172.19.0.2",30).addAddress("fdfe:dcba:9876::2",126).addRoute("0.0.0.0",0).addRoute("::",0);
-  if(options.adBlock){
-   b.addDnsServer("94.140.14.14").addDnsServer("94.140.15.15").addDnsServer("2a10:50c0::ad1:ff").addDnsServer("2a10:50c0::ad2:ff");
-  }else{
-   b.addDnsServer(options.dns);
+  Builder b=new Builder().setSession("Xenet").setMtu(options.mtu).addAddress("172.19.0.2",30).addRoute("0.0.0.0",0).addDnsServer(options.dns);
+  if(options.ipv6){
+   b.addAddress("fdfe:dcba:9876::2",126).addRoute("::",0);
   }
   if(Build.VERSION.SDK_INT>=22)b.setUnderlyingNetworks(null);
   if(Build.VERSION.SDK_INT>=29)b.setMetered(false);

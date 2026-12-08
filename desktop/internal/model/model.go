@@ -33,7 +33,7 @@ type TestResult struct {
 // ConnectionOptions holds user connection & behavior preferences.
 type ConnectionOptions struct {
 	Mode               string `json:"mode"`               // "proxy" or "tun"
-	DNS                string `json:"dns"`                // "1.1.1.1", "8.8.8.8", "9.9.9.9"
+	DNS                string `json:"dns"`                // "1.1.1.1", "8.8.8.8", "9.9.9.9", "94.140.14.14", "77.88.8.8"
 	MTU                int    `json:"mtu"`                // 1280..1500
 	Mux                string `json:"mux"`                // "config", "off", "on"
 	Concurrency        int    `json:"concurrency"`        // 1..16
@@ -41,8 +41,13 @@ type ConnectionOptions struct {
 	FragmentSize       string `json:"fragmentSize"`       // "50-100", "100-200", "200-400"
 	FragmentDelay      string `json:"fragmentDelay"`      // "0-1", "1-3", "10-20"
 	KeepAlive          string `json:"keepAlive"`          // "config", "on"
-	AdBlock            bool   `json:"adBlock"`            // 3-layer Ad Blocker
+	TCPFastOpen        bool   `json:"tcpFastOpen"`        // TCP Fast Open
+	BypassLan          bool   `json:"bypassLan"`          // Bypass LAN / Private IPs
+	BypassIran         bool   `json:"bypassIran"`         // Bypass Iran (.ir) sites
+	Sniffing           bool   `json:"sniffing"`           // HTTP/TLS/QUIC protocol sniffing
+	DomainStrategy     string `json:"domainStrategy"`     // "AsIs", "IPIfNonMatch", "IPOnDemand"
 	PingTimeout        int    `json:"pingTimeout"`        // 2000, 4000, 6000
+	PingURL            string `json:"pingUrl"`            // "gstatic", "cloudflare", "android"
 	SubAutoUpdateHours int    `json:"subAutoUpdateHours"` // 0, 1, 3, 6, 8, 12, 24
 	Theme              string `json:"theme"`              // "system", "light", "dark"
 }
@@ -59,8 +64,13 @@ func DefaultOptions() ConnectionOptions {
 		FragmentSize:       "100-200",
 		FragmentDelay:      "10-20",
 		KeepAlive:          "config",
-		AdBlock:            false,
+		TCPFastOpen:        false,
+		BypassLan:          true,
+		BypassIran:         false,
+		Sniffing:           true,
+		DomainStrategy:     "AsIs",
 		PingTimeout:        3000,
+		PingURL:            "gstatic",
 		SubAutoUpdateHours: 8,
 		Theme:              "system",
 	}

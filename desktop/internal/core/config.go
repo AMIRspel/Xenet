@@ -14,34 +14,8 @@ import (
 	"app.xenet.desktop/internal/model"
 )
 
-var adRules = []string{
-	// Global web & mobile ad networks
-	"domain:doubleclick.net", "domain:googlesyndication.com", "domain:googleadservices.com", "domain:adservice.google.com",
-	"domain:pagead2.googlesyndication.com", "domain:tpc.googlesyndication.com", "domain:ads.youtube.com", "domain:ad.doubleclick.net",
-	"domain:pubads.g.doubleclick.net", "domain:securepubads.g.doubleclick.net", "domain:ads.google.com", "domain:admob.com",
-	"domain:ads-fa.spotify.com", "domain:adeventtracker.spotify.com", "domain:audio-ads.spotify.com", "domain:heads-fa.spotify.com",
-	"domain:amazon-adsystem.com", "domain:aax.amazon-adsystem.com", "domain:an.facebook.com", "domain:ads.facebook.com",
-	"domain:ads.instagram.com", "domain:ads.tiktok.com", "domain:analytics.tiktok.com", "domain:ads.twitter.com", "domain:ads-api.twitter.com",
-	"domain:ads.reddit.com", "domain:events.reddit.com", "domain:ads.pinterest.com", "domain:ads.linkedin.com", "domain:ads.snapchat.com",
-	"domain:bat.bing.com", "domain:ads.yahoo.com", "domain:an.yandex.ru", "domain:mc.yandex.ru",
-	// Programmatic, native & popup/redirect ad networks
-	"domain:taboola.com", "domain:outbrain.com", "domain:mgid.com", "domain:revcontent.com", "domain:criteo.com", "domain:adnxs.com",
-	"domain:pubmatic.com", "domain:rubiconproject.com", "domain:openx.net", "domain:adsrvr.org", "domain:media.net", "domain:sharethrough.com",
-	"domain:triplelift.com", "domain:casalemedia.com", "domain:popads.net", "domain:popcash.net", "domain:propellerads.com",
-	"domain:adsterra.com", "domain:exoclick.com", "domain:juicyads.com", "domain:trafficjunky.net", "domain:clickadu.com",
-	"domain:monetag.com", "domain:richads.com", "domain:galaksion.com", "domain:evadav.com", "domain:pushground.com", "domain:hilltopads.net",
-	// Trackers & analytics
-	"domain:google-analytics.com", "domain:googletagmanager.com", "domain:app-measurement.com", "domain:appsflyer.com",
-	"domain:adjust.com", "domain:branch.io", "domain:kochava.com", "domain:singular.net", "domain:amplitude.com", "domain:mixpanel.com",
-	"domain:hotjar.com", "domain:clarity.ms", "domain:scorecardresearch.com", "domain:quantserve.com", "domain:comscore.com",
-	"domain:imrworldwide.com", "domain:demdex.net", "domain:omtrdc.net", "domain:bluekai.com", "domain:krxd.net",
-	// Iranian web & mobile ad networks
-	"domain:yektanet.com", "domain:tapsell.ir", "domain:adivery.com", "domain:sanjagh.pro", "domain:sabavision.com",
-	"domain:kaprila.com", "domain:mediaad.org", "domain:najva.com", "domain:pushe.co", "domain:chabok.io",
-	"domain:magnetadservices.com", "domain:adad.ir", "domain:deema.agency", "domain:anetwork.ir", "domain:clickyab.com",
-	"domain:adnegah.net", "domain:faradid.ir", "domain:adtrace.io", "domain:metrix.ir",
-	// High-confidence ad keywords
-	"keyword:adservice.", "keyword:doubleclick", "keyword:googlesyndication", "keyword:adsystem.", "keyword:adserver.", "keyword:pagead",
+var lanCIDRs = []string{
+	"127.0.0.0/8", "10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16", "169.254.0.0/16", "::1/128", "fc00::/7", "fe80::/10",
 }
 
 // BuildParams controls Xray JSON generation.
@@ -154,49 +128,53 @@ func Build(p model.Profile, params BuildParams) (string, error) {
 	normalizeOutbounds(outs, params.CertSHA256)
 	outs[0]["tag"] = "proxy"
 
-	// Ensure TCP nodelay on compatible outbounds
+	// Ensure TCP nodelay & optional TCP Fast Open on compatible outbounds
 	if tcpCompatible(outs[0]) {
 		ss := ensureMap(outs[0], "streamSettings")
 		sock := ensureMap(ss, "sockopt")
 		if _, has := sock["tcpNoDelay"]; !has {
 			sock["tcpNoDelay"] = true
 		}
+		if params.Options.TCPFastOpen {
+			if _, has := sock["tcpFastOpen"]; !has {
+				sock["tcpFastOpen"] = true
+			}
+		}
 	}
 
-	// Add direct outbound (for local/private traffic in TUN mode)
+	// Add direct outbound (for local/private & bypass rules)
 	outs = append(outs, map[string]any{"tag": "direct", "protocol": "freedom", "settings": map[string]any{}})
 
 	var rules []any
-	if params.Options.AdBlock {
-		outs = append(outs, map[string]any{
-			"tag":      "block",
-			"protocol": "blackhole",
-			"settings": map[string]any{"response": map[string]any{"type": "http"}},
-		})
-		blocked := make([]string, 0, len(adRules)+1)
-		if params.HasGeosite {
-			blocked = append(blocked, "geosite:category-ads-all")
-		}
-		blocked = append(blocked, adRules...)
+	if params.Options.BypassLan || params.EnableTUN {
 		rules = append(rules, map[string]any{
 			"type":        "field",
-			"domain":      blocked,
-			"outboundTag": "block",
-		})
-	}
-
-	// Bypass private LAN IPs in TUN mode
-	if params.EnableTUN {
-		rules = append(rules, map[string]any{
-			"type":        "field",
-			"ip":          []string{"127.0.0.0/8", "10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16", "169.254.0.0/16", "::1/128", "fc00::/7", "fe80::/10"},
+			"ip":          lanCIDRs,
 			"outboundTag": "direct",
 		})
+	}
+	if params.Options.BypassIran {
+		irDom := []string{"domain:ir"}
+		if params.HasGeosite {
+			irDom = append([]string{"geosite:ir"}, irDom...)
+		}
+		rules = append(rules, map[string]any{
+			"type":        "field",
+			"domain":      irDom,
+			"outboundTag": "direct",
+		})
+		if params.HasGeosite {
+			rules = append(rules, map[string]any{
+				"type":        "field",
+				"ip":          []string{"geoip:ir"},
+				"outboundTag": "direct",
+			})
+		}
 	}
 
 	inboundTags := []string{"http-local", "socks-local"}
 	sniffing := map[string]any{
-		"enabled":      true,
+		"enabled":      params.Options.Sniffing,
 		"destOverride": []string{"http", "tls", "quic"},
 		"routeOnly":    true,
 	}
@@ -226,9 +204,7 @@ func Build(p model.Profile, params BuildParams) (string, error) {
 			mtu = 1400
 		}
 		dnsList := []string{params.Options.DNS}
-		if params.Options.AdBlock {
-			dnsList = []string{"94.140.14.14", "94.140.15.15"}
-		} else if len(dnsList) == 0 || dnsList[0] == "" {
+		if len(dnsList) == 0 || dnsList[0] == "" {
 			dnsList = []string{"1.1.1.1"}
 		}
 		inbounds = append(inbounds, map[string]any{
@@ -253,9 +229,9 @@ func Build(p model.Profile, params BuildParams) (string, error) {
 		"outboundTag": "proxy",
 	})
 
-	domainStrategy := "AsIs"
-	if params.Options.AdBlock {
-		domainStrategy = "IPIfNonMatch"
+	domainStrategy := params.Options.DomainStrategy
+	if domainStrategy != "AsIs" && domainStrategy != "IPIfNonMatch" && domainStrategy != "IPOnDemand" {
+		domainStrategy = "AsIs"
 	}
 
 	cfg := map[string]any{
@@ -279,9 +255,7 @@ func Build(p model.Profile, params BuildParams) (string, error) {
 		},
 	}
 
-	if params.Options.AdBlock {
-		cfg["dns"] = map[string]any{"servers": []string{"94.140.14.14", "94.140.15.15"}}
-	} else if params.EnableTUN && params.Options.DNS != "" {
+	if params.EnableTUN && params.Options.DNS != "" {
 		cfg["dns"] = map[string]any{"servers": []string{params.Options.DNS}}
 	}
 

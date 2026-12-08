@@ -254,7 +254,7 @@ public final class MainActivity extends Activity {
  private void beginTest(String type,String scope){if(!canEdit())return;int n=0;for(Profile p:profiles)if(inScope(p,scope))n++;if(n==0){notice("Add a server first.");return;}Runnable run=()->{for(Profile p:profiles)if(inScope(p,scope)){collapsed.remove(p.group.isEmpty()?"manual":p.group);results.remove(p.id);}rebuild(true);permission(()->command(type,"",scope));};if(type.equals(EngineService.REAL))confirm("Start Real Test?","Tests all "+n+" servers in this group, one at a time. Each server runs a real proxy ping followed by up to 2 MiB (or 4 seconds) of download sampling. Results are saved until you re-test or update the subscription. Disconnect other VPNs first. Tap the main button to stop.","Start test",run);else run.run();}
  private boolean inScope(Profile p,String scope){return scope.isEmpty()||p.group.equals(scope)||(scope.equals("manual")&&p.group.isEmpty());}
  private String appVersion(){try{return getPackageManager().getPackageInfo(getPackageName(),0).versionName;}catch(Exception e){return "unknown";}}
- private void settings(){sheet("Settings",(b,d)->{add(b,text("APPEARANCE",12,true,muted),-1,-2,0);gap(b,10);LinearLayout choices=row();add(choices,button("Light",R.drawable.ic_sun,!dark,()->setTheme(false,d)),0,-2,1);add(choices,new View(this),10,1,0);add(choices,button("Dark",R.drawable.ic_moon,dark,()->setTheme(true,d)),0,-2,1);add(b,choices,-1,-2,0);gap(b,20);add(b,text("TOOLS & CONNECTION",12,true,muted),-1,-2,0);gap(b,10);add(b,settingsCard(R.drawable.ic_speed,"Internet & VPN Speed Test","Cloudflare ping, jitter, download & upload",null,false,()->{d.dismiss();openDiagnostics();}),-1,-2,0);gap(b,10);add(b,settingsCard(R.drawable.ic_grid,"App Routing","Choose which apps use or bypass VPN",null,false,()->{d.dismiss();startActivityForResult(new Intent(this,AppRoutingActivity.class),12);}),-1,-2,0);gap(b,10);add(b,settingsCard(R.drawable.ic_sliders,"Connection Settings","Anti-DPI, Ad Blocker, Auto-Update & MTU",null,false,()->{d.dismiss();connectionSettings();}),-1,-2,0);gap(b,18);add(b,text("Xenet "+appVersion(),13,false,muted),-1,-2,0);});}
+ private void settings(){sheet("Settings",(b,d)->{add(b,text("APPEARANCE",12,true,muted),-1,-2,0);gap(b,10);LinearLayout choices=row();add(choices,button("Light",R.drawable.ic_sun,!dark,()->setTheme(false,d)),0,-2,1);add(choices,new View(this),10,1,0);add(choices,button("Dark",R.drawable.ic_moon,dark,()->setTheme(true,d)),0,-2,1);add(b,choices,-1,-2,0);gap(b,20);add(b,text("TOOLS & CONNECTION",12,true,muted),-1,-2,0);gap(b,10);add(b,settingsCard(R.drawable.ic_speed,"Internet & VPN Speed Test","Cloudflare ping, jitter, download & upload",null,false,()->{d.dismiss();openDiagnostics();}),-1,-2,0);gap(b,10);add(b,settingsCard(R.drawable.ic_grid,"App Routing","Choose which apps use or bypass VPN",null,false,()->{d.dismiss();startActivityForResult(new Intent(this,AppRoutingActivity.class),12);}),-1,-2,0);gap(b,10);add(b,settingsCard(R.drawable.ic_sliders,"Connection Settings","Routing, DNS, MTU, Mux, Fragment & Auto-Update",null,false,()->{d.dismiss();connectionSettings();}),-1,-2,0);gap(b,18);add(b,text("Xenet "+appVersion(),13,false,muted),-1,-2,0);});}
  private void smartConnect(String scope){
   if(!canEdit())return;
   int n=0;for(Profile p:profiles)if(inScope(p,scope))n++;
@@ -318,47 +318,21 @@ public final class MainActivity extends Activity {
  }
  private TextView text(String value,float size,boolean bold,int color){TextView t=new TextView(this);t.setText(value);t.setTextSize(size);t.setTypeface(face(bold));t.setTextColor(color);t.setIncludeFontPadding(false);t.setLineSpacing(0,1.15f);t.setGravity(Gravity.CENTER_VERTICAL);return t;}
  private Spinner optionPicker(LinearLayout b,String label,String[] values,int selected){add(b,text(label,15,true,ink),-1,-2,0);gap(b,8);Spinner picker=new Spinner(this);ArrayAdapter<String> items=new ArrayAdapter<String>(this,android.R.layout.simple_spinner_item,values){@Override public View getView(int position,View convert,ViewGroup parent){LinearLayout selected=row();selected.setPadding(dp(14),dp(12),dp(14),dp(12));selected.setMinimumHeight(dp(52));TextView t=text(getItem(position),15,true,ink);MainActivity.this.add(selected,t,0,-2,1);ImageView arrow=icon(R.drawable.ic_right,muted);arrow.setRotation(90);MainActivity.this.add(selected,arrow,18,18,0);return selected;}@Override public View getDropDownView(int position,View convert,ViewGroup parent){TextView t=text(getItem(position),15,false,ink);t.setBackgroundColor(card);t.setPadding(dp(14),dp(14),dp(14),dp(14));t.setMinHeight(dp(50));return t;}};picker.setAdapter(items);picker.setBackground(outlined(paper,line,14));picker.setSelection(selected);add(b,picker,-1,-2,0);return picker;}
+ private Switch styledSwitch(String title,boolean checked){
+  Switch s=new Switch(this);s.setText(title);s.setTextColor(ink);s.setTextSize(15.5f);s.setTypeface(face(true));s.setChecked(checked);s.setMinHeight(dp(46));
+  if(s.getThumbDrawable()!=null)s.getThumbDrawable().mutate().setColorFilter(ink,PorterDuff.Mode.SRC_IN);
+  if(s.getTrackDrawable()!=null)s.getTrackDrawable().mutate().setColorFilter(line,PorterDuff.Mode.SRC_IN);
+  return s;
+ }
  private void connectionSettings(){
   ConnectionOptions o;
   try{o=new ConnectionOptions(data==null?null:data.optJSONObject("options"));}catch(Exception e){try{o=ConnectionOptions.defaults();}catch(Exception ignored){return;}}
-  final boolean antiDpiOn=o.fragment.equals("tlshello")&&o.mtu==1280&&o.keepAlive.equals("on");
-  final boolean adBlockOn=o.adBlock;
   final int autoHours=o.subAutoUpdateHours;
-  final String netSub="DNS "+(adBlockOn?"94.140.14.14 (AdGuard)":o.dns)+" · MTU "+o.mtu+" · Keep-Alive "+(o.keepAlive.equals("on")?"On":"Config");
+  final String routeSub=(o.bypassLan?"LAN Direct":"All IPs")+" · "+(o.bypassIran?"Iran Direct":"Iran VPN")+" · Sniffing "+(o.sniffing?"On":"Off")+" · "+o.domainStrategy;
+  final String netSub="DNS "+o.dns+" · MTU "+o.mtu+" · IPv6 "+(o.ipv6?"On":"Off")+(o.tcpFastOpen?" · TFO":"");
   final String muxSub="Mux "+(o.mux.equals("on")?"On ("+o.concurrency+")":o.mux.equals("off")?"Off":"Config")+" · Fragment "+(o.fragment.equals("tlshello")?"On ("+o.fragmentSize+")":"Config");
-  final String recSub="Auto-reconnect "+(o.reconnect?"On":"Off")+" · "+o.retryCount+" retries · "+(o.pingTimeout/1000)+"s ping";
+  final String recSub="Auto-reconnect "+(o.reconnect?"On":"Off")+" · "+o.retryCount+" retries · "+(o.pingTimeout/1000)+"s ("+o.pingUrl+")";
   sheet("Connection settings",(b,d)->{
-   add(b,settingsCard(
-    R.drawable.ic_bolt,
-    "Iran / Anti-DPI Mode",
-    antiDpiOn?"Active · MTU 1280 · TLS Fragment (50–100) · Keep-Alive":"Off · Tap to enable MTU 1280, TLS Fragment & Keep-Alive",
-    antiDpiOn?"ON":"OFF",
-    antiDpiOn,
-    ()->{
-     if(!canEdit())return;d.dismiss();
-     try{
-      JSONObject patch=antiDpiOn
-       ?Parser.obj("mtu",1400,"keepAlive","config","fragment","config","fragmentSize","100-200","fragmentDelay","10-20")
-       :Parser.obj("dns","1.1.1.1","mtu",1280,"keepAlive","on","fragment","tlshello","fragmentSize","50-100","fragmentDelay","1-3","reconnect",true,"retryCount",5,"retryDelay",1000,"pingTimeout",4000);
-      edit(x->x.put("options",ConnectionOptions.merge(x.optJSONObject("options"),patch)),FeedbackPolicy.Event.CONNECTION_SAVED);
-     }catch(Exception e){showError(e);}
-    }
-   ),-1,-2,0);
-   gap(b,10);
-   add(b,settingsCard(
-    R.drawable.ic_info,
-    "Ad Blocker",
-    adBlockOn?"Active · Blocks web, app & tracker ads (Xray + AdGuard DNS)":"Off · Tap to block website & in-app ads",
-    adBlockOn?"ON":"OFF",
-    adBlockOn,
-    ()->{
-     if(!canEdit())return;d.dismiss();
-     try{
-      edit(x->x.put("options",ConnectionOptions.merge(x.optJSONObject("options"),Parser.obj("adBlock",!adBlockOn))),FeedbackPolicy.Event.CONNECTION_SAVED);
-     }catch(Exception e){showError(e);}
-    }
-   ),-1,-2,0);
-   gap(b,10);
    add(b,settingsCard(
     R.drawable.ic_refresh,
     "Auto-Update Subscriptions",
@@ -368,13 +342,15 @@ public final class MainActivity extends Activity {
     ()->{d.dismiss();editSubAutoUpdate(autoHours);}
    ),-1,-2,0);
    gap(b,16);
-   add(b,text("ADVANCED TUNING",12,true,muted),-1,-2,0);
+   add(b,text("CONNECTION & ROUTING",12,true,muted),-1,-2,0);
    gap(b,10);
-   add(b,settingsCard(R.drawable.ic_globe,"Network & Battery",netSub,null,false,()->{d.dismiss();editConnectionSection(0);}),-1,-2,0);
+   add(b,settingsCard(R.drawable.ic_grid,"Routing & Bypass",routeSub,null,false,()->{d.dismiss();editConnectionSection(3);}),-1,-2,0);
+   gap(b,10);
+   add(b,settingsCard(R.drawable.ic_globe,"Network & DNS",netSub,null,false,()->{d.dismiss();editConnectionSection(0);}),-1,-2,0);
    gap(b,10);
    add(b,settingsCard(R.drawable.ic_sliders,"Mux & Fragment",muxSub,null,false,()->{d.dismiss();editConnectionSection(1);}),-1,-2,0);
    gap(b,10);
-   add(b,settingsCard(R.drawable.ic_refresh,"Recovery & Ping",recSub,null,false,()->{d.dismiss();editConnectionSection(2);}),-1,-2,0);
+   add(b,settingsCard(R.drawable.ic_speed,"Recovery & Ping",recSub,null,false,()->{d.dismiss();editConnectionSection(2);}),-1,-2,0);
    gap(b,18);
    add(b,button("Restore connection defaults",0,false,()->{if(!canEdit())return;d.dismiss();edit(x->{ConnectionOptions current=new ConnectionOptions(x.optJSONObject("options"));x.put("options",ConnectionOptions.defaults().json().put("appMode",current.appMode).put("packages",new JSONArray(current.packages)));},FeedbackPolicy.Event.DEFAULTS_RESTORED);}),-1,-2,0);
   });
@@ -400,22 +376,48 @@ public final class MainActivity extends Activity {
  private int index(String[] a,String value){int i=java.util.Arrays.asList(a).indexOf(value);return i<0?0:i;}
  private void saveConnectionPatch(JSONObject patch,Dialog d){if(!canEdit())return;d.dismiss();edit(x->x.put("options",ConnectionOptions.merge(x.optJSONObject("options"),patch)),FeedbackPolicy.Event.CONNECTION_SAVED);}
  private void selection(Spinner picker,Runnable change){picker.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener(){public void onItemSelected(AdapterView<?> a,View v,int i,long id){change.run();}public void onNothingSelected(AdapterView<?> a){}});}
- private void editConnectionSection(int section){try{ConnectionOptions o=new ConnectionOptions(data==null?null:data.optJSONObject("options"));sheet(section==0?"Network & Battery":section==1?"Mux & Fragment":"Recovery & Ping",(b,d)->{
-  if(section==0){
-   String[] servers={"1.1.1.1","8.8.8.8","9.9.9.9"};
+ private void editConnectionSection(int section){try{ConnectionOptions o=new ConnectionOptions(data==null?null:data.optJSONObject("options"));String secTitle=section==0?"Network & DNS":section==1?"Mux & Fragment":section==2?"Recovery & Ping":"Routing & Bypass";sheet(secTitle,(b,d)->{
+  if(section==3){
    LinearLayout g1=settingGroup(b);
-   Spinner dns=optionPicker(g1,"Tunnel DNS",new String[]{"Cloudflare · 1.1.1.1","Google · 8.8.8.8","Quad9 · 9.9.9.9"},index(servers,o.dns));
-   gap(g1,8);add(g1,text("DNS used for apps inside the VPN tunnel.",13,false,muted),-1,-2,0);
+   Switch lan=styledSwitch("Bypass LAN & Private IPs",o.bypassLan);
+   add(g1,lan,-1,-2,0);
+   gap(g1,6);add(g1,text("Keep local Wi-Fi routers, printers, and private network addresses direct.",13,false,muted),-1,-2,0);
    gap(b,12);
    LinearLayout g2=settingGroup(b);
-   Spinner mtu=optionPicker(g2,"Packet size (MTU)",new String[]{"1280 · best for mobile / Iran","1400 · default","1500 · standard"},o.mtu==1280?0:o.mtu==1500?2:1);
-   gap(g2,8);add(g2,text("Smaller MTU prevents stalls on restricted mobile networks.",13,false,muted),-1,-2,0);
+   Switch iran=styledSwitch("Bypass Iran Sites (.ir)",o.bypassIran);
+   add(g2,iran,-1,-2,0);
+   gap(g2,6);add(g2,text("Route Iranian websites & local banking directly without VPN.",13,false,muted),-1,-2,0);
+   gap(b,12);
+   LinearLayout g3=settingGroup(b);
+   Switch sniff=styledSwitch("Protocol Sniffing",o.sniffing);
+   add(g3,sniff,-1,-2,0);
+   gap(g3,10);
+   String[] strats={"AsIs","IPIfNonMatch","IPOnDemand"};
+   Spinner strat=optionPicker(g3,"Domain Strategy",new String[]{"AsIs · default (fastest)","IPIfNonMatch · resolve if unmatched","IPOnDemand · resolve for IP rules"},index(strats,o.domainStrategy));
+   gap(b,18);
+   add(b,button("Save routing settings",0,true,()->{try{saveConnectionPatch(Parser.obj("bypassLan",lan.isChecked(),"bypassIran",iran.isChecked(),"sniffing",sniff.isChecked(),"domainStrategy",strats[strat.getSelectedItemPosition()]),d);}catch(Exception e){showError(e);}}),-1,-2,0);
+  }else if(section==0){
+   String[] servers={"1.1.1.1","8.8.8.8","9.9.9.9","94.140.14.14","77.88.8.8"};
+   int[] mtus={1280,1360,1400,1500};
+   int mtuIdx=o.mtu==1280?0:o.mtu==1360?1:o.mtu==1500?3:2;
+   LinearLayout g1=settingGroup(b);
+   Spinner dns=optionPicker(g1,"Tunnel DNS",new String[]{"Cloudflare · 1.1.1.1","Google · 8.8.8.8","Quad9 · 9.9.9.9","AdGuard · 94.140.14.14","Yandex · 77.88.8.8"},index(servers,o.dns));
+   gap(g1,8);add(g1,text("DNS server used for apps inside the VPN tunnel.",13,false,muted),-1,-2,0);
+   gap(b,12);
+   LinearLayout g2=settingGroup(b);
+   Spinner mtu=optionPicker(g2,"Packet size (MTU)",new String[]{"1280 · best for mobile","1360 · balanced","1400 · default","1500 · standard"},mtuIdx);
+   gap(g2,12);
+   Switch ipv6=styledSwitch("IPv6 Routing",o.ipv6);
+   add(g2,ipv6,-1,-2,0);
+   gap(g2,6);add(g2,text("Turn off IPv6 if your server only supports IPv4.",13,false,muted),-1,-2,0);
    gap(b,12);
    LinearLayout g3=settingGroup(b);
    Spinner keep=optionPicker(g3,"TCP Keep-Alive",new String[]{"Use config settings","On · keep idle connections alive"},o.keepAlive.equals("on")?1:0);
-   gap(g3,8);add(g3,text("Helps keep connections alive on aggressive mobile NAT.",13,false,muted),-1,-2,0);
+   gap(g3,10);
+   Switch tfo=styledSwitch("TCP Fast Open",o.tcpFastOpen);
+   add(g3,tfo,-1,-2,0);
    gap(b,18);
-   add(b,button("Save network settings",0,true,()->{try{saveConnectionPatch(Parser.obj("dns",servers[dns.getSelectedItemPosition()],"mtu",new int[]{1280,1400,1500}[mtu.getSelectedItemPosition()],"keepAlive",keep.getSelectedItemPosition()==1?"on":"config"),d);}catch(Exception e){showError(e);}}),-1,-2,0);
+   add(b,button("Save network settings",0,true,()->{try{saveConnectionPatch(Parser.obj("dns",servers[dns.getSelectedItemPosition()],"mtu",mtus[mtu.getSelectedItemPosition()],"ipv6",ipv6.isChecked(),"keepAlive",keep.getSelectedItemPosition()==1?"on":"config","tcpFastOpen",tfo.isChecked()),d);}catch(Exception e){showError(e);}}),-1,-2,0);
   }else if(section==1){
    LinearLayout g1=settingGroup(b);
    Spinner mux=optionPicker(g1,"Mux",new String[]{"Use config settings","Off","On · compatible profiles"},o.mux.equals("on")?2:o.mux.equals("off")?1:0);
@@ -424,20 +426,19 @@ public final class MainActivity extends Activity {
    gap(g1,8);add(g1,text("Applies to compatible TCP/WS profiles. Vision & Reality keep their own settings.",13,false,muted),-1,-2,0);
    gap(b,12);
    LinearLayout g2=settingGroup(b);
-   Spinner fragment=optionPicker(g2,"TLS Hello Fragmentation",new String[]{"Use config settings","On · bypass DPI SNI filtering"},o.fragment.equals("tlshello")?1:0);
+   Spinner fragment=optionPicker(g2,"TLS Hello Fragmentation",new String[]{"Use config settings","On · split ClientHello"},o.fragment.equals("tlshello")?1:0);
    String[] sizes={"50-100","100-200","200-400"},delays={"0-1","1-3","10-20"};
    gap(g2,12);
    Spinner size=optionPicker(g2,"Fragment size",new String[]{"50–100 bytes · small","100–200 bytes · default","200–400 bytes · large"},index(sizes,o.fragmentSize));
    gap(g2,12);
    Spinner delay=optionPicker(g2,"Gap between fragments",new String[]{"0–1 ms · shortest","1–3 ms · short","10–20 ms · default"},index(delays,o.fragmentDelay));
-   gap(g2,8);add(g2,text("Splits TLS ClientHello on TCP/WS profiles to help bypass DPI.",13,false,muted),-1,-2,0);
    Runnable enabled=()->{streams.setEnabled(mux.getSelectedItemPosition()==2);streams.setAlpha(streams.isEnabled()?1f:.45f);boolean on=fragment.getSelectedItemPosition()==1;size.setEnabled(on);delay.setEnabled(on);size.setAlpha(on?1f:.45f);delay.setAlpha(on?1f:.45f);};
    selection(mux,enabled);selection(fragment,enabled);enabled.run();
    gap(b,18);
    add(b,button("Save transport settings",0,true,()->{try{saveConnectionPatch(Parser.obj("mux",new String[]{"config","off","on"}[mux.getSelectedItemPosition()],"concurrency",new int[]{1,4,8,16}[streams.getSelectedItemPosition()],"fragment",fragment.getSelectedItemPosition()==1?"tlshello":"config","fragmentSize",sizes[size.getSelectedItemPosition()],"fragmentDelay",delays[delay.getSelectedItemPosition()]),d);}catch(Exception e){showError(e);}}),-1,-2,0);
   }else{
    LinearLayout g1=settingGroup(b);
-   Switch reconnect=new Switch(this);reconnect.setText("Auto-pause & reconnect");reconnect.setTextColor(ink);reconnect.setTextSize(15.5f);reconnect.setTypeface(face(true));reconnect.setChecked(o.reconnect);reconnect.setMinHeight(dp(48));if(reconnect.getThumbDrawable()!=null)reconnect.getThumbDrawable().mutate().setColorFilter(ink,PorterDuff.Mode.SRC_IN);if(reconnect.getTrackDrawable()!=null)reconnect.getTrackDrawable().mutate().setColorFilter(line,PorterDuff.Mode.SRC_IN);
+   Switch reconnect=styledSwitch("Auto-pause & reconnect",o.reconnect);
    add(g1,reconnect,-1,-2,0);
    gap(g1,6);add(g1,text("Pauses the config when internet drops (e.g. phone calls) and reconnects automatically when internet returns.",13,false,muted),-1,-2,0);
    gap(b,12);
@@ -448,9 +449,11 @@ public final class MainActivity extends Activity {
    gap(b,12);
    LinearLayout g3=settingGroup(b);
    Spinner ping=optionPicker(g3,"Ping timeout",new String[]{"2 seconds · default","4 seconds","6 seconds"},o.pingTimeout==4000?1:o.pingTimeout==6000?2:0);
-   gap(g3,8);add(g3,text("Per-request timeout for Real Ping tests.",13,false,muted),-1,-2,0);
+   gap(g3,12);
+   String[] pingKeys={"gstatic","cloudflare","android"};
+   Spinner pingSrv=optionPicker(g3,"Ping test server",new String[]{"Google (gstatic) · default","Cloudflare (cp.cloudflare)","Android (connectivitycheck)"},index(pingKeys,o.pingUrl));
    gap(b,18);
-   add(b,button("Save recovery settings",0,true,()->{try{saveConnectionPatch(Parser.obj("reconnect",reconnect.isChecked(),"retryCount",new int[]{1,3,5}[count.getSelectedItemPosition()],"retryDelay",new int[]{1000,2000,5000}[delay.getSelectedItemPosition()],"pingTimeout",new int[]{2000,4000,6000}[ping.getSelectedItemPosition()]),d);}catch(Exception e){showError(e);}}),-1,-2,0);
+   add(b,button("Save recovery settings",0,true,()->{try{saveConnectionPatch(Parser.obj("reconnect",reconnect.isChecked(),"retryCount",new int[]{1,3,5}[count.getSelectedItemPosition()],"retryDelay",new int[]{1000,2000,5000}[delay.getSelectedItemPosition()],"pingTimeout",new int[]{2000,4000,6000}[ping.getSelectedItemPosition()],"pingUrl",pingKeys[pingSrv.getSelectedItemPosition()]),d);}catch(Exception e){showError(e);}}),-1,-2,0);
   }
  });}catch(Exception e){showError(e);}}
  private void connect(){if(busy()){stop();return;}if(working){notice("Wait for the subscription update to finish.");return;}if(profiles.isEmpty()){addMenu();return;}if(!getSharedPreferences("xenet-controls",0).getBoolean("consent",false)){confirm("Before connecting","Xenet routes other apps through your selected server. Engine connections bypass the tunnel to avoid loops. Subscription updates use the active Xenet proxy when available; otherwise they connect directly. Only use trusted servers. This experimental build has not passed security or leak audits.","Continue",()->{getSharedPreferences("xenet-controls",0).edit().putBoolean("consent",true).apply();connect();});return;}pendingProfile=data.optString("selected");permission(()->{Intent i=VpnService.prepare(this);if(i!=null)startActivityForResult(i,3);else command(EngineService.VPN,pendingProfile,"");});}

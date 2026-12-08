@@ -16,6 +16,7 @@ import (
 	"app.xenet.desktop/internal/parser"
 	"app.xenet.desktop/internal/store"
 	"app.xenet.desktop/internal/sysnet"
+	"app.xenet.desktop/internal/tray"
 	wailsrt "github.com/wailsapp/wails/v2/pkg/runtime"
 )
 
@@ -40,6 +41,7 @@ type App struct {
 	taskCancel      context.CancelFunc
 	stopAutoSub     chan struct{}
 	shutdownOnce    sync.Once
+	tray            *tray.Controller
 }
 
 func NewApp() *App {
@@ -56,6 +58,54 @@ func NewApp() *App {
 
 func (a *App) startup(ctx context.Context) {
 	a.ctx = ctx
+	a.tray = tray.Start(tray.Actions{
+		OnToggleConnect: func() {
+			a.mu.Lock()
+			busy := a.state != "idle"
+			a.mu.Unlock()
+			if busy {
+				_ = a.Disconnect()
+			} else {
+				_ = a.Connect()
+			}
+		},
+		OnToggleMode: func() {
+			opts := a.store.Load().Options
+			if opts.Mode == "tun" {
+				opts.Mode = "proxy"
+				_ = a.SaveOptions(opts)
+			} else {
+				if !sysnet.GetTunStatus().Ready {
+					if a.ctx != nil {
+						wailsrt.WindowShow(a.ctx)
+						wailsrt.WindowUnminimise(a.ctx)
+					}
+					return
+				}
+				opts.Mode = "tun"
+				_ = a.SaveOptions(opts)
+			}
+		},
+		OnShowWindow: func() {
+			if a.ctx != nil {
+				wailsrt.WindowShow(a.ctx)
+				wailsrt.WindowUnminimise(a.ctx)
+			}
+		},
+		OnQuit: func() {
+			a.shutdown(a.ctx)
+			if a.ctx != nil {
+				wailsrt.Quit(a.ctx)
+			}
+		},
+	})
+	go func() {
+		time.Sleep(600 * time.Millisecond)
+		s := a.GetSnapshot()
+		if a.tray != nil {
+			a.tray.Update(s.State, s.ActiveName, s.Mode)
+		}
+	}()
 	go a.autoSubLoop()
 }
 
@@ -63,14 +113,21 @@ func (a *App) shutdown(ctx context.Context) {
 	a.shutdownOnce.Do(func() {
 		close(a.stopAutoSub)
 		_ = a.Disconnect()
+		if a.tray != nil {
+			a.tray.Stop()
+		}
 	})
 }
 
 func (a *App) emit() {
+	s := a.GetSnapshot()
+	if a.tray != nil {
+		a.tray.Update(s.State, s.ActiveName, s.Mode)
+	}
 	if a.ctx == nil {
 		return
 	}
-	wailsrt.EventsEmit(a.ctx, "state", a.GetSnapshot())
+	wailsrt.EventsEmit(a.ctx, "state", s)
 }
 
 // GetSnapshot returns the full current state for the frontend UI.
@@ -348,7 +405,7 @@ func (a *App) SaveOptions(opts model.ConnectionOptions) error {
 	if err != nil {
 		return err
 	}
-	netChanged := prev.Mode != opts.Mode || prev.AdBlock != opts.AdBlock || prev.Fragment != opts.Fragment || prev.MTU != opts.MTU || prev.KeepAlive != opts.KeepAlive || prev.DNS != opts.DNS
+	netChanged := prev.Mode != opts.Mode || prev.BypassLan != opts.BypassLan || prev.BypassIran != opts.BypassIran || prev.Sniffing != opts.Sniffing || prev.DomainStrategy != opts.DomainStrategy || prev.TCPFastOpen != opts.TCPFastOpen || prev.Mux != opts.Mux || prev.Concurrency != opts.Concurrency || prev.Fragment != opts.Fragment || prev.FragmentSize != opts.FragmentSize || prev.FragmentDelay != opts.FragmentDelay || prev.MTU != opts.MTU || prev.KeepAlive != opts.KeepAlive || prev.DNS != opts.DNS
 	a.mu.Lock()
 	wasConnected := a.state == "connected" && a.kind == "vpn"
 	a.mu.Unlock()

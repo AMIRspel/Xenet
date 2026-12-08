@@ -16,8 +16,20 @@ import (
 const (
 	pingPrimary  = "https://www.gstatic.com/generate_204"
 	pingFallback = "https://cp.cloudflare.com/generate_204"
+	pingAndroid  = "https://connectivitycheck.android.com/generate_204"
 	realFallback = "https://cachefly.cachefly.net/10mb.test"
 )
+
+func resolvePingURL(key string) (string, string) {
+	switch key {
+	case "cloudflare":
+		return pingFallback, pingPrimary
+	case "android":
+		return pingAndroid, pingFallback
+	default:
+		return pingPrimary, pingFallback
+	}
+}
 
 func proxyClient(httpPort int, timeout time.Duration) *http.Client {
 	pu, _ := url.Parse(fmt.Sprintf("http://127.0.0.1:%d", httpPort))
@@ -69,15 +81,16 @@ func PingProfile(ctx context.Context, p model.Profile, opts model.ConnectionOpti
 		to = 3 * time.Second
 	}
 	client := proxyClient(inst.HTTPPort, to)
-	ms, err := probeOnce(ctx, client, pingPrimary)
+	p1, p2 := resolvePingURL(opts.PingURL)
+	ms, err := probeOnce(ctx, client, p1)
 	if err != nil {
-		ms, err = probeOnce(ctx, client, pingFallback)
+		ms, err = probeOnce(ctx, client, p2)
 	}
 	if err != nil {
 		return model.TestResult{ID: p.ID, Kind: "ping", Ping: -1, Mbps: -1, Error: "TIMEOUT", TestedAt: time.Now().UnixMilli()}
 	}
 	// Warm keep-alive RTT sample when possible
-	if warm, err2 := probeOnce(ctx, client, pingPrimary); err2 == nil && warm > 0 {
+	if warm, err2 := probeOnce(ctx, client, p1); err2 == nil && warm > 0 {
 		ms = warm
 	}
 	return model.TestResult{ID: p.ID, Kind: "ping", Ping: ms, Mbps: -1, TestedAt: time.Now().UnixMilli()}

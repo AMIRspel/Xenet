@@ -8,13 +8,15 @@ import (
 	"app.xenet.desktop/internal/parser"
 )
 
-func TestBuildWithTunAndAdBlock(t *testing.T) {
+func TestBuildWithTunAndRoutingOptions(t *testing.T) {
 	p, err := parser.Parse("vless://35c82fe9-f49f-4331-8d7f-f4b1068ef8a4@k0911m.v2xenet.site:443?vcn=default.ssl.fastly.net&mode=packet-up&path=%2F8um9iv8unr&security=tls&alpn=h2&encryption=mlkem768x25519plus.native.0rtt.glz9sw6zy71Ypaen0KrqSQxVt1w5uF0NMh5DNonxdWQ&host=aomo9o0y8es2.global.ssl.fastly.net&fp=firefox&type=xhttp&sni=cdn.akamai.steamstatic.com#Test", "")
 	if err != nil {
 		t.Fatal(err)
 	}
 	opts := model.DefaultOptions()
-	opts.AdBlock = true
+	opts.BypassIran = true
+	opts.TCPFastOpen = true
+	opts.DomainStrategy = "IPIfNonMatch"
 	opts.Mode = "tun"
 	raw, err := Build(p, BuildParams{
 		HTTPPort:   21001,
@@ -38,8 +40,12 @@ func TestBuildWithTunAndAdBlock(t *testing.T) {
 	if tunIn["protocol"] != "tun" {
 		t.Fatalf("expected tun inbound, got %v", tunIn["protocol"])
 	}
+	routing := cfg["routing"].(map[string]any)
+	if routing["domainStrategy"] != "IPIfNonMatch" {
+		t.Fatalf("expected IPIfNonMatch, got %v", routing["domainStrategy"])
+	}
 	if _, hasDNS := cfg["dns"]; !hasDNS {
-		t.Fatalf("expected dns config with adblock enabled")
+		t.Fatalf("expected dns config in TUN mode")
 	}
 }
 

@@ -99,11 +99,14 @@ jobs:
           body: |
             ## Xenet ${{ github.ref_name }}
 
-            ### What's new in Xenet 1.5
-            - **Xenet Desktop UI Overhaul (Matches Android Xenet) + Windows/Linux Reliability Fixes:**
-              - Bundled official **Manrope** fonts and Xenet app icon (`Xenet.exe` & Linux `.deb` menu icon), 60-tick precision animated Power button with emerald halo/pulse and live connection timer, crisp SVG icons across group cards, server rows, settings, and bottom dock, plus native `<dialog>` confirmations.
-              - **Windows & Linux fixes:** `cmd.Dir` set to asset dir so `xray.exe` always finds `wintun.dll` from any launch path; symlink resolution (`EvalSymlinks`) for `/usr/bin/xenet` on Linux `.deb`; 8s TUN startup readiness window; accurate Speed Test in TUN Mode; live auto-reconnect when switching Proxy/TUN/AdBlock/Anti-DPI; guaranteed System Proxy cleanup on `SIGINT`/`SIGTERM`; nil-safe JSON store serialization.
-            - **Full Cross-Platform Parity (Android + Windows + Linux):** Universal Xray-core (VLESS Encryption, XHTTP, `vcn`/`pcs`/`ech`/`pqv`, non-TLS `httpupgrade`/`ws`, legacy `allowInsecure=1` auto-pinning), Turbo Dual-Session SSH + `npvt-ssh://`, Smart Auto-Connect (⚡), 5× Parallel Real Ping, Cloudflare Speed Test, 3-Layer Ad Blocker, Iran / Anti-DPI Mode, and 8h Auto-Update Subscriptions.
+            ### What's new in Xenet 1.6
+            - **Native System Tray (Windows & Linux):** Xenet now lives cleanly in the system tray next to the clock & battery with live connection status, one-click **Connect / Disconnect**, **System Proxy / TUN Mode** toggle, **Show Xenet**, and clean **Quit** (closing the window minimizes to tray without dropping your VPN).
+            - **Circular Framed App Logo:** refreshed circular Xenet icon across Android (`ic_launcher` & `ic_launcher_round`), Windows (`Xenet.exe` & tray), and Linux (`.deb` menu & tray).
+            - **Expanded Connection Settings (Android + Desktop):**
+              - **Routing & Bypass:** Bypass LAN & Private IPs, **Bypass Iran Sites (`.ir` / `geosite:ir` / `geoip:ir`)**, Protocol Sniffing, and Domain Strategy (`AsIs`, `IPIfNonMatch`, `IPOnDemand`).
+              - **Network & DNS:** 5 DNS providers (Cloudflare, Google, Quad9, AdGuard, Yandex), MTU (`1280` / `1360` / `1400` / `1500`), IPv6 toggle (Android), TCP Keep-Alive, and TCP Fast Open.
+              - **Transport & Ping:** Mux + concurrency, TLS Fragmentation, Auto-Update Subscriptions (8h default), and selectable Ping Test Server (`gstatic`, `cloudflare`, `android`).
+            - **Cleaner Core:** removed Ad Blocker and Anti-DPI preset toggles for a faster, leaner, distraction-free experience.
             - **Automatic Subscription Updates (Default: Every 8 Hours):** refreshes all subscription links automatically in the background (`JobScheduler`) and on app launch, with configurable intervals (`Off`, `1h`, `3h`, `6h`, `8h`, `12h`, `24h`) in **Settings → Connection Settings → Auto-Update Subscriptions**.
             - **Everything from Xenet 1.1:** Turbo Dual-Session SSH + `npvt-ssh://` (NPV Tunnel) import & Edit button, Real Ping (5× parallel) & Smart Auto-Connect (⚡), Dedicated Cloudflare Speed Test, 3-Layer Ad Blocker & Iran / Anti-DPI toggles, Auto-Pause on offline/calls, and seamless in-place updates.
 

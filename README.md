@@ -17,7 +17,7 @@
 
 ---
 
-## Direct Download — Xenet `v1.5`
+## Direct Download — Xenet `v1.6`
 
 Click your platform below to **download directly** — no need to browse the Releases page:
 
@@ -30,38 +30,38 @@ Click your platform below to **download directly** — no need to browse the Rel
   <tr>
     <td align="center" valign="top">
       <br/>
-      <a href="https://github.com/AMIRspel/Xenet/releases/download/v1.5/Xenet-1.5-universal.apk">
+      <a href="https://github.com/AMIRspel/Xenet/releases/download/v1.6/Xenet-1.6-universal.apk">
         <img src="https://img.shields.io/badge/Download_APK-Universal_(Recommended)-13774a?style=for-the-badge&logo=android&logoColor=white" alt="Download Android Universal APK" />
       </a>
       <br/><br/>
-      <a href="https://github.com/AMIRspel/Xenet/releases/download/v1.5/Xenet-1.5-arm64-v8a.apk">ARM64 (64-bit)</a> ·
-      <a href="https://github.com/AMIRspel/Xenet/releases/download/v1.5/Xenet-1.5-armeabi-v7a.apk">ARMv7 (32-bit)</a>
+      <a href="https://github.com/AMIRspel/Xenet/releases/download/v1.6/Xenet-1.6-arm64-v8a.apk">ARM64 (64-bit)</a> ·
+      <a href="https://github.com/AMIRspel/Xenet/releases/download/v1.6/Xenet-1.6-armeabi-v7a.apk">ARMv7 (32-bit)</a>
       <br/><br/>
       <sub>Signed release APK · Updates in-place over previous versions</sub>
       <br/>
     </td>
     <td align="center" valign="top">
       <br/>
-      <a href="https://github.com/AMIRspel/Xenet/releases/download/v1.5/Xenet-1.5-windows-amd64.zip">
+      <a href="https://github.com/AMIRspel/Xenet/releases/download/v1.6/Xenet-1.6-windows-amd64.zip">
         <img src="https://img.shields.io/badge/Download_ZIP-Windows_64--bit-0078D4?style=for-the-badge&logo=windows&logoColor=white" alt="Download Windows 64-bit" />
       </a>
       <br/><br/>
       <sub>Portable package · Includes <code>Xenet.exe</code>, Universal <code>xray.exe</code>, <code>wintun.dll</code> &amp; geodata</sub>
       <br/><br/>
-      <sub>Supports <b>System Proxy</b> + <b>TUN Mode</b> (UAC prompt on launch)</sub>
+      <sub>Supports <b>System Proxy</b> + <b>TUN Mode</b> + <b>System Tray</b></sub>
       <br/>
     </td>
     <td align="center" valign="top">
       <br/>
-      <a href="https://github.com/AMIRspel/Xenet/releases/download/v1.5/Xenet-1.5-linux-amd64.deb">
+      <a href="https://github.com/AMIRspel/Xenet/releases/download/v1.6/Xenet-1.6-linux-amd64.deb">
         <img src="https://img.shields.io/badge/Download_.DEB-Ubuntu_%2F_Debian-E95420?style=for-the-badge&logo=ubuntu&logoColor=white" alt="Download Linux DEB" />
       </a>
       <br/><br/>
-      <a href="https://github.com/AMIRspel/Xenet/releases/download/v1.5/Xenet-1.5-linux-amd64.tar.gz">
+      <a href="https://github.com/AMIRspel/Xenet/releases/download/v1.6/Xenet-1.6-linux-amd64.tar.gz">
         <img src="https://img.shields.io/badge/Download_.TAR.GZ-All_Linux_Distros-30363D?style=for-the-badge&logo=linux&logoColor=white" alt="Download Linux tar.gz" />
       </a>
       <br/><br/>
-      <sub>Includes Universal <code>xray</code> &amp; geodata · One-time Polkit TUN setup</sub>
+      <sub>Includes Universal <code>xray</code> · System Tray · One-time Polkit TUN</sub>
       <br/>
     </td>
   </tr>
@@ -70,8 +70,8 @@ Click your platform below to **download directly** — no need to browse the Rel
 <p align="center">
   <sub>
     Verify checksums:
-    <a href="https://github.com/AMIRspel/Xenet/releases/download/v1.5/SHA256SUMS.txt">Android SHA256SUMS</a> ·
-    <a href="https://github.com/AMIRspel/Xenet/releases/download/v1.5/DESKTOP-SHA256SUMS.txt">Desktop SHA256SUMS</a> ·
+    <a href="https://github.com/AMIRspel/Xenet/releases/download/v1.6/SHA256SUMS.txt">Android SHA256SUMS</a> ·
+    <a href="https://github.com/AMIRspel/Xenet/releases/download/v1.6/DESKTOP-SHA256SUMS.txt">Desktop SHA256SUMS</a> ·
     <a href="https://github.com/AMIRspel/Xenet/releases">All Releases</a>
   </sub>
 </p>
@@ -118,8 +118,8 @@ Click your platform below to **download directly** — no need to browse the Rel
   </tr>
   <tr>
     <td width="50%" valign="top">
-      <h3>3-Layer Ad Blocker &amp; Iran / Anti-DPI</h3>
-      One-tap <b>ON/OFF</b> toggles for 3-layer Ad Blocking (<code>geosite:category-ads-all</code> + 85+ global/popup/Iranian ad rules + AdGuard DNS) and <b>Iran / Anti-DPI Mode</b> (<code>MTU 1280</code>, TLS Hello Fragmentation, TCP Keep-Alive).
+      <h3>Rich Connection Settings &amp; System Tray</h3>
+      Fine-grained controls for <b>Bypass LAN</b>, <b>Bypass Iran (<code>.ir</code>)</b>, <b>Protocol Sniffing</b>, <b>Domain Strategy</b>, 5 DNS providers, MTU, IPv6, TCP Fast Open, Mux, TLS Fragment, and Ping Server — plus a native <b>System Tray</b> menu on Windows &amp; Linux.
     </td>
     <td width="50%" valign="top">
       <h3>Auto-Update Subs &amp; Rock-Solid Stability</h3>

@@ -192,16 +192,25 @@
       actWrap.hidden = true;
     }
 
-    const antiDpiOn = opts.fragment === 'tlshello' && opts.mtu === 1280 && opts.keepAlive === 'on';
-    $('btn-toggle-antidpi').classList.toggle('on', antiDpiOn);
-    $('badge-antidpi').textContent = antiDpiOn ? 'ON' : 'OFF';
-    $('btn-toggle-adblock').classList.toggle('on', !!opts.adBlock);
-    $('badge-adblock').textContent = opts.adBlock ? 'ON' : 'OFF';
+    $('btn-toggle-lan').classList.toggle('on', opts.bypassLan !== false);
+    $('badge-lan').textContent = opts.bypassLan !== false ? 'ON' : 'OFF';
+    $('btn-toggle-iran').classList.toggle('on', !!opts.bypassIran);
+    $('badge-iran').textContent = opts.bypassIran ? 'ON' : 'OFF';
+    $('btn-toggle-sniff').classList.toggle('on', opts.sniffing !== false);
+    $('badge-sniff').textContent = opts.sniffing !== false ? 'ON' : 'OFF';
+    $('btn-toggle-tfo').classList.toggle('on', !!opts.tcpFastOpen);
+    $('badge-tfo').textContent = opts.tcpFastOpen ? 'ON' : 'OFF';
     $('btn-settings-tun').classList.toggle('on', !!(tun && tun.ready));
     $('badge-tun').textContent = tun && tun.ready ? 'READY' : 'GRANT';
     $('sub-tun-status').textContent = (tun && tun.detail) || '';
-    $('opt-autoupdate').value = String(opts.subAutoUpdateHours ?? 8);
     $('opt-dns').value = opts.dns || '1.1.1.1';
+    $('opt-mtu').value = String(opts.mtu || 1400);
+    $('opt-strategy').value = opts.domainStrategy || 'AsIs';
+    $('opt-mux').value = opts.mux || 'config';
+    $('opt-fragment').value = opts.fragment || 'config';
+    $('opt-keepalive').value = opts.keepAlive || 'config';
+    $('opt-autoupdate').value = String(opts.subAutoUpdateHours ?? 8);
+    $('opt-pingurl').value = opts.pingUrl || 'gstatic';
 
     const container = $('groups-container');
     container.innerHTML = '';
@@ -540,19 +549,54 @@
     });
   });
 
-  $('btn-toggle-antidpi').addEventListener('click', () => {
+  $('btn-toggle-lan').addEventListener('click', () => {
     if (!snap) return;
-    const cur = snap.data.options;
-    const on = cur.fragment === 'tlshello' && cur.mtu === 1280 && cur.keepAlive === 'on';
-    const opts = on
-      ? { ...cur, mtu: 1400, keepAlive: 'config', fragment: 'config', fragmentSize: '100-200', fragmentDelay: '10-20' }
-      : { ...cur, mtu: 1280, keepAlive: 'on', fragment: 'tlshello', fragmentSize: '50-100', fragmentDelay: '1-3' };
-    callSafe(() => api().SaveOptions(opts));
+    callSafe(() => api().SaveOptions({ ...snap.data.options, bypassLan: !(snap.data.options.bypassLan !== false) }));
   });
 
-  $('btn-toggle-adblock').addEventListener('click', () => {
+  $('btn-toggle-iran').addEventListener('click', () => {
     if (!snap) return;
-    callSafe(() => api().SaveOptions({ ...snap.data.options, adBlock: !snap.data.options.adBlock }));
+    callSafe(() => api().SaveOptions({ ...snap.data.options, bypassIran: !snap.data.options.bypassIran }));
+  });
+
+  $('btn-toggle-sniff').addEventListener('click', () => {
+    if (!snap) return;
+    callSafe(() => api().SaveOptions({ ...snap.data.options, sniffing: !(snap.data.options.sniffing !== false) }));
+  });
+
+  $('btn-toggle-tfo').addEventListener('click', () => {
+    if (!snap) return;
+    callSafe(() => api().SaveOptions({ ...snap.data.options, tcpFastOpen: !snap.data.options.tcpFastOpen }));
+  });
+
+  $('opt-dns').addEventListener('change', () => {
+    if (!snap) return;
+    callSafe(() => api().SaveOptions({ ...snap.data.options, dns: $('opt-dns').value }));
+  });
+
+  $('opt-mtu').addEventListener('change', () => {
+    if (!snap) return;
+    callSafe(() => api().SaveOptions({ ...snap.data.options, mtu: parseInt($('opt-mtu').value, 10) || 1400 }));
+  });
+
+  $('opt-strategy').addEventListener('change', () => {
+    if (!snap) return;
+    callSafe(() => api().SaveOptions({ ...snap.data.options, domainStrategy: $('opt-strategy').value }));
+  });
+
+  $('opt-mux').addEventListener('change', () => {
+    if (!snap) return;
+    callSafe(() => api().SaveOptions({ ...snap.data.options, mux: $('opt-mux').value }));
+  });
+
+  $('opt-fragment').addEventListener('change', () => {
+    if (!snap) return;
+    callSafe(() => api().SaveOptions({ ...snap.data.options, fragment: $('opt-fragment').value }));
+  });
+
+  $('opt-keepalive').addEventListener('change', () => {
+    if (!snap) return;
+    callSafe(() => api().SaveOptions({ ...snap.data.options, keepAlive: $('opt-keepalive').value }));
   });
 
   $('opt-autoupdate').addEventListener('change', () => {
@@ -560,9 +604,9 @@
     callSafe(() => api().SaveOptions({ ...snap.data.options, subAutoUpdateHours: parseInt($('opt-autoupdate').value, 10) || 0 }));
   });
 
-  $('opt-dns').addEventListener('change', () => {
+  $('opt-pingurl').addEventListener('change', () => {
     if (!snap) return;
-    callSafe(() => api().SaveOptions({ ...snap.data.options, dns: $('opt-dns').value }));
+    callSafe(() => api().SaveOptions({ ...snap.data.options, pingUrl: $('opt-pingurl').value }));
   });
 
   $('btn-open-speedtest').addEventListener('click', () => { $('dlg-settings').close(); $('dlg-speed').showModal(); });
