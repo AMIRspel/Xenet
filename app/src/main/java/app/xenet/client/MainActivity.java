@@ -79,6 +79,15 @@ public final class MainActivity extends Activity {
     }else{
      h.body.setBackground(h.plainBg);
      h.body.setOnClickListener(v->{Row cur=h.boundRow;if(cur==null)return;if(cur.id.equals("empty"))addMenu();else{if(!collapsed.add(cur.id))collapsed.remove(cur.id);getPreferences(0).edit().putStringSet("collapsed",new HashSet<>(collapsed)).apply();rebuild(true);}});
+     h.quotaBox=col();h.quotaBox.setPadding(dp(12),0,dp(12),dp(10));
+     h.quotaLabel=text("",12.5f,true,muted);add(h.quotaBox,h.quotaLabel,-1,-2,0);gap(h.quotaBox,6);
+     LinearLayout track=row();track.setBackground(shape(line,99));
+     h.quotaFill=new View(MainActivity.this);h.quotaFillBg=shape(dark?0xff73efb0:0xff13774a,99);h.quotaFill.setBackground(h.quotaFillBg);
+     h.quotaRest=new View(MainActivity.this);
+     track.addView(h.quotaFill,new LinearLayout.LayoutParams(0,dp(5),0f));
+     track.addView(h.quotaRest,new LinearLayout.LayoutParams(0,dp(5),1f));
+     add(h.quotaBox,track,-1,5,0);
+     h.quotaTrack=track;
      h.tools=row();h.tools.setPadding(dp(12),0,dp(12),dp(14));h.bolt=action(R.drawable.ic_bolt,"Smart connect to best server",()->{});h.refresh=action(R.drawable.ic_refresh,"Update subscription",()->{});h.test=action(R.drawable.ic_speed,"Test this group",()->{});h.caption=text("",14,false,muted);add(h.tools,h.caption,0,-2,1);add(h.tools,h.bolt,44,44,0);add(h.tools,new View(MainActivity.this),6,1,0);add(h.tools,h.refresh,44,44,0);add(h.tools,new View(MainActivity.this),6,1,0);add(h.tools,h.test,44,44,0);add(h.tools,new View(MainActivity.this),6,1,0);add(h.tools,h.delete,44,44,0);add(h.panel,h.tools,-1,-2,0);
      final View groupBody=h.body;h.caption.setOnClickListener(v->groupBody.performClick());
      h.bolt.setOnClickListener(v->{Row cur=h.boundRow;if(cur!=null)smartConnect(cur.id);});
@@ -87,19 +96,41 @@ public final class MainActivity extends Activity {
      h.delete.setOnClickListener(v->{Row cur=h.boundRow;if(cur!=null)deleteGroup(cur);});
     }
     add(h.panel,h.body,-1,-2,0);
-    if(header&&h.tools.getParent()==h.panel){h.panel.removeView(h.tools);add(h.panel,h.tools,-1,-2,0);}
+    if(header&&h.tools.getParent()==h.panel){h.panel.removeView(h.tools);add(h.panel,h.quotaBox,-1,-2,0);add(h.panel,h.tools,-1,-2,0);}
     h.divider=new View(MainActivity.this);h.divider.setBackgroundColor(line);add(h.panel,h.divider,-1,1,0);h.outer.setTag(h);recycled=h.outer;
    }else h=(Holder)recycled.getTag();
    h.boundRow=r;
    h.outer.setPadding(0,header?dp(12):0,0,last?dp(12):0);h.panelBg.setEdges(header,last);h.panel.setPadding(dp(12),0,dp(12),last&&!header?dp(12):0);h.title.setText(r.title);h.divider.setVisibility(!last?View.VISIBLE:View.GONE);
    if(header){
     h.mark.setImageResource(empty?R.drawable.ic_server:R.drawable.ic_right);h.mark.setRotation(empty?0:!collapsed.contains(r.id)?90:0);h.sub.setText(empty?"Add a config or subscription to get started.":r.id.equals(updating)?"Updating servers…":r.count+" servers");h.tools.setVisibility(empty?View.GONE:View.VISIBLE);h.caption.setText(!collapsed.contains(r.id)?R.string.hide_servers:R.string.show_servers);h.refresh.setVisibility(r.group!=null?View.VISIBLE:View.GONE);h.refresh.setEnabled(!working);h.refresh.setContentDescription(r.id.equals(updating)?"Updating subscription":"Update subscription");h.refresh.setAlpha(working?.4f:1f);h.delete.setContentDescription("Delete "+r.title+" and all its servers");
+    SubMeta meta=SubMeta.fromGroup(r.group);
+    if(!empty&&meta.hasAny()){
+     long now=System.currentTimeMillis();
+     String summary=meta.formatSummary(now);
+     h.quotaLabel.setText(summary);
+     boolean expired=meta.isExpired(now);
+     float ratio=meta.usageRatio();
+     h.quotaLabel.setTextColor(expired||ratio>=0.9f?(dark?0xffff7675:0xffc0392b):(ratio>=0.75f?(dark?0xfff6b93b:0xffc27803):muted));
+     if(ratio>=0f){
+      h.quotaTrack.setVisibility(View.VISIBLE);
+      int fillColor=expired||ratio>=0.9f?(dark?0xffff7675:0xffc0392b):(ratio>=0.75f?(dark?0xfff6b93b:0xffd97706):(dark?0xff73efb0:0xff13774a));
+      h.quotaFillBg.setColor(fillColor);
+      ((LinearLayout.LayoutParams)h.quotaFill.getLayoutParams()).weight=Math.max(0.02f,ratio);
+      ((LinearLayout.LayoutParams)h.quotaRest.getLayoutParams()).weight=Math.max(0f,1f-ratio);
+      h.quotaTrack.requestLayout();
+     }else{
+      h.quotaTrack.setVisibility(View.GONE);
+     }
+     h.quotaBox.setVisibility(View.VISIBLE);
+    }else{
+     h.quotaBox.setVisibility(View.GONE);
+    }
    }else{
     Profile p=r.p;boolean selected=data!=null&&data.optString("selected").equals(p.id);h.mark.setImageResource(selected?R.drawable.ic_check:R.drawable.ic_server);h.mark.setRotation(0);h.mark.setColorFilter(selected?(dark?paper:Color.WHITE):muted);h.mark.setBackground(selected?h.selectedMarkBg:null);int mp=selected?dp(4):0;h.mark.setPadding(mp,mp,mp,mp);String info=facts(p);h.sub.setText((selected?"Selected · ":"")+info);h.body.setBackground(selected?h.selectedBg:h.plainBg);h.body.setContentDescription(p.name+(selected?", selected, ":", ")+info);h.edit.setVisibility("ssh".equals(p.protocol)?View.VISIBLE:View.GONE);h.edit.setContentDescription("Edit "+p.name);h.delete.setContentDescription("Delete "+p.name);
    }return recycled;
   }
  }
- private static final class Holder {Row boundRow;GroupPanel panelBg;Drawable plainBg,selectedBg,selectedMarkBg;LinearLayout outer,panel,body,tools;ImageView mark;TextView title,sub,caption;View bolt,refresh,test,edit,delete,divider;}
+ private static final class Holder {Row boundRow;GroupPanel panelBg;Drawable plainBg,selectedBg,selectedMarkBg;GradientDrawable quotaFillBg;LinearLayout outer,panel,body,tools,quotaBox,quotaTrack;ImageView mark;TextView title,sub,caption,quotaLabel;View bolt,refresh,test,edit,delete,divider,quotaFill,quotaRest;}
  private String facts(Profile p){
   JSONObject r=results.get(p.id);
   String proto=p.protocol.toUpperCase(Locale.ROOT);

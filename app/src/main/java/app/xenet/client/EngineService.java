@@ -373,7 +373,7 @@ public final class EngineService extends VpnService {
  }
  private Bundle snapshot(){Bundle b=new Bundle();b.putString("state",state);b.putString("kind",kind);b.putString("error",error);b.putString("activeProfileId",activeProfileId);b.putString("activeProfileName",activeProfileName);b.putInt("done",done);b.putInt("total",total);b.putInt("subscriptionProxyPort",subscriptionProxyPort);b.putString("diagResult",diagJson);JSONArray a=new JSONArray();synchronized(results){for(Net.Result r:results.values())try{a.put(r.json());}catch(Exception ignored){}}b.putString("results",a.toString());return b;}
  private void send(Messenger m){try{Message msg=Message.obtain(null,STATE);msg.setData(snapshot());m.send(msg);}catch(RemoteException e){clients.remove(m);}}
- private void publish(){main.post(()->{if(!state.equals("idle"))foreground();for(Messenger m:new ArrayList<>(clients))send(m);});}
+ private void publish(){XenetTileService.saveState(this,state,activeProfileName);main.post(()->{if(!state.equals("idle"))foreground();for(Messenger m:new ArrayList<>(clients))send(m);});}
  @Override public void onRevoke(){cancel();}
  @Override public void onDestroy(){tasks.stop();io.shutdown();timer.shutdown();if(watcher!=null)try{((ConnectivityManager)getSystemService(CONNECTIVITY_SERVICE)).unregisterNetworkCallback(watcher);}catch(Exception ignored){}super.onDestroy();}
 }

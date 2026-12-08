@@ -31,7 +31,8 @@ final class SubscriptionJob {
   Context app=context.getApplicationContext();publish(new Snapshot(Phase.RUNNING,id,name,0,"",null));
   worker.execute(()->{
    try {
-    SubscriptionOperation.Result result=SubscriptionOperation.execute(id,url,proxyPort,Net::subscription,incoming->new Store(app).transaction(x->{Store.replaceGroup(x,id,name,url,incoming);JSONArray gs=x.getJSONArray("groups");for(int i=0;i<gs.length();i++)if(gs.getJSONObject(i).getString("id").equals(id))gs.getJSONObject(i).put("updated",System.currentTimeMillis());}));
+    final SubMeta[] metaRef=new SubMeta[1];
+    SubscriptionOperation.Result result=SubscriptionOperation.execute(id,url,proxyPort,(u,p)->{Net.SubPayload pay=Net.subscriptionPayload(u,p);metaRef[0]=pay.meta;return pay.body;},incoming->new Store(app).transaction(x->{Store.replaceGroup(x,id,name,url,incoming);JSONArray gs=x.getJSONArray("groups");for(int i=0;i<gs.length();i++)if(gs.getJSONObject(i).getString("id").equals(id)){JSONObject g=gs.getJSONObject(i);g.put("updated",System.currentTimeMillis());if(metaRef[0]!=null)metaRef[0].writeTo(g);}}));
     Snapshot done=new Snapshot(Phase.SUCCESS,id,name,result.count,"",result.data);main.post(()->publish(done));
    } catch(Exception e){String code=Net.error(e);Snapshot failed=new Snapshot(Phase.FAILURE,id,name,0,code,null);main.post(()->publish(failed));}
   });return true;

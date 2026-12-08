@@ -19,7 +19,7 @@
 
 <div dir="rtl">
 
-## دانلود مستقیم — Xenet نسخه `v1.6`
+## دانلود مستقیم — Xenet نسخه `v1.7`
 
 بدون نیاز به ورود به صفحه Releases، مستقیماً روی سیستم‌عامل خود کلیک کنید تا دانلود شروع شود:
 
@@ -32,19 +32,19 @@
   <tr>
     <td align="center" valign="top">
       <br/>
-      <a href="https://github.com/AMIRspel/Xenet/releases/download/v1.6/Xenet-1.6-universal.apk">
+      <a href="https://github.com/AMIRspel/Xenet/releases/download/v1.7/Xenet-1.7-universal.apk">
         <img src="https://img.shields.io/badge/%D8%AF%D8%A7%D9%86%D9%84%D9%88%D8%AF_APK-%D9%86%D8%B3%D8%AE%D9%87_%D8%AC%D8%A7%D9%85%D8%B9_(%D9%BE%DB%8C%D8%B4%D9%86%D9%87%D8%A7%D8%AF%DB%8C)-13774a?style=for-the-badge&logo=android&logoColor=white" alt="دانلود نسخه جامع اندروید" />
       </a>
       <br/><br/>
-      <a href="https://github.com/AMIRspel/Xenet/releases/download/v1.6/Xenet-1.6-arm64-v8a.apk">نسخه ۶۴ بیتی (ARM64)</a> ·
-      <a href="https://github.com/AMIRspel/Xenet/releases/download/v1.6/Xenet-1.6-armeabi-v7a.apk">نسخه ۳۲ بیتی (ARMv7)</a>
+      <a href="https://github.com/AMIRspel/Xenet/releases/download/v1.7/Xenet-1.7-arm64-v8a.apk">نسخه ۶۴ بیتی (ARM64)</a> ·
+      <a href="https://github.com/AMIRspel/Xenet/releases/download/v1.7/Xenet-1.7-armeabi-v7a.apk">نسخه ۳۲ بیتی (ARMv7)</a>
       <br/><br/>
       <sub>امضاشده دائمی · آپدیت مستقیم روی نسخه قبلی بدون حذف برنامه</sub>
       <br/>
     </td>
     <td align="center" valign="top">
       <br/>
-      <a href="https://github.com/AMIRspel/Xenet/releases/download/v1.6/Xenet-1.6-windows-amd64.zip">
+      <a href="https://github.com/AMIRspel/Xenet/releases/download/v1.7/Xenet-1.7-windows-amd64.zip">
         <img src="https://img.shields.io/badge/%D8%AF%D8%A7%D9%86%D9%84%D9%88%D8%AF_ZIP-%D9%88%DB%8C%D9%86%D8%AF%D9%88%D8%B2_64_%D8%A8%DB%8C%D8%AA%DB%8C-0078D4?style=for-the-badge&logo=windows&logoColor=white" alt="دانلود نسخه ویندوز" />
       </a>
       <br/><br/>
@@ -55,11 +55,11 @@
     </td>
     <td align="center" valign="top">
       <br/>
-      <a href="https://github.com/AMIRspel/Xenet/releases/download/v1.6/Xenet-1.6-linux-amd64.deb">
+      <a href="https://github.com/AMIRspel/Xenet/releases/download/v1.7/Xenet-1.7-linux-amd64.deb">
         <img src="https://img.shields.io/badge/%D8%AF%D8%A7%D9%86%D9%84%D9%88%D8%AF_.DEB-%D8%A7%D9%88%D8%A8%D9%88%D9%86%D8%AA%D9%88_%2F_%D8%AF%D8%A8%DB%8C%D8%A7%D9%86-E95420?style=for-the-badge&logo=ubuntu&logoColor=white" alt="دانلود بسته لینوکس DEB" />
       </a>
       <br/><br/>
-      <a href="https://github.com/AMIRspel/Xenet/releases/download/v1.6/Xenet-1.6-linux-amd64.tar.gz">
+      <a href="https://github.com/AMIRspel/Xenet/releases/download/v1.7/Xenet-1.7-linux-amd64.tar.gz">
         <img src="https://img.shields.io/badge/%D8%AF%D8%A7%D9%86%D9%84%D9%88%D8%AF_.TAR.GZ-%D8%B3%D8%A7%DB%8C%D8%B1_%D8%AA%D9%88%D8%B2%DB%8C%D8%B9%E2%80%8C%D9%87%D8%A7-30363D?style=for-the-badge&logo=linux&logoColor=white" alt="دانلود نسخه پرتابل لینوکس" />
       </a>
       <br/><br/>
@@ -72,8 +72,8 @@
 <p align="center">
   <sub>
     بررسی اصالت فایل‌ها:
-    <a href="https://github.com/AMIRspel/Xenet/releases/download/v1.6/SHA256SUMS.txt">SHA256 اندروید</a> ·
-    <a href="https://github.com/AMIRspel/Xenet/releases/download/v1.6/DESKTOP-SHA256SUMS.txt">SHA256 دسکتاپ</a> ·
+    <a href="https://github.com/AMIRspel/Xenet/releases/download/v1.7/SHA256SUMS.txt">SHA256 اندروید</a> ·
+    <a href="https://github.com/AMIRspel/Xenet/releases/download/v1.7/DESKTOP-SHA256SUMS.txt">SHA256 دسکتاپ</a> ·
     <a href="https://github.com/AMIRspel/Xenet/releases">آرشیو نسخه‌ها</a>
   </sub>
 </p>

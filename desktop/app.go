@@ -371,7 +371,7 @@ func (a *App) fetchAndSaveGroup(id, name, rawURL string) (int, error) {
 
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()
-	body, err := nettest.FetchSubscription(ctx, rawURL, proxyPort)
+	body, meta, err := nettest.FetchSubscription(ctx, rawURL, proxyPort)
 	if err != nil {
 		return 0, err
 	}
@@ -380,7 +380,7 @@ func (a *App) fetchAndSaveGroup(id, name, rawURL string) (int, error) {
 		return 0, err
 	}
 	_, err = a.store.Update(func(d *model.StoreData) error {
-		return store.ReplaceGroup(d, id, name, rawURL, rows, time.Now().UnixMilli())
+		return store.ReplaceGroup(d, id, name, rawURL, rows, time.Now().UnixMilli(), meta.Upload, meta.Download, meta.Total, meta.Expire)
 	})
 	return len(rows), err
 }

@@ -98,12 +98,15 @@ public final class SubAutoUpdater {
     String url=g.optString("url","").trim();
     if(id.isEmpty()||url.isEmpty())continue;
     try{
-     SubscriptionOperation.execute(id,url,proxyPort,Net::subscription,incoming->store.transaction(x->{
+     final SubMeta[] metaRef=new SubMeta[1];
+     SubscriptionOperation.execute(id,url,proxyPort,(u,p)->{Net.SubPayload pay=Net.subscriptionPayload(u,p);metaRef[0]=pay.meta;return pay.body;},incoming->store.transaction(x->{
       Store.replaceGroup(x,id,name,url,incoming);
       JSONArray gs=x.getJSONArray("groups");
       for(int k=0;k<gs.length();k++){
        if(id.equals(gs.getJSONObject(k).optString("id"))){
-        gs.getJSONObject(k).put("updated",System.currentTimeMillis());
+        JSONObject grp=gs.getJSONObject(k);
+        grp.put("updated",System.currentTimeMillis());
+        if(metaRef[0]!=null)metaRef[0].writeTo(grp);
        }
       }
      }));

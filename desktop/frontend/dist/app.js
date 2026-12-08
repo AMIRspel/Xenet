@@ -248,6 +248,33 @@
       head.addEventListener('click', toggleCollapse);
       card.appendChild(head);
 
+      if (sec.group && (sec.group.upload || sec.group.download || sec.group.total || sec.group.expire)) {
+        const qb = document.createElement('div');
+        qb.className = 'quota-box';
+        const used = (sec.group.upload || 0) + (sec.group.download || 0);
+        const totalB = sec.group.total || 0;
+        const exp = sec.group.expire || 0;
+        const nowMs = Date.now();
+        const expired = exp > 0 && exp * 1000 < nowMs;
+        const ratio = totalB > 0 ? Math.min(1, Math.max(0, used / totalB)) : -1;
+        const parts = [];
+        if (totalB > 0) parts.push(`${fmtBytes(used)} / ${fmtBytes(totalB)}`);
+        else if (used > 0) parts.push(`${fmtBytes(used)} used`);
+        if (exp > 0) {
+          const diff = exp * 1000 - nowMs;
+          if (diff <= 0) parts.push('Expired');
+          else {
+            const d = Math.floor(diff / 86400000);
+            const h = Math.max(1, Math.floor((diff % 86400000) / 3600000));
+            parts.push(d >= 1 ? `${d}d left` : `${h}h left`);
+          }
+        }
+        const cls = (expired || ratio >= 0.9) ? ' danger' : (ratio >= 0.75 ? ' warn' : '');
+        qb.innerHTML = `<div class="quota-text${cls}">${esc(parts.join(' · '))}</div>` +
+          (ratio >= 0 ? `<div class="quota-track"><div class="quota-fill${cls}" style="width:${Math.max(2, Math.round(ratio * 100))}%"></div></div>` : '');
+        card.appendChild(qb);
+      }
+
       const tools = document.createElement('div');
       tools.className = 'group-tools';
       const cap = document.createElement('span');
@@ -371,6 +398,17 @@
       }
       container.appendChild(card);
     }
+  }
+
+  function fmtBytes(b) {
+    if (b < 1024) return `${b} B`;
+    const kb = b / 1024;
+    if (kb < 1024) return `${Math.round(kb)} KB`;
+    const mb = kb / 1024;
+    if (mb < 1024) return `${mb.toFixed(1)} MB`;
+    const gb = mb / 1024;
+    if (gb < 1024) return `${gb.toFixed(1)} GB`;
+    return `${(gb / 1024).toFixed(2)} TB`;
   }
 
   function esc(s) {
@@ -665,6 +703,29 @@
 
   document.querySelectorAll('.contact-link').forEach((btn) => {
     btn.addEventListener('click', () => callSafe(() => api().OpenExternal(btn.dataset.url)));
+  });
+
+  // Desktop keyboard shortcuts (Ctrl+Shift+X / Space to toggle VPN, Ctrl+N Add, Ctrl+, Settings, Ctrl+T Speed Test)
+  window.addEventListener('keydown', (e) => {
+    const tag = (document.activeElement && document.activeElement.tagName || '').toLowerCase();
+    const typing = tag === 'input' || tag === 'textarea' || tag === 'select';
+    const anyModal = !!document.querySelector('dialog[open]');
+    if (e.ctrlKey && e.shiftKey && e.key.toLowerCase() === 'x') {
+      e.preventDefault();
+      $('power-btn').click();
+    } else if (!typing && !anyModal && e.code === 'Space') {
+      e.preventDefault();
+      $('power-btn').click();
+    } else if (e.ctrlKey && !e.shiftKey && e.key.toLowerCase() === 'n') {
+      e.preventDefault();
+      if (!anyModal) $('dlg-add').showModal();
+    } else if (e.ctrlKey && e.key === ',') {
+      e.preventDefault();
+      if (!anyModal) $('dlg-settings').showModal();
+    } else if (e.ctrlKey && !e.shiftKey && e.key.toLowerCase() === 't') {
+      e.preventDefault();
+      if (!anyModal) $('dlg-speed').showModal();
+    }
   });
 
   async function init() {

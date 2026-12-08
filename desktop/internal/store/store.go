@@ -139,8 +139,8 @@ func (s *Store) Update(fn func(d *model.StoreData) error) (model.StoreData, erro
 }
 
 // ReplaceGroup atomically replaces a subscription group's profiles and clears its stale results.
-func ReplaceGroup(d *model.StoreData, id, name, rawURL string, incoming []model.Profile, updatedMs int64) error {
-	var kept []model.Profile
+func ReplaceGroup(d *model.StoreData, id, name, rawURL string, incoming []model.Profile, updatedMs, upload, download, total, expire int64) error {
+	kept := make([]model.Profile, 0, len(d.Profiles)+len(incoming))
 	for _, p := range d.Profiles {
 		if p.Group == id {
 			delete(d.Results, p.ID)
@@ -163,12 +163,21 @@ func ReplaceGroup(d *model.StoreData, id, name, rawURL string, incoming []model.
 			d.Groups[i].Name = name
 			d.Groups[i].URL = rawURL
 			d.Groups[i].Updated = updatedMs
+			if upload > 0 || download > 0 || total > 0 || expire > 0 {
+				d.Groups[i].Upload = upload
+				d.Groups[i].Download = download
+				d.Groups[i].Total = total
+				d.Groups[i].Expire = expire
+			}
 			replaced = true
 			break
 		}
 	}
 	if !replaced {
-		d.Groups = append(d.Groups, model.Group{ID: id, Name: name, URL: rawURL, Updated: updatedMs})
+		d.Groups = append(d.Groups, model.Group{
+			ID: id, Name: name, URL: rawURL, Updated: updatedMs,
+			Upload: upload, Download: download, Total: total, Expire: expire,
+		})
 	}
 	return nil
 }

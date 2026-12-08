@@ -12,8 +12,13 @@ public final class Net {
  }
  public static final String REAL_FALLBACK_URL="https://cachefly.cachefly.net/10mb.test";
  public static final OkHttpClient CLIENT=new OkHttpClient.Builder().protocols(Collections.singletonList(Protocol.HTTP_1_1)).connectTimeout(7,TimeUnit.SECONDS).readTimeout(5,TimeUnit.SECONDS).callTimeout(12,TimeUnit.SECONDS).followRedirects(false).followSslRedirects(false).build();
+ public static final class SubPayload {
+  public final String body;public final SubMeta meta;
+  public SubPayload(String body,SubMeta meta){this.body=body;this.meta=meta==null?new SubMeta(0,0,0,0):meta;}
+ }
  public static String subscription(String url)throws Exception {return subscription(url,0);}
- public static String subscription(String url,int proxyPort)throws Exception {
+ public static String subscription(String url,int proxyPort)throws Exception {return subscriptionPayload(url,proxyPort).body;}
+ public static SubPayload subscriptionPayload(String url,int proxyPort)throws Exception {
   if(proxyPort<0||proxyPort>65535)throw new IllegalArgumentException("BAD_PORT");
   OkHttpClient transport=proxyPort>0?CLIENT.newBuilder().proxy(new Proxy(Proxy.Type.HTTP,new InetSocketAddress("127.0.0.1",proxyPort))).build():CLIENT;
   HttpUrl current=subscriptionUrl(url);long deadline=System.nanoTime()+TimeUnit.SECONDS.toNanos(25);
@@ -22,12 +27,13 @@ public final class Net {
    if(!visited.add(current.toString()))throw new IOException("REDIRECT_LOOP");
    long remaining=TimeUnit.NANOSECONDS.toMillis(deadline-System.nanoTime());if(remaining<=0)throw new SocketTimeoutException();
    OkHttpClient fetcher=transport.newBuilder().callTimeout(remaining,TimeUnit.MILLISECONDS).build();
-   Request req=new Request.Builder().url(current).header("User-Agent","Xenet/1.0").header("Accept","text/plain, application/json, */*").header("Cache-Control","no-cache").build();
+   Request req=new Request.Builder().url(current).header("User-Agent","Xenet/1.6").header("Accept","text/plain, application/json, */*").header("Cache-Control","no-cache").build();
    try(Response r=fetcher.newCall(req).execute()){
     if(Arrays.asList(301,302,303,307,308).contains(r.code())){String location=r.header("Location");HttpUrl next=redirectTarget(current,location);if(hop==5)throw new IOException("TOO_MANY_REDIRECTS");current=next;continue;}
     if(!r.isSuccessful()||r.body()==null)throw new IOException("HTTP_"+r.code());
+    SubMeta meta=SubMeta.parse(r.header("Subscription-Userinfo"));
     String value=new String(Store.read(r.body().byteStream(),2*1024*1024),"UTF-8");if(value.startsWith("\uFEFF"))value=value.substring(1);value=value.trim();
-    if(value.toLowerCase(Locale.ROOT).startsWith("<!doctype html")||value.toLowerCase(Locale.ROOT).startsWith("<html"))throw new IOException("SUBSCRIPTION_HTML");return value;
+    if(value.toLowerCase(Locale.ROOT).startsWith("<!doctype html")||value.toLowerCase(Locale.ROOT).startsWith("<html"))throw new IOException("SUBSCRIPTION_HTML");return new SubPayload(value,meta);
    }
   }throw new IOException("TOO_MANY_REDIRECTS");
  }

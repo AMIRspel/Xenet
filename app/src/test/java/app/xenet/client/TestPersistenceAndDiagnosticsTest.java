@@ -293,4 +293,17 @@ public class TestPersistenceAndDiagnosticsTest {
   assertEquals("/",stream.getJSONObject("httpupgradeSettings").getString("path"));
   assertEquals("irancell-de.v2xenet.site",stream.getJSONObject("httpupgradeSettings").getString("host"));
  }
+
+ @Test public void subscriptionUserinfoParsesAndFormatsCleanly()throws Exception {
+  SubMeta m=SubMeta.parse("upload=1073741824; download=4294967296; total=10737418240; expire=1900000000");
+  assertTrue(m.hasAny());
+  assertEquals(0.5f,m.usageRatio(),0.01f);
+  long now=1900000000L*1000L-5*86_400_000L;
+  assertFalse(m.isExpired(now));
+  String summary=m.formatSummary(now);
+  assertTrue(summary.contains("5.0 GB / 10.0 GB"));
+  assertTrue(summary.contains("5d left"));
+  assertTrue(m.isExpired(1900000001L*1000L));
+  assertTrue(m.formatSummary(1900000001L*1000L).contains("Expired"));
+ }
 }

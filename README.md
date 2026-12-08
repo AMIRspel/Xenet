@@ -17,7 +17,7 @@
 
 ---
 
-## Direct Download — Xenet `v1.6`
+## Direct Download — Xenet `v1.7`
 
 Click your platform below to **download directly** — no need to browse the Releases page:
 
@@ -30,19 +30,19 @@ Click your platform below to **download directly** — no need to browse the Rel
   <tr>
     <td align="center" valign="top">
       <br/>
-      <a href="https://github.com/AMIRspel/Xenet/releases/download/v1.6/Xenet-1.6-universal.apk">
+      <a href="https://github.com/AMIRspel/Xenet/releases/download/v1.7/Xenet-1.7-universal.apk">
         <img src="https://img.shields.io/badge/Download_APK-Universal_(Recommended)-13774a?style=for-the-badge&logo=android&logoColor=white" alt="Download Android Universal APK" />
       </a>
       <br/><br/>
-      <a href="https://github.com/AMIRspel/Xenet/releases/download/v1.6/Xenet-1.6-arm64-v8a.apk">ARM64 (64-bit)</a> ·
-      <a href="https://github.com/AMIRspel/Xenet/releases/download/v1.6/Xenet-1.6-armeabi-v7a.apk">ARMv7 (32-bit)</a>
+      <a href="https://github.com/AMIRspel/Xenet/releases/download/v1.7/Xenet-1.7-arm64-v8a.apk">ARM64 (64-bit)</a> ·
+      <a href="https://github.com/AMIRspel/Xenet/releases/download/v1.7/Xenet-1.7-armeabi-v7a.apk">ARMv7 (32-bit)</a>
       <br/><br/>
       <sub>Signed release APK · Updates in-place over previous versions</sub>
       <br/>
     </td>
     <td align="center" valign="top">
       <br/>
-      <a href="https://github.com/AMIRspel/Xenet/releases/download/v1.6/Xenet-1.6-windows-amd64.zip">
+      <a href="https://github.com/AMIRspel/Xenet/releases/download/v1.7/Xenet-1.7-windows-amd64.zip">
         <img src="https://img.shields.io/badge/Download_ZIP-Windows_64--bit-0078D4?style=for-the-badge&logo=windows&logoColor=white" alt="Download Windows 64-bit" />
       </a>
       <br/><br/>
@@ -53,11 +53,11 @@ Click your platform below to **download directly** — no need to browse the Rel
     </td>
     <td align="center" valign="top">
       <br/>
-      <a href="https://github.com/AMIRspel/Xenet/releases/download/v1.6/Xenet-1.6-linux-amd64.deb">
+      <a href="https://github.com/AMIRspel/Xenet/releases/download/v1.7/Xenet-1.7-linux-amd64.deb">
         <img src="https://img.shields.io/badge/Download_.DEB-Ubuntu_%2F_Debian-E95420?style=for-the-badge&logo=ubuntu&logoColor=white" alt="Download Linux DEB" />
       </a>
       <br/><br/>
-      <a href="https://github.com/AMIRspel/Xenet/releases/download/v1.6/Xenet-1.6-linux-amd64.tar.gz">
+      <a href="https://github.com/AMIRspel/Xenet/releases/download/v1.7/Xenet-1.7-linux-amd64.tar.gz">
         <img src="https://img.shields.io/badge/Download_.TAR.GZ-All_Linux_Distros-30363D?style=for-the-badge&logo=linux&logoColor=white" alt="Download Linux tar.gz" />
       </a>
       <br/><br/>
@@ -70,8 +70,8 @@ Click your platform below to **download directly** — no need to browse the Rel
 <p align="center">
   <sub>
     Verify checksums:
-    <a href="https://github.com/AMIRspel/Xenet/releases/download/v1.6/SHA256SUMS.txt">Android SHA256SUMS</a> ·
-    <a href="https://github.com/AMIRspel/Xenet/releases/download/v1.6/DESKTOP-SHA256SUMS.txt">Desktop SHA256SUMS</a> ·
+    <a href="https://github.com/AMIRspel/Xenet/releases/download/v1.7/SHA256SUMS.txt">Android SHA256SUMS</a> ·
+    <a href="https://github.com/AMIRspel/Xenet/releases/download/v1.7/DESKTOP-SHA256SUMS.txt">Desktop SHA256SUMS</a> ·
     <a href="https://github.com/AMIRspel/Xenet/releases">All Releases</a>
   </sub>
 </p>

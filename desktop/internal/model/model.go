@@ -13,10 +13,14 @@ type Profile struct {
 
 // Group represents a subscription group.
 type Group struct {
-	ID      string `json:"id"`
-	Name    string `json:"name"`
-	URL     string `json:"url"`
-	Updated int64  `json:"updated"`
+	ID       string `json:"id"`
+	Name     string `json:"name"`
+	URL      string `json:"url"`
+	Updated  int64  `json:"updated"`
+	Upload   int64  `json:"upload,omitempty"`
+	Download int64  `json:"download,omitempty"`
+	Total    int64  `json:"total,omitempty"`
+	Expire   int64  `json:"expire,omitempty"`
 }
 
 // TestResult holds persisted ping/speed test results for a profile.
