@@ -810,7 +810,7 @@ func (a *App) autoSubLoop() {
 		now := time.Now().UnixMilli()
 		for _, g := range d.Groups {
 			if g.URL != "" && nettest.IsSubDue(g.Updated, d.Options.SubAutoUpdateHours, now) {
-				_, _ = a.fetchAndSaveGroup(g.ID, g.Name, g.URL)
+				_, _ = a.fetchAndSaveGroup(g.ID, g.Name, g.URL, false)
 			}
 		}
 	}
