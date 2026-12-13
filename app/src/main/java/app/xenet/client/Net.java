@@ -23,8 +23,7 @@ public final class Net {
   if(s.isEmpty())return "";
   if(s.regionMatches(true,0,"base64:",0,7)){
    try{
-    byte[] decoded=Codec.b64(s.substring(7).trim());
-    s=new String(decoded,"UTF-8").trim();
+    s=Codec.b64(s.substring(7).trim()).trim();
    }catch(Exception ignored){return "";}
   }
   s=s.replaceAll("[\\r\\n]+"," ").trim();
