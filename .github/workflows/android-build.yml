@@ -99,11 +99,13 @@ jobs:
           body: |
             ## Xenet ${{ github.ref_name }}
 
-            ### What's new in Xenet 1.1 (Android + Windows + Linux)
-            - **Cross-Platform Desktop Release (Windows & Linux):** native Go + Wails desktop app with **System Proxy**, **Full-Device TUN Mode** (UAC on Windows + one-time Polkit `pkexec` on Linux), **System Tray** next to the clock & battery, and keyboard shortcuts (`Ctrl+Shift+X`, `Ctrl+N`, `Ctrl+,`, `Ctrl+T`).
-            - **Universal Xray-core + Turbo Dual-Session SSH:** full support for modern 2026 configs (**VLESS Encryption** `mlkem768x25519plus`, **XHTTP**, `vcn`, `pcs`, `ech`, REALITY `pqv`), non-TLS `httpupgrade`/`ws`, legacy `allowInsecure=1` automatic cert pinning, and **NPV Tunnel (`npvt-ssh://`)** import + SSH Edit.
-            - **Subscription Quota & Expiry Progress Bar:** reads `Subscription-Userinfo` headers and displays remaining data, expiry countdown, and color-coded progress bars on every subscription card, plus **8-hour automatic subscription updates** (configurable).
-            - **Android Quick Settings Tile & Expanded Connection Settings:** one-tap VPN toggle from Android's notification shade (next to Wi-Fi/Bluetooth), circular Xenet logo everywhere, Bypass LAN, Bypass Iran (`.ir`), Protocol Sniffing, Domain Strategy, 5 DNS providers, MTU, IPv6, TCP Fast Open, Mux, TLS Fragment, Smart Auto-Connect (⚡), 5× Parallel Real Ping, and Cloudflare Speed Test.
+            ### What's new in Xenet 1.2 (Android + Windows + Linux)
+            - **Fixed Android Quick Settings Tile & Desktop Shortcuts:**
+              - Replaced cross-process `SharedPreferences` with atomic disk state (`tile.state`) + live `ConnectivityManager` VPN verification so the Android Quick Settings Tile lights up immediately when connected and cleanly disconnects VPN on tap.
+              - Fixed Desktop keyboard shortcuts (`Ctrl+Shift+X`, `Ctrl+N`, `Ctrl+,`, `Ctrl+T`, `Ctrl+V`) to use physical key codes so they work in both English and Persian keyboard layouts.
+            - **In-App Update Checker (Android + Windows + Linux):** tap **Settings → Check for Updates** to query GitHub Releases and jump directly to the latest release when an update is available.
+            - **Easier, 1-Tap Smart Add Config (Android + Desktop):** highlighted **Smart Paste from Clipboard** auto-detects VLESS/VMess/Trojan/SS/SSH/`npvt-ssh://`/JSON (imports in 1 tap!) or Subscription URLs, paired with clean quick-action cards (and `Ctrl+V` anywhere on Desktop).
+            - **Everything from Xenet 1.1:** Universal Xray-core + Turbo SSH, Native Windows/Linux System Tray, TUN Mode + System Proxy, Subscription Quota/Expiry bars, 8h Auto-Update Subs, Cloudflare Speed Test, and Expanded Connection Settings.
             - **Automatic Subscription Updates (Default: Every 8 Hours):** refreshes all subscription links automatically in the background (`JobScheduler`) and on app launch, with configurable intervals (`Off`, `1h`, `3h`, `6h`, `8h`, `12h`, `24h`) in **Settings → Connection Settings → Auto-Update Subscriptions**.
             - **Everything from Xenet 1.1:** Turbo Dual-Session SSH + `npvt-ssh://` (NPV Tunnel) import & Edit button, Real Ping (5× parallel) & Smart Auto-Connect (⚡), Dedicated Cloudflare Speed Test, 3-Layer Ad Blocker & Iran / Anti-DPI toggles, Auto-Pause on offline/calls, and seamless in-place updates.
 

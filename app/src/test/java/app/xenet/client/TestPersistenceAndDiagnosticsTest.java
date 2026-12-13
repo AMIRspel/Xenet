@@ -306,4 +306,11 @@ public class TestPersistenceAndDiagnosticsTest {
   assertTrue(m.isExpired(1900000001L*1000L));
   assertTrue(m.formatSummary(1900000001L*1000L).contains("Expired"));
  }
+
+ @Test public void updateCheckerComparesSemverCorrectly(){
+  assertTrue(UpdateChecker.isNewer("v1.2","1.1"));
+  assertTrue(UpdateChecker.isNewer("v2.0.0","1.9.9"));
+  assertFalse(UpdateChecker.isNewer("v1.1","1.1"));
+  assertFalse(UpdateChecker.isNewer("v1.0","1.1"));
+ }
 }

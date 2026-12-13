@@ -726,6 +726,8 @@ func (a *App) runRealOrSmart(scope string, autoConnect bool) error {
 	return nil
 }
 
+const DesktopVersion = "1.2"
+
 // RunSpeedTest runs the dedicated Cloudflare Speed Test (Direct + VPN if connected).
 func (a *App) RunSpeedTest() model.SpeedReport {
 	a.mu.Lock()
@@ -741,6 +743,19 @@ func (a *App) RunSpeedTest() model.SpeedReport {
 	ctx, cancel := context.WithTimeout(context.Background(), 45*time.Second)
 	defer cancel()
 	return nettest.RunCloudflareSpeedTest(ctx, vpnPort, tunActive, serverName)
+}
+
+// CheckForUpdates checks GitHub Releases for a newer version of Xenet.
+func (a *App) CheckForUpdates() nettest.UpdateResult {
+	a.mu.Lock()
+	proxyPort := 0
+	if a.state == "connected" && a.engine != nil {
+		proxyPort = a.engine.HTTPPort
+	}
+	a.mu.Unlock()
+	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+	defer cancel()
+	return nettest.CheckForUpdates(ctx, DesktopVersion, proxyPort)
 }
 
 func (a *App) autoSubLoop() {

@@ -150,11 +150,55 @@
         <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
       </button>
     </div>
+    <button type="button" class="set-card on" id="btn-paste-clip" autofocus>
+      <span class="set-ic">
+        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      </span>
+      <div class="set-card-text">
+        <strong>Smart Paste from Clipboard</strong>
+        <span>Auto-detects VLESS, VMess, Trojan, SSH, npvt-ssh &amp; Subscriptions</span>
+      </div>
+      <span class="badge">1-CLICK</span>
+    </button>
+    <div class="set-label">OR CHOOSE METHOD</div>
+    <div class="add-grid">
+      <button type="button" class="add-tile" id="btn-open-sub">
+        <span class="set-ic">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>
+        </span>
+        <strong>Subscription</strong>
+        <span>Auto-updating URL</span>
+      </button>
+      <button type="button" class="add-tile" id="btn-open-import">
+        <span class="set-ic">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="6" rx="2"/><rect x="3" y="14" width="18" height="6" rx="2"/></svg>
+        </span>
+        <strong>Link / JSON</strong>
+        <span>Paste manually</span>
+      </button>
+      <button type="button" class="add-tile" id="btn-open-ssh">
+        <span class="set-ic">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
+        </span>
+        <strong>SSH Server</strong>
+        <span>Host, user &amp; pass</span>
+      </button>
+    </div>
+    <p class="version-foot">Tip: Press Ctrl+V anywhere on the main screen to Smart Paste.</p>
+  </dialog>
+
+  <!-- Update Available Dialog -->
+  <dialog id="dlg-update" closedby="any" aria-labelledby="dlg-update-title">
+    <div class="dlg-head">
+      <h1 id="dlg-update-title">Update Available</h1>
+      <button type="button" class="icon-btn sm" data-close="dlg-update" aria-label="Close">
+        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+      </button>
+    </div>
+    <p class="dlg-copy" id="dlg-update-copy"></p>
     <div class="dlg-actions col">
-      <button type="button" class="btn-solid full" id="btn-paste-clip" autofocus>Paste from clipboard</button>
-      <button type="button" class="btn-outline full" id="btn-open-import">Enter a config link or JSON</button>
-      <button type="button" class="btn-outline full" id="btn-open-ssh">Add SSH server</button>
-      <button type="button" class="btn-outline full" id="btn-open-sub">Add subscription</button>
+      <button type="button" class="btn-solid full" id="btn-open-update" autofocus>Update on GitHub</button>
+      <button type="button" class="btn-outline full" data-close="dlg-update">Later</button>
     </div>
   </dialog>
 
@@ -282,6 +326,17 @@
       <span class="badge" id="badge-tun">...</span>
     </button>
 
+    <button type="button" class="set-card" id="btn-check-update">
+      <span class="set-ic">
+        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>
+      </span>
+      <div class="set-card-text">
+        <strong>Check for Updates</strong>
+        <span id="sub-update-status">Current version: v1.2</span>
+      </div>
+      <span class="badge" id="badge-update">CHECK</span>
+    </button>
+
     <div class="set-label">ROUTING &amp; BYPASS</div>
     <button type="button" class="set-card" id="btn-toggle-lan">
       <span class="set-ic">
@@ -400,7 +455,7 @@
       </div>
     </div>
 
-    <p class="version-foot">Xenet Desktop v1.1 · Shortcuts: Ctrl+Shift+X (Connect) · Ctrl+N (Add) · Ctrl+T (Speed Test)</p>
+    <p class="version-foot">Xenet Desktop v1.2 · Shortcuts: Ctrl+Shift+X (Connect) · Ctrl+V (Smart Paste) · Ctrl+T (Speed Test)</p>
   </dialog>
 
   <!-- Cloudflare Speed Test Dialog -->

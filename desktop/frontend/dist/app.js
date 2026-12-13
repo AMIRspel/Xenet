@@ -701,28 +701,85 @@
     } catch (_) {}
   });
 
+  let latestReleaseUrl = 'https://github.com/AMIRspel/Xenet/releases/latest';
+
+  $('btn-check-update').addEventListener('click', async () => {
+    $('badge-update').textContent = '…';
+    $('sub-update-status').textContent = 'Checking GitHub Releases…';
+    try {
+      const res = await api().CheckForUpdates();
+      if (!res.ok) {
+        $('badge-update').textContent = 'RETRY';
+        $('sub-update-status').textContent = `Check failed (${res.error || 'NETWORK'})`;
+        showToast('Could not check for updates.');
+        return;
+      }
+      if (!res.updateAvailable) {
+        $('badge-update').textContent = 'LATEST';
+        $('sub-update-status').textContent = `Up to date (v${res.currentVersion})`;
+        showToast(`Xenet v${res.currentVersion} is already up to date.`);
+        return;
+      }
+      latestReleaseUrl = res.releaseUrl || latestReleaseUrl;
+      $('badge-update').textContent = res.latestVersion;
+      $('sub-update-status').textContent = `New version ${res.latestVersion} available!`;
+      $('dlg-settings').close();
+      $('dlg-update-copy').textContent = `A new version of Xenet (${res.latestVersion}) is available on GitHub. You are currently running v${res.currentVersion}.`;
+      $('dlg-update').showModal();
+    } catch (e) {
+      $('badge-update').textContent = 'CHECK';
+      showToast(String(e));
+    }
+  });
+
+  $('btn-open-update').addEventListener('click', () => {
+    $('dlg-update').close();
+    callSafe(() => api().OpenExternal(latestReleaseUrl));
+  });
+
   document.querySelectorAll('.contact-link').forEach((btn) => {
     btn.addEventListener('click', () => callSafe(() => api().OpenExternal(btn.dataset.url)));
   });
 
-  // Desktop keyboard shortcuts (Ctrl+Shift+X / Space to toggle VPN, Ctrl+N Add, Ctrl+, Settings, Ctrl+T Speed Test)
+  async function smartPasteNow() {
+    try {
+      const txt = (await navigator.clipboard.readText()).trim();
+      if (!txt) { showToast('Clipboard is empty.'); return; }
+      if ((txt.startsWith('http://') || txt.startsWith('https://')) && !txt.includes('\n')) {
+        $('sub-url').value = txt;
+        $('sub-name').value = '';
+        $('dlg-sub').showModal();
+      } else {
+        const n = await api().ImportConfigs(txt);
+        showToast(`Imported ${n} server${n === 1 ? '' : 's'}.`);
+      }
+    } catch (_) {
+      $('import-text').value = '';
+      $('dlg-import').showModal();
+    }
+  }
+
+  // Layout-independent keyboard shortcuts (works in both English & Persian keyboard layouts!)
   window.addEventListener('keydown', (e) => {
     const tag = (document.activeElement && document.activeElement.tagName || '').toLowerCase();
     const typing = tag === 'input' || tag === 'textarea' || tag === 'select';
     const anyModal = !!document.querySelector('dialog[open]');
-    if (e.ctrlKey && e.shiftKey && e.key.toLowerCase() === 'x') {
+    if (e.ctrlKey && e.shiftKey && e.code === 'KeyX') {
       e.preventDefault();
       $('power-btn').click();
     } else if (!typing && !anyModal && e.code === 'Space') {
       e.preventDefault();
       $('power-btn').click();
-    } else if (e.ctrlKey && !e.shiftKey && e.key.toLowerCase() === 'n') {
+    } else if (!typing && !anyModal && e.ctrlKey && !e.shiftKey && e.code === 'KeyV') {
+      e.preventDefault();
+      smartPasteNow();
+    } else if (e.ctrlKey && !e.shiftKey && e.code === 'KeyN') {
       e.preventDefault();
       if (!anyModal) $('dlg-add').showModal();
-    } else if (e.ctrlKey && e.key === ',') {
+    } else if (e.ctrlKey && e.code === 'Comma') {
       e.preventDefault();
       if (!anyModal) $('dlg-settings').showModal();
-    } else if (e.ctrlKey && !e.shiftKey && e.key.toLowerCase() === 't') {
+    } else if (e.ctrlKey && !e.shiftKey && e.code === 'KeyT') {
       e.preventDefault();
       if (!anyModal) $('dlg-speed').showModal();
     }

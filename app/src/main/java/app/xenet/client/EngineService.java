@@ -375,5 +375,5 @@ public final class EngineService extends VpnService {
  private void send(Messenger m){try{Message msg=Message.obtain(null,STATE);msg.setData(snapshot());m.send(msg);}catch(RemoteException e){clients.remove(m);}}
  private void publish(){XenetTileService.saveState(this,state,activeProfileName);main.post(()->{if(!state.equals("idle"))foreground();for(Messenger m:new ArrayList<>(clients))send(m);});}
  @Override public void onRevoke(){cancel();}
- @Override public void onDestroy(){tasks.stop();io.shutdown();timer.shutdown();if(watcher!=null)try{((ConnectivityManager)getSystemService(CONNECTIVITY_SERVICE)).unregisterNetworkCallback(watcher);}catch(Exception ignored){}super.onDestroy();}
+ @Override public void onDestroy(){XenetTileService.saveState(this,"idle","");tasks.stop();io.shutdown();timer.shutdown();if(watcher!=null)try{((ConnectivityManager)getSystemService(CONNECTIVITY_SERVICE)).unregisterNetworkCallback(watcher);}catch(Exception ignored){}super.onDestroy();}
 }

@@ -17,25 +17,25 @@
 
 <div dir="rtl">
 
-## دانلود مستقیم — Xenet نسخه `v1.1`
+## دانلود مستقیم — Xenet نسخه `v1.2`
 
 بدون نیاز به ورود به صفحه Releases، مستقیماً روی سیستم‌عامل خود بزنید تا دانلود شروع شود:
 
 ### اندروید (۷.۰ به بالا)
 
 <p>
-  <a href="https://github.com/AMIRspel/Xenet/releases/download/v1.1/Xenet-1.1-universal.apk">
+  <a href="https://github.com/AMIRspel/Xenet/releases/download/v1.2/Xenet-1.2-universal.apk">
     <img src="https://img.shields.io/badge/%D8%AF%D8%A7%D9%86%D9%84%D9%88%D8%AF_APK-%D9%86%D8%B3%D8%AE%D9%87_%D8%AC%D8%A7%D9%85%D8%B9_(%D9%BE%DB%8C%D8%B4%D9%86%D9%87%D8%A7%D8%AF%DB%8C)-13774a?style=for-the-badge&logo=android&logoColor=white" alt="دانلود نسخه جامع اندروید" />
   </a>
 </p>
 
-- نسخه‌های دیگر: [۶۴ بیتی (ARM64)](https://github.com/AMIRspel/Xenet/releases/download/v1.1/Xenet-1.1-arm64-v8a.apk) · [۳۲ بیتی (ARMv7)](https://github.com/AMIRspel/Xenet/releases/download/v1.1/Xenet-1.1-armeabi-v7a.apk)
+- نسخه‌های دیگر: [۶۴ بیتی (ARM64)](https://github.com/AMIRspel/Xenet/releases/download/v1.2/Xenet-1.2-arm64-v8a.apk) · [۳۲ بیتی (ARMv7)](https://github.com/AMIRspel/Xenet/releases/download/v1.2/Xenet-1.2-armeabi-v7a.apk)
 - امضاشده با کلید دائمی — مستقیماً روی نسخه قبلی بدون حذف برنامه آپدیت می‌شود.
 
 ### ویندوز (۱۰ و ۱۱ · ۶۴ بیتی)
 
 <p>
-  <a href="https://github.com/AMIRspel/Xenet/releases/download/v1.1/Xenet-1.1-windows-amd64.zip">
+  <a href="https://github.com/AMIRspel/Xenet/releases/download/v1.2/Xenet-1.2-windows-amd64.zip">
     <img src="https://img.shields.io/badge/%D8%AF%D8%A7%D9%86%D9%84%D9%88%D8%AF_ZIP-%D9%88%DB%8C%D9%86%D8%AF%D9%88%D8%B2_64_%D8%A8%DB%8C%D8%AA%DB%8C-0078D4?style=for-the-badge&logo=windows&logoColor=white" alt="دانلود نسخه ویندوز" />
   </a>
 </p>
@@ -46,30 +46,30 @@
 ### لینوکس (۶۴ بیتی)
 
 <p>
-  <a href="https://github.com/AMIRspel/Xenet/releases/download/v1.1/Xenet-1.1-linux-amd64.deb">
+  <a href="https://github.com/AMIRspel/Xenet/releases/download/v1.2/Xenet-1.2-linux-amd64.deb">
     <img src="https://img.shields.io/badge/%D8%AF%D8%A7%D9%86%D9%84%D9%88%D8%AF_.DEB-%D8%A7%D9%88%D8%A8%D9%88%D9%86%D8%AA%D9%88_%2F_%D8%AF%D8%A8%DB%8C%D8%A7%D9%86-E95420?style=for-the-badge&logo=ubuntu&logoColor=white" alt="دانلود بسته لینوکس DEB" />
   </a>
   &nbsp;
-  <a href="https://github.com/AMIRspel/Xenet/releases/download/v1.1/Xenet-1.1-linux-amd64.tar.gz">
+  <a href="https://github.com/AMIRspel/Xenet/releases/download/v1.2/Xenet-1.2-linux-amd64.tar.gz">
     <img src="https://img.shields.io/badge/%D8%AF%D8%A7%D9%86%D9%84%D9%88%D8%AF_.TAR.GZ-%D8%B3%D8%A7%DB%8C%D8%B1_%D8%AA%D9%88%D8%B2%DB%8C%D8%B9%E2%80%8C%D9%87%D8%A7-30363D?style=for-the-badge&logo=linux&logoColor=white" alt="دانلود نسخه پرتابل لینوکس" />
   </a>
 </p>
 
 - شامل هسته جامع `xray`، کنترل از **System Tray** و فعال‌سازی یک‌باره **TUN Mode** با Polkit (بدون اجرای گرافیکی با Root).
 
-> **بررسی اصالت فایل‌ها:** [SHA256 اندروید](https://github.com/AMIRspel/Xenet/releases/download/v1.1/SHA256SUMS.txt) · [SHA256 دسکتاپ](https://github.com/AMIRspel/Xenet/releases/download/v1.1/DESKTOP-SHA256SUMS.txt) · [آرشیو نسخه‌ها](https://github.com/AMIRspel/Xenet/releases)
+> **بررسی اصالت فایل‌ها:** [SHA256 اندروید](https://github.com/AMIRspel/Xenet/releases/download/v1.2/SHA256SUMS.txt) · [SHA256 دسکتاپ](https://github.com/AMIRspel/Xenet/releases/download/v1.2/DESKTOP-SHA256SUMS.txt) · [آرشیو نسخه‌ها](https://github.com/AMIRspel/Xenet/releases)
 
 <details>
 <summary><b>راهنمای سریع نصب و فعال‌سازی TUN Mode</b></summary>
 
-- **اندروید:** فایل `Xenet-1.1-universal.apk` را نصب کنید. می‌توانید کاشی سریع **Xenet** را در نوار اعلان کنار Wi-Fi و بلوتوث اضافه کنید.
-- **ویندوز:** فایل `Xenet-1.1-windows-amd64.zip` را استخراج و `Xenet.exe` را اجرا کنید. در اولین اجرا برای حالت VPN کامل روی **Grant TUN Permission** بزنید یا از **System Proxy** استفاده کنید.
+- **اندروید:** فایل `Xenet-1.2-universal.apk` را نصب کنید. می‌توانید کاشی سریع **Xenet** را در نوار اعلان کنار Wi-Fi و بلوتوث اضافه کنید.
+- **ویندوز:** فایل `Xenet-1.2-windows-amd64.zip` را استخراج و `Xenet.exe` را اجرا کنید. در اولین اجرا برای حالت VPN کامل روی **Grant TUN Permission** بزنید یا از **System Proxy** استفاده کنید.
 - **لینوکس (اوبونتو / دبیان):**
   ```bash
-  sudo apt install ./Xenet-1.1-linux-amd64.deb
+  sudo apt install ./Xenet-1.2-linux-amd64.deb
   xenet
   ```
-- **لینوکس (پرتابل):** فایل `Xenet-1.1-linux-amd64.tar.gz` را اکسترکت و `./Xenet` را اجرا کنید.
+- **لینوکس (پرتابل):** فایل `Xenet-1.2-linux-amd64.tar.gz` را اکسترکت و `./Xenet` را اجرا کنید.
 
 </details>
 
