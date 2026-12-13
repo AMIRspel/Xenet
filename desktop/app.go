@@ -6,6 +6,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
+	"os"
 	"strings"
 	"sync"
 	"time"
@@ -331,10 +332,24 @@ func (a *App) AddSubscription(name, rawURL string) (int, error) {
 	b := make([]byte, 12)
 	_, _ = rand.Read(b)
 	id := hex.EncodeToString(b)
-	if strings.TrimSpace(name) == "" {
-		name = "Subscription"
+	trimmedName := strings.TrimSpace(name)
+	trimmedURL := strings.TrimSpace(rawURL)
+	autoName := trimmedName == ""
+	if autoName {
+		trimmedName = nettest.AutoSubscriptionName(trimmedURL)
 	}
-	return a.fetchAndSaveGroup(id, strings.TrimSpace(name), strings.TrimSpace(rawURL))
+	return a.fetchAndSaveGroup(id, trimmedName, trimmedURL, autoName)
+}
+
+// EditSubscription updates an existing subscription's name and/or URL and refreshes its servers.
+func (a *App) EditSubscription(groupID, name, rawURL string) (int, error) {
+	trimmedName := strings.TrimSpace(name)
+	trimmedURL := strings.TrimSpace(rawURL)
+	autoName := trimmedName == ""
+	if autoName {
+		trimmedName = nettest.AutoSubscriptionName(trimmedURL)
+	}
+	return a.fetchAndSaveGroup(groupID, trimmedName, trimmedURL, autoName)
 }
 
 // RefreshSubscription updates an existing subscription group.
@@ -342,13 +357,37 @@ func (a *App) RefreshSubscription(groupID string) (int, error) {
 	d := a.store.Load()
 	for _, g := range d.Groups {
 		if g.ID == groupID {
-			return a.fetchAndSaveGroup(g.ID, g.Name, g.URL)
+			return a.fetchAndSaveGroup(g.ID, g.Name, g.URL, false)
 		}
 	}
 	return 0, errors.New("GROUP_NOT_FOUND")
 }
 
-func (a *App) fetchAndSaveGroup(id, name, rawURL string) (int, error) {
+// ScanQRImageFile opens a native image picker and decodes a QR code from the selected file.
+func (a *App) ScanQRImageFile() (string, error) {
+	if a.ctx == nil {
+		return "", errors.New("NO_WINDOW")
+	}
+	path, err := wailsrt.OpenFileDialog(a.ctx, wailsrt.OpenDialogOptions{
+		Title: "Select QR Code Image",
+		Filters: []wailsrt.FileFilter{
+			{DisplayName: "Images (*.png, *.jpg, *.jpeg, *.gif)", Pattern: "*.png;*.jpg;*.jpeg;*.gif"},
+		},
+	})
+	if err != nil {
+		return "", err
+	}
+	if strings.TrimSpace(path) == "" {
+		return "", nil
+	}
+	raw, err := os.ReadFile(path)
+	if err != nil {
+		return "", errors.New("READ_IMAGE_FAILED")
+	}
+	return nettest.DecodeQRImage(raw)
+}
+
+func (a *App) fetchAndSaveGroup(id, name, rawURL string, autoName bool) (int, error) {
 	a.mu.Lock()
 	if a.updatingGroupID != "" {
 		a.mu.Unlock()
@@ -379,8 +418,12 @@ func (a *App) fetchAndSaveGroup(id, name, rawURL string) (int, error) {
 	if err != nil {
 		return 0, err
 	}
+	finalName := name
+	if autoName && meta.Title != "" {
+		finalName = meta.Title
+	}
 	_, err = a.store.Update(func(d *model.StoreData) error {
-		return store.ReplaceGroup(d, id, name, rawURL, rows, time.Now().UnixMilli(), meta.Upload, meta.Download, meta.Total, meta.Expire)
+		return store.ReplaceGroup(d, id, finalName, rawURL, rows, time.Now().UnixMilli(), meta.Upload, meta.Download, meta.Total, meta.Expire)
 	})
 	return len(rows), err
 }
@@ -726,7 +769,7 @@ func (a *App) runRealOrSmart(scope string, autoConnect bool) error {
 	return nil
 }
 
-const DesktopVersion = "1.2"
+const DesktopVersion = "1.3"
 
 // RunSpeedTest runs the dedicated Cloudflare Speed Test (Direct + VPN if connected).
 func (a *App) RunSpeedTest() model.SpeedReport {

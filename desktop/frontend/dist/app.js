@@ -513,28 +513,133 @@
   $('btn-settings').addEventListener('click', () => $('dlg-settings').showModal());
   $('btn-add').addEventListener('click', () => $('dlg-add').showModal());
 
+  async function handleSmartText(raw) {
+    const txt = (raw || '').trim();
+    if (!txt) { showToast('Clipboard is empty.'); return; }
+    if ((txt.startsWith('http://') || txt.startsWith('https://')) && !txt.includes('\n')) {
+      showToast('Adding subscription…');
+      try {
+        const n = await api().AddSubscription('', txt);
+        showToast(`Subscription added (${n} server${n === 1 ? '' : 's'}).`);
+      } catch (e) {
+        showToast(friendlyError(String(e)));
+      }
+      return;
+    }
+    try {
+      const n = await api().ImportConfigs(txt);
+      showToast(`Imported ${n} server${n === 1 ? '' : 's'}.`);
+    } catch (e) {
+      showToast(friendlyError(String(e)));
+    }
+  }
+
+  function openSubEditor(group) {
+    $('sub-id').value = group ? group.id : '';
+    $('dlg-sub-title').textContent = group ? 'Edit Subscription' : 'Add Subscription';
+    $('btn-save-sub').textContent = group ? 'Save & update' : 'Add subscription';
+    $('sub-name').value = group ? (group.name || '') : '';
+    $('sub-url').value = group ? (group.url || '') : '';
+    $('dlg-sub').showModal();
+  }
+
+  function renderSubsManager() {
+    const opts = (snap && snap.data && snap.data.options) || {};
+    $('subs-auto-update').value = String(opts.subAutoUpdateHours != null ? opts.subAutoUpdateHours : 8);
+    const list = $('subs-list');
+    list.innerHTML = '';
+    const groups = (snap && snap.data && snap.data.groups) || [];
+    const profiles = (snap && snap.data && snap.data.profiles) || [];
+    if (!groups.length) {
+      const empty = document.createElement('div');
+      empty.className = 'subs-empty';
+      empty.textContent = 'No subscriptions yet. Click "+ Add Subscription" above or paste a link from clipboard.';
+      list.appendChild(empty);
+      return;
+    }
+    groups.forEach((g) => {
+      const count = profiles.filter((p) => p.group === g.id).length;
+      const item = document.createElement('div');
+      item.className = 'sub-item';
+      item.innerHTML = `
+        <div class="sub-item-head">
+          <div>
+            <div class="sub-item-title">${esc(g.name || 'Subscription')}</div>
+            <div class="sub-item-meta">${count} server${count === 1 ? '' : 's'}</div>
+          </div>
+          <div class="sub-item-actions">
+            <button type="button" class="icon-btn sm sub-act-refresh" title="Update"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg></button>
+            <button type="button" class="icon-btn sm sub-act-edit" title="Edit"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg></button>
+            <button type="button" class="icon-btn sm sub-act-del" title="Delete"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/></svg></button>
+          </div>
+        </div>
+        <div class="sub-item-url">${esc(g.url || '')}</div>
+      `;
+      item.querySelector('.sub-act-refresh').addEventListener('click', () => {
+        $('dlg-subs').close();
+        showToast('Updating subscription…');
+        callSafe(async () => {
+          const n = await api().RefreshSubscription(g.id);
+          showToast(`Subscription updated (${n} servers).`);
+        });
+      });
+      item.querySelector('.sub-act-edit').addEventListener('click', () => {
+        $('dlg-subs').close();
+        openSubEditor(g);
+      });
+      item.querySelector('.sub-act-del').addEventListener('click', () => {
+        $('dlg-subs').close();
+        openConfirm(`Delete “${g.name || 'Subscription'}”?`, `Remove this subscription and all ${count} servers inside it?`, 'Delete', () => {
+          callSafe(() => api().DeleteGroup(g.id));
+        });
+      });
+      list.appendChild(item);
+    });
+  }
+
   $('btn-paste-clip').addEventListener('click', async () => {
     $('dlg-add').close();
     try {
       const txt = (await navigator.clipboard.readText()).trim();
-      if (!txt) { showToast('Clipboard is empty.'); return; }
-      if ((txt.startsWith('http://') || txt.startsWith('https://')) && !txt.includes('\n')) {
-        $('sub-url').value = txt;
-        $('sub-name').value = '';
-        $('dlg-sub').showModal();
-      } else {
-        const n = await api().ImportConfigs(txt);
-        showToast(`Imported ${n} server${n === 1 ? '' : 's'}.`);
-      }
+      await handleSmartText(txt);
     } catch (_) {
-      $('import-text').value = '';
-      $('dlg-import').showModal();
+      showToast('Could not read clipboard. Copy a config or subscription link first.');
     }
   });
 
-  $('btn-open-import').addEventListener('click', () => { $('dlg-add').close(); $('import-text').value = ''; $('dlg-import').showModal(); });
+  $('btn-open-subs').addEventListener('click', () => {
+    $('dlg-add').close();
+    renderSubsManager();
+    $('dlg-subs').showModal();
+  });
+
+  $('btn-subs-add').addEventListener('click', () => {
+    $('dlg-subs').close();
+    openSubEditor(null);
+  });
+
+  $('subs-auto-update').addEventListener('change', () => {
+    if (!snap) return;
+    const hrs = parseInt($('subs-auto-update').value, 10) || 0;
+    callSafe(() => api().SaveOptions({ ...snap.data.options, subAutoUpdateHours: hrs }));
+    showToast(hrs > 0 ? `Auto-update set to every ${hrs} hour${hrs === 1 ? '' : 's'}.` : 'Auto-update turned off.');
+  });
+
   $('btn-open-ssh').addEventListener('click', () => { $('dlg-add').close(); openEditSSH(null); });
-  $('btn-open-sub').addEventListener('click', () => { $('dlg-add').close(); $('sub-name').value = ''; $('sub-url').value = ''; $('dlg-sub').showModal(); });
+
+  $('btn-open-qr').addEventListener('click', async () => {
+    $('dlg-add').close();
+    try {
+      const decoded = await api().ScanQRImageFile();
+      if (!decoded) return;
+      await handleSmartText(decoded);
+    } catch (e) {
+      const msg = String(e);
+      if (msg.includes('QR_NOT_FOUND')) showToast('No QR code found in this image.');
+      else if (msg.includes('UNSUPPORTED_IMAGE')) showToast('Unsupported image format. Choose a PNG, JPG, or GIF.');
+      else showToast(friendlyError(msg));
+    }
+  });
 
   $('btn-save-import').addEventListener('click', async () => {
     const raw = $('import-text').value.trim();
@@ -547,14 +652,17 @@
   });
 
   $('btn-save-sub').addEventListener('click', async () => {
+    const id = $('sub-id').value.trim();
     const name = $('sub-name').value.trim();
     const url = $('sub-url').value.trim();
     if (!url) return;
     $('dlg-sub').close();
-    showToast('Updating subscription…');
+    showToast(id ? 'Updating subscription…' : 'Adding subscription…');
     try {
-      const n = await api().AddSubscription(name || 'Subscription', url);
-      showToast(`Subscription added (${n} servers).`);
+      const n = id
+        ? await api().EditSubscription(id, name, url)
+        : await api().AddSubscription(name, url);
+      showToast(id ? `Subscription updated (${n} servers).` : `Subscription added (${n} servers).`);
     } catch (e) { showToast(friendlyError(String(e))); }
   });
 
@@ -744,18 +852,9 @@
   async function smartPasteNow() {
     try {
       const txt = (await navigator.clipboard.readText()).trim();
-      if (!txt) { showToast('Clipboard is empty.'); return; }
-      if ((txt.startsWith('http://') || txt.startsWith('https://')) && !txt.includes('\n')) {
-        $('sub-url').value = txt;
-        $('sub-name').value = '';
-        $('dlg-sub').showModal();
-      } else {
-        const n = await api().ImportConfigs(txt);
-        showToast(`Imported ${n} server${n === 1 ? '' : 's'}.`);
-      }
+      await handleSmartText(txt);
     } catch (_) {
-      $('import-text').value = '';
-      $('dlg-import').showModal();
+      showToast('Could not read clipboard. Copy a config or subscription link first.');
     }
   }
 

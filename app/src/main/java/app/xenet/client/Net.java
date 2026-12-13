@@ -13,8 +13,41 @@ public final class Net {
  public static final String REAL_FALLBACK_URL="https://cachefly.cachefly.net/10mb.test";
  public static final OkHttpClient CLIENT=new OkHttpClient.Builder().protocols(Collections.singletonList(Protocol.HTTP_1_1)).connectTimeout(7,TimeUnit.SECONDS).readTimeout(5,TimeUnit.SECONDS).callTimeout(12,TimeUnit.SECONDS).followRedirects(false).followSslRedirects(false).build();
  public static final class SubPayload {
-  public final String body;public final SubMeta meta;
-  public SubPayload(String body,SubMeta meta){this.body=body;this.meta=meta==null?new SubMeta(0,0,0,0):meta;}
+  public final String body, title;public final SubMeta meta;
+  public SubPayload(String body,SubMeta meta){this(body,meta,"");}
+  public SubPayload(String body,SubMeta meta,String title){this.body=body;this.meta=meta==null?new SubMeta(0,0,0,0):meta;this.title=title==null?"":title.trim();}
+ }
+ static String decodeProfileTitle(String raw){
+  if(raw==null)return "";
+  String s=raw.trim();
+  if(s.isEmpty())return "";
+  if(s.regionMatches(true,0,"base64:",0,7)){
+   try{
+    byte[] decoded=Codec.b64(s.substring(7).trim());
+    s=new String(decoded,"UTF-8").trim();
+   }catch(Exception ignored){return "";}
+  }
+  s=s.replaceAll("[\\r\\n]+"," ").trim();
+  return s.length()>64?s.substring(0,64).trim():s;
+ }
+ public static String autoSubscriptionName(String url){
+  if(url==null||url.trim().isEmpty())return "Subscription";
+  try{
+   HttpUrl u=HttpUrl.parse(url.trim());
+   if(u!=null){
+    String frag=u.fragment();
+    if(frag!=null&&!frag.trim().isEmpty()){
+     String clean=frag.trim();
+     return clean.length()>48?clean.substring(0,48).trim():clean;
+    }
+    String host=u.host();
+    if(host!=null&&!host.isEmpty()){
+     if(host.startsWith("www."))host=host.substring(4);
+     return host;
+    }
+   }
+  }catch(Exception ignored){}
+  return "Subscription";
  }
  public static String subscription(String url)throws Exception {return subscription(url,0);}
  public static String subscription(String url,int proxyPort)throws Exception {return subscriptionPayload(url,proxyPort).body;}
@@ -32,8 +65,9 @@ public final class Net {
     if(Arrays.asList(301,302,303,307,308).contains(r.code())){String location=r.header("Location");HttpUrl next=redirectTarget(current,location);if(hop==5)throw new IOException("TOO_MANY_REDIRECTS");current=next;continue;}
     if(!r.isSuccessful()||r.body()==null)throw new IOException("HTTP_"+r.code());
     SubMeta meta=SubMeta.parse(r.header("Subscription-Userinfo"));
+    String title=decodeProfileTitle(r.header("Profile-Title"));
     String value=new String(Store.read(r.body().byteStream(),2*1024*1024),"UTF-8");if(value.startsWith("\uFEFF"))value=value.substring(1);value=value.trim();
-    if(value.toLowerCase(Locale.ROOT).startsWith("<!doctype html")||value.toLowerCase(Locale.ROOT).startsWith("<html"))throw new IOException("SUBSCRIPTION_HTML");return new SubPayload(value,meta);
+    if(value.toLowerCase(Locale.ROOT).startsWith("<!doctype html")||value.toLowerCase(Locale.ROOT).startsWith("<html"))throw new IOException("SUBSCRIPTION_HTML");return new SubPayload(value,meta,title);
    }
   }throw new IOException("TOO_MANY_REDIRECTS");
  }

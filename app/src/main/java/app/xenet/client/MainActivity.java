@@ -215,36 +215,88 @@ public final class MainActivity extends Activity {
  private void refresh(JSONObject group){if(group==null)return;fetch(group.optString("id"),group.optString("name"),group.optString("url"));}
  private void subscriptionBanner(String value){if(homeNotice!=null)homeNotice.showMessage(value);if(sheetNotice!=null&&currentSheet!=null&&currentSheet.isShowing())notice(value);}
  private void subscriptionChanged(SubscriptionJob.Snapshot s){if(isDestroyed())return;if(s.phase==SubscriptionJob.Phase.RUNNING){working=true;updating=s.id;rebuild(true);subscriptionBanner(SubscriptionFeedback.running());return;}working=false;updating="";rebuild(true);if(s.phase==SubscriptionJob.Phase.SUCCESS){try{apply(s.data);main.post(()->{if(!isDestroyed())subscriptionBanner(SubscriptionFeedback.success(s.count,state.equals("connected")));});}catch(Exception e){subscriptionBanner("Subscription saved, but the server list could not be displayed. Restart Xenet.");}}else subscriptionBanner(SubscriptionFeedback.failure(message(s.error),s.error));SubscriptionJob.acknowledge(s);}
- private void fetch(String id,String name,String url){if(working||SubscriptionJob.running()){notice("An update is already in progress.");return;}if(busy()&&!state.equals("connected")){notice("Stop the current test before updating.");return;}int proxy=state.equals("connected")?subscriptionProxyPort:0;if(!SubscriptionJob.start(this,id,name,url,proxy))notice("An update is already in progress.");}
+ private void fetch(String id,String name,String url){fetch(id,name,url,false);}
+ private void fetch(String id,String name,String url,boolean autoName){if(working||SubscriptionJob.running()){notice("An update is already in progress.");return;}if(busy()&&!state.equals("connected")){notice("Stop the current test before updating.");return;}int proxy=state.equals("connected")?subscriptionProxyPort:0;if(!SubscriptionJob.start(this,id,name,url,proxy,autoName))notice("An update is already in progress.");}
+ private void fetchAuto(String url){
+  String u=url==null?"":url.trim();
+  if(u.isEmpty())return;
+  String autoName=Net.autoSubscriptionName(u);
+  fetch(UUID.randomUUID().toString(),autoName,u,true);
+ }
  private interface SheetBuild {void build(LinearLayout b,Dialog d);}
  private Dialog sheet(String title,SheetBuild build){Dialog d=new Dialog(this);d.requestWindowFeature(Window.FEATURE_NO_TITLE);LinearLayout b=col();b.setLayoutDirection(View.LAYOUT_DIRECTION_LTR);b.setPadding(dp(24),dp(18),dp(24),dp(26));b.setBackground(shape(paper,24));LinearLayout head=row();TextView name=text(title,22,true,ink);name.setMaxLines(3);add(head,name,0,-2,1);add(head,action(R.drawable.ic_close,"Close",d::dismiss),44,44,0);add(b,head,-1,-2,0);gap(b,20);InlineNotice localNotice=new InlineNotice(this,ink,card,line,face(false),false);add(b,localNotice,-1,-2,0);build.build(b,d);ScrollView scroll=new ScrollView(this);scroll.setVerticalScrollBarEnabled(false);scroll.setHorizontalScrollBarEnabled(false);scroll.setOverScrollMode(View.OVER_SCROLL_NEVER);scroll.addView(b);d.setContentView(scroll);d.getWindow().setBackgroundDrawableResource(android.R.color.transparent);d.getWindow().setGravity(Gravity.BOTTOM);d.getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);d.show();currentSheet=d;sheetNotice=localNotice;sheetScroll=scroll;d.setOnDismissListener(ignored->{if(currentSheet==d){currentSheet=null;sheetNotice=null;sheetScroll=null;}});d.getWindow().setLayout(-1,-2);scroll.post(()->d.getWindow().setLayout(-1,Math.min(b.getMeasuredHeight(),(int)(root.getHeight()*.88))));return d;}
  private void confirm(String title,String copy,String label,Runnable yes){sheet(title,(b,d)->{add(b,text(copy,16,false,muted),-1,-2,0);gap(b,20);add(b,button(label,0,true,()->{d.dismiss();yes.run();}),-1,-2,0);});}
  private EditText field(String hint,String value,boolean multi){EditText e=new EditText(this);e.setTextSize(16);e.setTypeface(face(false));e.setTextColor(ink);e.setHintTextColor(muted);e.setBackground(outlined(card,line,14));e.setPadding(dp(14),dp(12),dp(14),dp(12));e.setHint(hint);e.setText(value);e.setSingleLine(!multi);e.setTextDirection(View.TEXT_DIRECTION_LTR);e.setFilters(new InputFilter[]{new InputFilter.LengthFilter(262144)});if(multi){e.setMinLines(3);e.setMaxLines(6);}if(Build.VERSION.SDK_INT>=26)e.setImportantForAutofill(View.IMPORTANT_FOR_AUTOFILL_NO);return e;}
- private View quickTile(int iconRes,String title,String sub,Runnable onClick){
-  LinearLayout box=col();box.setPadding(dp(14),dp(14),dp(14),dp(14));box.setBackground(outlined(card,line,16));
-  FrameLayout icBox=new FrameLayout(this);icBox.setBackground(shape(dark?0xff252a32:0xfff1f3f7,11));
-  icBox.addView(icon(iconRes,ink),new FrameLayout.LayoutParams(dp(19),dp(19),Gravity.CENTER));
-  add(box,icBox,36,36,0);gap(box,10);
-  add(box,text(title,14.5f,true,ink),-1,-2,0);gap(box,3);
-  TextView s=text(sub,12f,false,muted);s.setMaxLines(2);add(box,s,-1,-2,0);
-  tap(box,16,onClick);return box;
- }
  private void addMenu(){
   sheet("Add Config",(b,d)->{
-   add(b,settingsCard(R.drawable.ic_copy,"Smart Paste from Clipboard","Auto-detects VLESS, VMess, Trojan, SSH, npvt-ssh & Subscription links","1-TAP",true,()->{d.dismiss();pasteSmart();}),-1,-2,0);
-   gap(b,14);
-   add(b,text("OR CHOOSE METHOD",11.5f,true,muted),-1,-2,0);
+   add(b,settingsCard(R.drawable.ic_copy,"Paste from clipboard","Auto-detects any config or subscription link","AUTO",true,()->{d.dismiss();pasteSmart();}),-1,-2,0);
    gap(b,10);
-   LinearLayout r1=row();
-   add(r1,quickTile(R.drawable.ic_qr,"Scan QR Code","Camera scanner",()->{d.dismiss();startActivityForResult(new Intent(this,ScanActivity.class),4);}),0,-2,1);
-   add(r1,new View(this),10,1,0);
-   add(r1,quickTile(R.drawable.ic_link,"Subscription","Auto-updating URL",()->{d.dismiss();subscription("");}),0,-2,1);
-   add(b,r1,-1,-2,0);gap(b,10);
-   LinearLayout r2=row();
-   add(r2,quickTile(R.drawable.ic_server,"Enter Link / JSON","Paste manually",()->{d.dismiss();importDialog("");}),0,-2,1);
-   add(r2,new View(this),10,1,0);
-   add(r2,quickTile(R.drawable.ic_bolt,"SSH Server","Host, user & pass",()->{d.dismiss();sshDialog(null);}),0,-2,1);
-   add(b,r2,-1,-2,0);
+   add(b,settingsCard(R.drawable.ic_link,"Subscription","Add links, manage subscriptions & auto-update",null,false,()->{d.dismiss();subscriptionsManager();}),-1,-2,0);
+   gap(b,10);
+   add(b,settingsCard(R.drawable.ic_bolt,"Add SSH config","Enter host, port, username & password manually",null,false,()->{d.dismiss();sshDialog(null);}),-1,-2,0);
+   gap(b,10);
+   add(b,settingsCard(R.drawable.ic_qr,"QR code","Scan with camera or pick an image from gallery",null,false,()->{d.dismiss();startActivityForResult(new Intent(this,ScanActivity.class),4);}),-1,-2,0);
+  });
+ }
+ private void subscriptionsManager(){
+  int autoHours=8;
+  try{autoHours=new ConnectionOptions(data==null?null:data.optJSONObject("options")).subAutoUpdateHours;}catch(Exception ignored){}
+  final int currentAuto=autoHours;
+  sheet("Subscriptions",(b,d)->{
+   add(b,button("Add Subscription",R.drawable.ic_link,true,()->{d.dismiss();subscription("","",null);}),-1,-2,0);
+   gap(b,12);
+   add(b,settingsCard(
+    R.drawable.ic_refresh,
+    "Auto-Update Schedule",
+    currentAuto>0?"Active · "+SubAutoUpdater.label(currentAuto):"Off · manual updates only",
+    SubAutoUpdater.badge(currentAuto),
+    currentAuto>0,
+    ()->{d.dismiss();editSubAutoUpdate(currentAuto);}
+   ),-1,-2,0);
+   gap(b,16);
+   JSONArray groups=data==null?null:data.optJSONArray("groups");
+   if(groups==null||groups.length()==0){
+    LinearLayout empty=settingGroup(b);
+    add(empty,text("No subscriptions yet",15.5f,true,ink),-1,-2,0);
+    gap(empty,4);
+    add(empty,text("Tap Add Subscription above, or copy a link and use Paste from clipboard.",13.5f,false,muted),-1,-2,0);
+    return;
+   }
+   add(b,text("YOUR SUBSCRIPTIONS ("+groups.length()+")",12,true,muted),-1,-2,0);
+   gap(b,10);
+   for(int i=0;i<groups.length();i++){
+    JSONObject g=groups.optJSONObject(i);
+    if(g==null)continue;
+    final String gid=g.optString("id");
+    final String gname=g.optString("name","Subscription");
+    final String gurl=g.optString("url","");
+    int srvCount=0;
+    for(Profile p:profiles)if(gid.equals(p.group))srvCount++;
+    SubMeta meta=SubMeta.fromGroup(g);
+    String metaText=meta.hasAny()?(" · "+meta.formatSummary(System.currentTimeMillis())):"";
+    LinearLayout box=col();box.setPadding(dp(14),dp(12),dp(14),dp(12));box.setBackground(outlined(card,line,16));
+    LinearLayout top=row();
+    LinearLayout info=col();
+    add(info,text(gname,15.5f,true,ink),-1,-2,0);
+    gap(info,3);
+    TextView subLine=text(srvCount+" servers"+metaText,12.5f,false,muted);subLine.setMaxLines(2);
+    add(info,subLine,-1,-2,0);
+    gap(info,2);
+    TextView urlLine=text(gurl,11.5f,false,muted);urlLine.setMaxLines(1);urlLine.setEllipsize(TextUtils.TruncateAt.MIDDLE);
+    add(info,urlLine,-1,-2,0);
+    add(top,info,0,-2,1);
+    add(box,top,-1,-2,0);
+    gap(box,10);
+    LinearLayout acts=row();
+    add(acts,action(R.drawable.ic_refresh,"Update subscription",()->{d.dismiss();fetch(gid,gname,gurl);}),42,42,0);
+    add(acts,new View(this),8,1,0);
+    add(acts,action(R.drawable.ic_edit,"Edit subscription",()->{d.dismiss();subscription(gname,gurl,gid);}),42,42,0);
+    add(acts,new View(this),8,1,0);
+    add(acts,action(R.drawable.ic_trash,"Delete subscription",()->{d.dismiss();confirm("Delete “"+gname+"”?","Remove this subscription and all its servers? This cannot be undone.","Delete",()->edit(x->Catalog.deleteGroup(x,gid),FeedbackPolicy.Event.DELETED));}),42,42,0);
+    add(box,acts,-1,-2,0);
+    add(b,box,-1,-2,0);
+    if(i<groups.length()-1)gap(b,10);
+   }
   });
  }
  private void sshDialog(Profile existing){
@@ -307,8 +359,14 @@ public final class MainActivity extends Activity {
   android.content.ClipboardManager c=(android.content.ClipboardManager)getSystemService(CLIPBOARD_SERVICE);
   String value=(c!=null&&c.hasPrimaryClip()&&c.getPrimaryClip().getItemCount()>0)?c.getPrimaryClip().getItemAt(0).coerceToText(this).toString().trim():"";
   if(value.isEmpty()){notice("Copy a config or subscription link first.");return;}
+  incoming(value);
+ }
+ private void incoming(String raw){
+  String value=raw==null?"":raw.trim();
+  if(value.isEmpty()){notice("No config found.");return;}
   if((value.startsWith("https://")||value.startsWith("http://"))&&!value.contains("\n")){
-   subscription(value);return;
+   fetchAuto(value);
+   return;
   }
   if(value.length()>262144){notice("This config is too large.");return;}
   try{
@@ -318,11 +376,27 @@ public final class MainActivity extends Activity {
     return;
    }
   }catch(Exception ignored){}
-  importDialog(value);
+  notice("Could not recognize a valid config or subscription link.");
  }
- private void incoming(String raw){String value=raw==null?"":raw.trim();if((value.startsWith("https://")||value.startsWith("http://"))&&!value.contains("\n")){subscription(value);}else importDialog(value);}
- private void importDialog(String initial){if(initial.length()>262144){notice("This config is too large.");return;}sheet("Add config",(b,d)->{EditText raw=field("Paste VLESS, VMess, Trojan, SS, SSH, npvt-ssh:// or JSON",initial,true);add(b,raw,-1,-2,0);gap(b,12);LinearLayout btns=row();add(btns,button("Paste",R.drawable.ic_copy,false,()->{android.content.ClipboardManager c=(android.content.ClipboardManager)getSystemService(CLIPBOARD_SERVICE);String v=(c!=null&&c.hasPrimaryClip()&&c.getPrimaryClip().getItemCount()>0)?c.getPrimaryClip().getItemAt(0).coerceToText(this).toString().trim():"";if(!v.isEmpty())raw.setText(v);else notice("Clipboard is empty.");}),0,-2,1);add(btns,new View(this),10,1,0);add(btns,button("Save",0,true,()->{String value=raw.getText().toString();d.dismiss();edit(x->Store.append(x,Parser.batch(value,"")),FeedbackPolicy.Event.IMPORTED);}),0,-2,1);add(b,btns,-1,-2,0);});}
- private void subscription(String initial){sheet("Add subscription",(b,d)->{EditText name=field("Subscription name","",false),url=field("https://…",initial,false);add(b,name,-1,-2,0);gap(b,12);add(b,url,-1,-2,0);gap(b,12);add(b,text("Use a raw subscription link. HTTPS redirects are supported; secure links never switch to HTTP.",14,false,muted),-1,-2,0);gap(b,16);add(b,button("Add subscription",0,true,()->{String u=url.getText().toString().trim(),n=name.getText().toString().trim();d.dismiss();Runnable task=()->fetch(UUID.randomUUID().toString(),n.isEmpty()?"Subscription":n,u);if(u.startsWith("http://"))confirm("Unencrypted link","HTTP can expose your subscription. Use HTTPS if available.","Continue",task);else task.run();}),-1,-2,0);});}
+ private void subscription(String initName,String initUrl,String editId){
+  final boolean editing=editId!=null&&!editId.isEmpty();
+  sheet(editing?"Edit subscription":"Add subscription",(b,d)->{
+   EditText name=field("Subscription name (optional)",initName==null?"":initName,false);
+   EditText url=field("https://…",initUrl==null?"":initUrl,false);
+   add(b,name,-1,-2,0);gap(b,12);
+   add(b,url,-1,-2,0);gap(b,12);
+   add(b,text("Leave the name blank to pick one automatically from the subscription link.",13.5f,false,muted),-1,-2,0);gap(b,16);
+   add(b,button(editing?"Save & update":"Add subscription",0,true,()->{
+    String u=url.getText().toString().trim(),n=name.getText().toString().trim();
+    if(u.isEmpty()){notice("Enter a subscription URL.");return;}
+    boolean auto=n.isEmpty();
+    String targetId=editing?editId:UUID.randomUUID().toString();
+    String targetName=auto?Net.autoSubscriptionName(u):n;
+    d.dismiss();
+    fetch(targetId,targetName,u,auto);
+   }),-1,-2,0);
+  });
+ }
  private void tests(String scope){sheet("Connection tests",(b,d)->{add(b,text("Ping measures real proxy delay through Xray. Real Test checks both real delay and download speed. Results stay saved until you re-test or update the subscription.",16,false,muted),-1,-2,0);gap(b,16);if(busy()){add(b,button("Stop connection or test",R.drawable.ic_power,true,()->{d.dismiss();stop();}),-1,-2,0);return;}add(b,button("Real Ping",R.drawable.ic_speed,false,()->{d.dismiss();beginTest(EngineService.PING,scope);}),-1,-2,0);gap(b,10);add(b,button("Real Test",R.drawable.ic_speed,true,()->{d.dismiss();beginTest(EngineService.REAL,scope);}),-1,-2,0);});}
  private void beginTest(String type,String scope){if(!canEdit())return;int n=0;for(Profile p:profiles)if(inScope(p,scope))n++;if(n==0){notice("Add a server first.");return;}Runnable run=()->{for(Profile p:profiles)if(inScope(p,scope)){collapsed.remove(p.group.isEmpty()?"manual":p.group);results.remove(p.id);}rebuild(true);permission(()->command(type,"",scope));};if(type.equals(EngineService.REAL))confirm("Start Real Test?","Tests all "+n+" servers in this group, one at a time. Each server runs a real proxy ping followed by up to 2 MiB (or 4 seconds) of download sampling. Results are saved until you re-test or update the subscription. Disconnect other VPNs first. Tap the main button to stop.","Start test",run);else run.run();}
  private boolean inScope(Profile p,String scope){return scope.isEmpty()||p.group.equals(scope)||(scope.equals("manual")&&p.group.isEmpty());}

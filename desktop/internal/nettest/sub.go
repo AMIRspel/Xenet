@@ -2,6 +2,7 @@ package nettest
 
 import (
 	"context"
+	"encoding/base64"
 	"errors"
 	"fmt"
 	"io"
@@ -12,12 +13,56 @@ import (
 	"time"
 )
 
-// SubMeta holds parsed Subscription-Userinfo quota & expiry fields.
+// SubMeta holds parsed Subscription-Userinfo quota & expiry fields and optional Profile-Title.
 type SubMeta struct {
 	Upload   int64
 	Download int64
 	Total    int64
 	Expire   int64
+	Title    string
+}
+
+// DecodeProfileTitle decodes standard Profile-Title headers (plain or base64:<data>).
+func DecodeProfileTitle(raw string) string {
+	s := strings.TrimSpace(raw)
+	if s == "" {
+		return ""
+	}
+	if len(s) >= 7 && strings.EqualFold(s[:7], "base64:") {
+		enc := strings.TrimSpace(s[7:])
+		enc = strings.TrimRight(enc, "=")
+		b, err := base64.RawStdEncoding.DecodeString(enc)
+		if err != nil {
+			b, err = base64.RawURLEncoding.DecodeString(enc)
+		}
+		if err != nil {
+			return ""
+		}
+		s = strings.TrimSpace(string(b))
+	}
+	s = strings.ReplaceAll(strings.ReplaceAll(s, "\r", " "), "\n", " ")
+	s = strings.TrimSpace(s)
+	if len(s) > 64 {
+		s = strings.TrimSpace(s[:64])
+	}
+	return s
+}
+
+// AutoSubscriptionName derives a clean automatic subscription name from a URL fragment or host.
+func AutoSubscriptionName(rawURL string) string {
+	u, err := url.Parse(strings.TrimSpace(rawURL))
+	if err == nil && u != nil {
+		if frag := strings.TrimSpace(u.Fragment); frag != "" {
+			if len(frag) > 48 {
+				return strings.TrimSpace(frag[:48])
+			}
+			return frag
+		}
+		if host := strings.TrimPrefix(u.Hostname(), "www."); host != "" {
+			return host
+		}
+	}
+	return "Subscription"
 }
 
 // ParseSubMeta parses standard Subscription-Userinfo header values.
@@ -98,6 +143,7 @@ func FetchSubscription(ctx context.Context, rawURL string, proxyPort int) (strin
 		return "", SubMeta{}, fmt.Errorf("HTTP_%d", resp.StatusCode)
 	}
 	meta := ParseSubMeta(resp.Header.Get("Subscription-Userinfo"))
+	meta.Title = DecodeProfileTitle(resp.Header.Get("Profile-Title"))
 	b, err := io.ReadAll(io.LimitReader(resp.Body, 4*1024*1024))
 	if err != nil {
 		return "", SubMeta{}, errors.New("NETWORK")

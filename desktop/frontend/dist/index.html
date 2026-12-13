@@ -155,36 +155,62 @@
         <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
       </span>
       <div class="set-card-text">
-        <strong>Smart Paste from Clipboard</strong>
-        <span>Auto-detects VLESS, VMess, Trojan, SSH, npvt-ssh &amp; Subscriptions</span>
+        <strong>Paste from clipboard</strong>
+        <span>Auto-detects any config or subscription link</span>
       </div>
-      <span class="badge">1-CLICK</span>
+      <span class="badge">AUTO</span>
     </button>
-    <div class="set-label">OR CHOOSE METHOD</div>
-    <div class="add-grid">
-      <button type="button" class="add-tile" id="btn-open-sub">
-        <span class="set-ic">
-          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>
-        </span>
+    <button type="button" class="set-card" id="btn-open-subs">
+      <span class="set-ic">
+        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>
+      </span>
+      <div class="set-card-text">
         <strong>Subscription</strong>
-        <span>Auto-updating URL</span>
-      </button>
-      <button type="button" class="add-tile" id="btn-open-import">
-        <span class="set-ic">
-          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="6" rx="2"/><rect x="3" y="14" width="18" height="6" rx="2"/></svg>
-        </span>
-        <strong>Link / JSON</strong>
-        <span>Paste manually</span>
-      </button>
-      <button type="button" class="add-tile" id="btn-open-ssh">
-        <span class="set-ic">
-          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
-        </span>
-        <strong>SSH Server</strong>
-        <span>Host, user &amp; pass</span>
+        <span>Add links, manage subscriptions &amp; auto-update</span>
+      </div>
+    </button>
+    <button type="button" class="set-card" id="btn-open-ssh">
+      <span class="set-ic">
+        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
+      </span>
+      <div class="set-card-text">
+        <strong>Add SSH config</strong>
+        <span>Enter host, port, username &amp; password manually</span>
+      </div>
+    </button>
+    <button type="button" class="set-card" id="btn-open-qr">
+      <span class="set-ic">
+        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><path d="M14 14h3v3h-3zM20 14v3h-3M14 20h7"/></svg>
+      </span>
+      <div class="set-card-text">
+        <strong>QR code</strong>
+        <span>Scan a QR code image from your computer</span>
+      </div>
+    </button>
+    <p class="version-foot">Tip: Press Ctrl+V anywhere on the main screen to Smart Paste.</p>
+  </dialog>
+
+  <!-- Subscriptions Manager Dialog -->
+  <dialog id="dlg-subs" closedby="any" aria-labelledby="dlg-subs-title">
+    <div class="dlg-head">
+      <h1 id="dlg-subs-title">Subscriptions</h1>
+      <button type="button" class="icon-btn sm" data-close="dlg-subs" aria-label="Close">
+        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
       </button>
     </div>
-    <p class="version-foot">Tip: Press Ctrl+V anywhere on the main screen to Smart Paste.</p>
+    <button type="button" class="btn-solid full" id="btn-subs-add" autofocus>+ Add Subscription</button>
+    <div class="set-label">AUTO-UPDATE SCHEDULE</div>
+    <select id="subs-auto-update" class="field">
+      <option value="0">Off · Manual updates only</option>
+      <option value="1">Every 1 hour</option>
+      <option value="3">Every 3 hours</option>
+      <option value="6">Every 6 hours</option>
+      <option value="8">Every 8 hours (Default)</option>
+      <option value="12">Every 12 hours</option>
+      <option value="24">Every 24 hours</option>
+    </select>
+    <div class="set-label">YOUR SUBSCRIPTIONS</div>
+    <div id="subs-list" class="subs-list"></div>
   </dialog>
 
   <!-- Update Available Dialog -->
@@ -217,7 +243,7 @@
     </div>
   </dialog>
 
-  <!-- Add Subscription Dialog -->
+  <!-- Add/Edit Subscription Dialog -->
   <dialog id="dlg-sub" closedby="any" aria-labelledby="dlg-sub-title">
     <div class="dlg-head">
       <h1 id="dlg-sub-title">Add Subscription</h1>
@@ -225,8 +251,9 @@
         <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
       </button>
     </div>
-    <label class="field-label" for="sub-name">Subscription name</label>
-    <input id="sub-name" class="field" type="text" placeholder="My Subscription" autofocus />
+    <input type="hidden" id="sub-id" />
+    <label class="field-label" for="sub-name">Subscription name (optional)</label>
+    <input id="sub-name" class="field" type="text" placeholder="Auto-detected if left blank" autofocus />
     <label class="field-label" for="sub-url">Subscription URL</label>
     <input id="sub-url" class="field" type="url" placeholder="https://..." />
     <div class="dlg-actions">
@@ -332,7 +359,7 @@
       </span>
       <div class="set-card-text">
         <strong>Check for Updates</strong>
-        <span id="sub-update-status">Current version: v1.2</span>
+        <span id="sub-update-status">Current version: v1.3</span>
       </div>
       <span class="badge" id="badge-update">CHECK</span>
     </button>
@@ -455,7 +482,7 @@
       </div>
     </div>
 
-    <p class="version-foot">Xenet Desktop v1.2 · Shortcuts: Ctrl+Shift+X (Connect) · Ctrl+V (Smart Paste) · Ctrl+T (Speed Test)</p>
+    <p class="version-foot">Xenet Desktop v1.3 · Shortcuts: Ctrl+Shift+X (Connect) · Ctrl+V (Smart Paste) · Ctrl+T (Speed Test)</p>
   </dialog>
 
   <!-- Cloudflare Speed Test Dialog -->

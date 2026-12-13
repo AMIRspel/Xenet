@@ -15,25 +15,25 @@
 
 ---
 
-## Direct Download — Xenet `v1.2`
+## Direct Download — Xenet `v1.3`
 
 Tap your platform below to **download directly** (no need to visit the Releases page):
 
 ### Android (7.0+)
 
 <p>
-  <a href="https://github.com/AMIRspel/Xenet/releases/download/v1.2/Xenet-1.2-universal.apk">
+  <a href="https://github.com/AMIRspel/Xenet/releases/download/v1.3/Xenet-1.3-universal.apk">
     <img src="https://img.shields.io/badge/Download_APK-Universal_(Recommended)-13774a?style=for-the-badge&logo=android&logoColor=white" alt="Download Android Universal APK" />
   </a>
 </p>
 
-- Also available: [ARM64 (64-bit)](https://github.com/AMIRspel/Xenet/releases/download/v1.2/Xenet-1.2-arm64-v8a.apk) · [ARMv7 (32-bit)](https://github.com/AMIRspel/Xenet/releases/download/v1.2/Xenet-1.2-armeabi-v7a.apk)
+- Also available: [ARM64 (64-bit)](https://github.com/AMIRspel/Xenet/releases/download/v1.3/Xenet-1.3-arm64-v8a.apk) · [ARMv7 (32-bit)](https://github.com/AMIRspel/Xenet/releases/download/v1.3/Xenet-1.3-armeabi-v7a.apk)
 - Signed with a permanent release key — updates directly over previous versions without uninstalling.
 
 ### Windows (10 / 11 · 64-bit)
 
 <p>
-  <a href="https://github.com/AMIRspel/Xenet/releases/download/v1.2/Xenet-1.2-windows-amd64.zip">
+  <a href="https://github.com/AMIRspel/Xenet/releases/download/v1.3/Xenet-1.3-windows-amd64.zip">
     <img src="https://img.shields.io/badge/Download_ZIP-Windows_64--bit-0078D4?style=for-the-badge&logo=windows&logoColor=white" alt="Download Windows 64-bit" />
   </a>
 </p>
@@ -44,30 +44,30 @@ Tap your platform below to **download directly** (no need to visit the Releases 
 ### Linux (64-bit)
 
 <p>
-  <a href="https://github.com/AMIRspel/Xenet/releases/download/v1.2/Xenet-1.2-linux-amd64.deb">
+  <a href="https://github.com/AMIRspel/Xenet/releases/download/v1.3/Xenet-1.3-linux-amd64.deb">
     <img src="https://img.shields.io/badge/Download_.DEB-Ubuntu_%2F_Debian-E95420?style=for-the-badge&logo=ubuntu&logoColor=white" alt="Download Linux DEB" />
   </a>
   &nbsp;
-  <a href="https://github.com/AMIRspel/Xenet/releases/download/v1.2/Xenet-1.2-linux-amd64.tar.gz">
+  <a href="https://github.com/AMIRspel/Xenet/releases/download/v1.3/Xenet-1.3-linux-amd64.tar.gz">
     <img src="https://img.shields.io/badge/Download_.TAR.GZ-All_Distros-30363D?style=for-the-badge&logo=linux&logoColor=white" alt="Download Linux tar.gz" />
   </a>
 </p>
 
 - Includes Universal `xray`, geodata, native **System Tray**, and one-time Polkit **TUN Mode** setup (GUI stays safely non-root).
 
-> **Checksums:** [Android SHA256SUMS](https://github.com/AMIRspel/Xenet/releases/download/v1.2/SHA256SUMS.txt) · [Desktop SHA256SUMS](https://github.com/AMIRspel/Xenet/releases/download/v1.2/DESKTOP-SHA256SUMS.txt) · [All Releases](https://github.com/AMIRspel/Xenet/releases)
+> **Checksums:** [Android SHA256SUMS](https://github.com/AMIRspel/Xenet/releases/download/v1.3/SHA256SUMS.txt) · [Desktop SHA256SUMS](https://github.com/AMIRspel/Xenet/releases/download/v1.3/DESKTOP-SHA256SUMS.txt) · [All Releases](https://github.com/AMIRspel/Xenet/releases)
 
 <details>
 <summary><b>Quick Install &amp; TUN Mode Guide</b></summary>
 
-- **Android:** Tap `Xenet-1.2-universal.apk` to install or update in place. Add the **Xenet** Quick Settings Tile next to Wi-Fi/Bluetooth for one-tap control.
-- **Windows:** Extract `Xenet-1.2-windows-amd64.zip` and run `Xenet.exe`. Click **Grant TUN Permission** on launch for full-device VPN, or use **System Proxy** without admin rights.
+- **Android:** Tap `Xenet-1.3-universal.apk` to install or update in place. Add the **Xenet** Quick Settings Tile next to Wi-Fi/Bluetooth for one-tap control.
+- **Windows:** Extract `Xenet-1.3-windows-amd64.zip` and run `Xenet.exe`. Click **Grant TUN Permission** on launch for full-device VPN, or use **System Proxy** without admin rights.
 - **Linux (Ubuntu / Debian):**
   ```bash
-  sudo apt install ./Xenet-1.2-linux-amd64.deb
+  sudo apt install ./Xenet-1.3-linux-amd64.deb
   xenet
   ```
-- **Linux (Portable):** Extract `Xenet-1.2-linux-amd64.tar.gz` and run `./Xenet`.
+- **Linux (Portable):** Extract `Xenet-1.3-linux-amd64.tar.gz` and run `./Xenet`.
 
 </details>
 
