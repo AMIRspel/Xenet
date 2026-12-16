@@ -3,23 +3,27 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Xenet — کلاینت سریع و مینیمال VPN برای اندروید، ویندوز و لینوکس</title>
+  <title>Xenet — کلاینت مدرن و پرسرعت VPN برای اندروید، ویندوز و لینوکس</title>
   <meta name="description" content="دانلود مستقیم جدیدترین نسخه کلاینت رایگان و سریع Xenet برای اندروید، ویندوز و لینوکس با هسته جهانی Xray-Core و Turbo SSH." />
-  <meta property="og:title" content="Xenet — کلاینت سریع و مینیمال VPN" />
+  <meta property="og:title" content="Xenet — کلاینت مدرن و پرسرعت VPN" />
   <meta property="og:description" content="دانلود مستقیم جدیدترین نسخه Xenet برای اندروید، ویندوز و لینوکس از گیت‌هاب." />
   <meta property="og:image" content="icon.png" />
   <link rel="icon" type="image/png" href="icon.png" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@500;700;800&family=Vazirmatn:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@500;600;700;800&family=Vazirmatn:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="style.css" />
 </head>
 <body>
-  <div class="bg-glow" aria-hidden="true"></div>
+  <!-- Ambient Aurora + Architectural Grid -->
+  <div class="bg-layer" aria-hidden="true">
+    <div class="bg-aurora"></div>
+    <div class="bg-grid"></div>
+  </div>
 
-  <!-- Top Navigation -->
-  <header class="nav">
-    <div class="container nav-inner">
+  <!-- Floating Glass Navbar -->
+  <header class="nav-wrap">
+    <div class="nav-pill">
       <a href="#top" class="brand" aria-label="Xenet">
         <img src="icon.png" alt="Xenet" class="brand-icon" />
         <span class="brand-name">Xenet</span>
@@ -27,13 +31,17 @@
       <nav class="nav-links" aria-label="Primary">
         <a href="#download" data-i18n="nav_download">دانلود</a>
         <a href="#features" data-i18n="nav_features">امکانات</a>
-        <a href="#guide" data-i18n="nav_guide">راهنمای نصب</a>
+        <a href="#guide" data-i18n="nav_guide">راهنما</a>
+        <a href="#faq" data-i18n="nav_faq">سوالات متداول</a>
       </nav>
       <div class="nav-actions">
+        <a href="https://github.com/AMIRspel/Xenet" target="_blank" rel="noopener" class="icon-btn gh-btn" aria-label="GitHub">
+          <svg viewBox="0 0 24 24" width="17" height="17" fill="currentColor"><path d="M12 2C6.48 2 2 6.58 2 12.24c0 4.52 2.87 8.36 6.84 9.71.5.1.68-.22.68-.48 0-.24-.01-.87-.01-1.71-2.78.62-3.37-1.37-3.37-1.37-.46-1.18-1.11-1.5-1.11-1.5-.91-.64.07-.62.07-.62 1 .07 1.53 1.05 1.53 1.05.89 1.56 2.34 1.11 2.91.85.09-.66.35-1.11.63-1.37-2.22-.26-4.56-1.14-4.56-5.07 0-1.12.39-2.03 1.03-2.75-.1-.26-.45-1.3.1-2.71 0 0 .84-.28 2.75 1.05A9.36 9.36 0 0 1 12 6.84c.85 0 1.71.12 2.51.35 1.91-1.33 2.75-1.05 2.75-1.05.55 1.41.2 2.45.1 2.71.64.72 1.03 1.63 1.03 2.75 0 3.94-2.34 4.81-4.57 5.06.36.32.68.94.68 1.9 0 1.37-.01 2.48-.01 2.82 0 .27.18.59.69.48A10.26 10.26 0 0 0 22 12.24C22 6.58 17.52 2 12 2z"/></svg>
+        </a>
         <button type="button" class="pill-btn" id="btn-lang" aria-label="Switch Language">EN</button>
         <button type="button" class="icon-btn" id="btn-theme" aria-label="Toggle Theme">
-          <svg id="ic-sun" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/></svg>
-          <svg id="ic-moon" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" hidden><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+          <svg id="ic-sun" viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/></svg>
+          <svg id="ic-moon" viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" hidden><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
         </button>
       </div>
     </div>
@@ -45,248 +53,355 @@
       <div class="container hero-grid">
         <div class="hero-copy">
           <a href="https://github.com/AMIRspel/Xenet/releases/latest" target="_blank" rel="noopener" class="release-badge" id="release-badge">
-            <span class="badge-dot"></span>
-            <span id="badge-text">آخرین نسخه: v1.3 · منتشر شد</span>
+            <span class="badge-pulse"></span>
+            <span id="badge-text">نسخه جدید v1.3 منتشر شد</span>
+            <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" class="badge-arrow"><polyline points="15 18 9 12 15 6"/></svg>
           </a>
 
-          <h1 class="hero-title" data-i18n="hero_title">اتصال سریع، ساده و پایدار روی همه دستگاه‌ها</h1>
+          <h1 class="hero-title">
+            <span data-i18n="hero_t1">اینترنت آزاد،</span>
+            <span class="grad-text" data-i18n="hero_t2">سریع و بی‌دردسر</span>
+            <span data-i18n="hero_t3">روی همه دستگاه‌ها</span>
+          </h1>
+
           <p class="hero-sub" data-i18n="hero_sub">
-            کلاینت سبک، متن‌باز و بدون تبلیغ با هسته جهانی Xray-Core و Turbo SSH. بدون تنظیمات پیچیده، فقط لینک کانفیگ یا سابسکریپشن را اضافه کنید و وصل شوید.
+            کلاینت مدرن، سبک و متن‌باز با هسته جهانی Xray-Core و Turbo SSH. بدون تبلیغ، بدون پیچیدگی — لینک کانفیگ یا سابسکریپشن را اضافه کنید و با یک کلیک وصل شوید.
           </p>
 
-          <!-- Smart OS-Detected Primary CTA -->
+          <!-- Smart OS-Detected CTA -->
           <div class="smart-cta">
             <a id="smart-dl-btn" href="https://github.com/AMIRspel/Xenet/releases/download/v1.3/Xenet-1.3-universal.apk" class="btn-primary">
-              <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+              <span class="btn-shine" aria-hidden="true"></span>
+              <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
               <span id="smart-dl-label">دانلود مستقیم برای اندروید</span>
             </a>
-            <a href="#download" class="btn-secondary" data-i18n="hero_all_platforms">سایر سیستم‌عامل‌ها</a>
+            <a href="#download" class="btn-secondary" data-i18n="hero_all_platforms">همه نسخه‌ها</a>
           </div>
-          <p class="smart-hint" id="smart-dl-hint">مناسب همه گوشی‌های اندروید ۷ به بالا · فایل رسمی از GitHub Releases</p>
+          <p class="smart-hint" id="smart-dl-hint">پیشنهاد خودکار برای دستگاه شما · فایل رسمی از GitHub Releases</p>
 
-          <div class="hero-trust">
-            <span data-i18n="trust_free">کاملاً رایگان و متن‌باز</span>
-            <span class="sep">·</span>
-            <span data-i18n="trust_noads">بدون تبلیغ و ردیابی</span>
-            <span class="sep">·</span>
-            <span data-i18n="trust_direct">دانلود مستقیم از گیت‌هاب</span>
+          <!-- Key Trust Metrics -->
+          <div class="metrics-row">
+            <div class="metric">
+              <strong>3</strong>
+              <span data-i18n="m_platforms">پلتفرم (اندروید، ویندوز، لینوکس)</span>
+            </div>
+            <div class="metric-div"></div>
+            <div class="metric">
+              <strong>100%</strong>
+              <span data-i18n="m_free">رایگان، متن‌باز و بدون تبلیغ</span>
+            </div>
+            <div class="metric-div"></div>
+            <div class="metric">
+              <strong>Xray + SSH</strong>
+              <span data-i18n="m_proto">پشتیبانی همه پروتوکل‌ها</span>
+            </div>
           </div>
         </div>
 
-        <!-- Visual Showcase (Xenet Signature Power Dial Card) -->
-        <div class="hero-visual" aria-hidden="true">
-          <div class="phone-card">
-            <div class="phone-top">
-              <span class="phone-brand">Xenet</span>
-              <span class="phone-ver" id="card-ver">v1.3</span>
+        <!-- Interactive Live App Showcase -->
+        <div class="hero-visual">
+          <div class="device-stage">
+            <!-- Floating Ambient Chips -->
+            <div class="float-chip chip-top" aria-hidden="true">
+              <span class="chip-dot"></span>
+              <span>VLESS · XHTTP · SSH</span>
             </div>
-            <div class="dial-wrap">
-              <svg class="dial-svg" viewBox="0 0 240 240">
-                <defs>
-                  <radialGradient id="dialGlow" cx="50%" cy="50%" r="50%">
-                    <stop offset="0%" stop-color="#4ade80" stop-opacity="0"/>
-                    <stop offset="72%" stop-color="#4ade80" stop-opacity="0.22"/>
-                    <stop offset="100%" stop-color="#4ade80" stop-opacity="0"/>
-                  </radialGradient>
-                </defs>
-                <circle cx="120" cy="120" r="112" fill="url(#dialGlow)" />
-                <circle cx="120" cy="120" r="102" fill="none" stroke="currentColor" stroke-opacity="0.14" stroke-width="1.2" />
-                <circle cx="120" cy="120" r="102" fill="none" stroke="var(--accent)" stroke-width="2.6" stroke-linecap="round" class="dial-ring" />
-              </svg>
-              <div class="dial-core">
-                <svg viewBox="0 0 24 24" width="34" height="34" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M18.36 6.64a9 9 0 1 1-12.73 0"/><line x1="12" y1="2" x2="12" y2="12"/></svg>
-                <span>Connected</span>
+            <div class="float-chip chip-bottom" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
+              <span id="demo-speed">142 Mbps · 38 ms</span>
+            </div>
+
+            <!-- Interactive Smartphone Mockup -->
+            <div class="phone-frame" id="demo-phone">
+              <div class="phone-notch" aria-hidden="true"></div>
+              <div class="phone-head">
+                <span class="phone-brand">Xenet</span>
+                <span class="phone-ver" id="card-ver">v1.3</span>
               </div>
-            </div>
-            <div class="phone-status">
-              <span class="live-dot"></span>
-              <span>Xray-Core · Turbo SSH</span>
-            </div>
-            <div class="phone-mini-row">
-              <div>
-                <strong>Germany · VLESS</strong>
-                <span>38 ms · 142 Mbps</span>
+
+              <button type="button" class="demo-dial connected" id="demo-dial" aria-label="Toggle demo connection">
+                <svg class="dial-svg" viewBox="0 0 240 240" aria-hidden="true">
+                  <defs>
+                    <radialGradient id="dialGlow" cx="50%" cy="50%" r="50%">
+                      <stop offset="0%" stop-color="#4ade80" stop-opacity="0"/>
+                      <stop offset="72%" stop-color="#4ade80" stop-opacity="0.28"/>
+                      <stop offset="100%" stop-color="#4ade80" stop-opacity="0"/>
+                    </radialGradient>
+                  </defs>
+                  <circle cx="120" cy="120" r="112" fill="url(#dialGlow)" class="dial-halo" />
+                  <circle cx="120" cy="120" r="102" fill="none" stroke="currentColor" stroke-opacity="0.14" stroke-width="1.2" />
+                  <circle cx="120" cy="120" r="102" fill="none" stroke="var(--accent)" stroke-width="2.8" stroke-linecap="round" class="dial-ring" />
+                  <g id="dial-ticks"></g>
+                </svg>
+                <span class="dial-core">
+                  <svg viewBox="0 0 24 24" width="32" height="32" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M18.36 6.64a9 9 0 1 1-12.73 0"/><line x1="12" y1="2" x2="12" y2="12"/></svg>
+                  <span id="demo-btn-text">Stop</span>
+                </span>
+              </button>
+
+              <div class="phone-state-title" id="demo-state-title">You're connected</div>
+              <div class="phone-state-pill" id="demo-state-pill">
+                <span class="live-dot"></span>
+                <span>Germany · VLESS XHTTP</span>
               </div>
-              <span class="mini-pill">FAST</span>
+
+              <div class="phone-sub-card">
+                <div class="phone-sub-top">
+                  <span>Xenet VIP</span>
+                  <span class="phone-sub-meta">18.4 GB / 50 GB · 24d</span>
+                </div>
+                <div class="phone-bar"><div class="phone-bar-fill"></div></div>
+                <div class="phone-row active">
+                  <span class="srv-check">✓</span>
+                  <div class="srv-info">
+                    <strong>Frankfurt · DE</strong>
+                    <span>38 ms · 142 Mbps · Fast</span>
+                  </div>
+                </div>
+                <div class="phone-row">
+                  <span class="srv-dot"></span>
+                  <div class="srv-info">
+                    <strong>Amsterdam · NL</strong>
+                    <span>52 ms · 118 Mbps · Fast</span>
+                  </div>
+                </div>
+              </div>
+              <p class="demo-tip" data-i18n="demo_tip">برای تست انیمیشن روی دکمه اتصال کلیک کنید</p>
             </div>
           </div>
         </div>
       </div>
     </section>
 
-    <!-- Download Section -->
-    <section class="section" id="download">
+    <!-- Download Hub -->
+    <section class="section reveal" id="download">
       <div class="container">
         <div class="sec-head">
-          <h2 data-i18n="dl_heading">دانلود مستقیم Xenet</h2>
-          <p data-i18n="dl_sub">سیستم‌عامل خود را انتخاب کنید — تمام فایل‌ها به‌صورت خودکار و مستقیم از آخرین ریلیز گیت‌هاب دریافت می‌شوند.</p>
+          <span class="sec-kicker" data-i18n="dl_kicker">دانلود مستقیم و امن</span>
+          <h2 data-i18n="dl_heading">نسخه مناسب دستگاه خود را انتخاب کنید</h2>
+          <p data-i18n="dl_sub">همه لینک‌ها مستقیم به آخرین ریلیز رسمی GitHub متصل هستند و با هر آپدیت به‌صورت خودکار به‌روز می‌شوند.</p>
         </div>
 
         <div class="dl-grid">
           <!-- Android -->
           <article class="dl-card" id="card-android">
-            <div class="dl-card-head">
+            <div class="dl-card-top">
               <div class="os-ic android">
                 <svg viewBox="0 0 24 24" width="24" height="24" fill="currentColor"><path d="M17.6 9.48l1.84-3.18c.16-.31.04-.69-.26-.85-.29-.15-.65-.06-.83.22l-1.88 3.24a11.46 11.46 0 0 0-8.94 0L5.65 5.67c-.19-.29-.58-.38-.87-.2-.28.18-.37.54-.22.83L6.4 9.48A10.78 10.78 0 0 0 1 18h22a10.78 10.78 0 0 0-5.4-8.52zM7 15.25a1.25 1.25 0 1 1 0-2.5 1.25 1.25 0 0 1 0 2.5zm10 0a1.25 1.25 0 1 1 0-2.5 1.25 1.25 0 0 1 0 2.5z"/></svg>
               </div>
-              <div>
+              <div class="os-titles">
                 <h3 data-i18n="os_android">اندروید (Android)</h3>
-                <span class="os-req" data-i18n="req_android">اندروید ۷.۰ به بالا · همه گوشی‌ها</span>
+                <span class="os-req" data-i18n="req_android">اندروید ۷.۰ به بالا</span>
               </div>
               <span class="rec-tag" id="rec-android" hidden data-i18n="your_device">دستگاه شما</span>
             </div>
-            <p class="dl-desc" data-i18n="desc_android">نسخه Universal روی تمام گوشی‌ها بدون خطا نصب می‌شود و روی نسخه قبلی به‌راحتی آپدیت می‌شود.</p>
+
+            <p class="dl-desc" data-i18n="desc_android">نسخه Universal روی همه گوشی‌ها نصب می‌شود و به‌راحتی روی نسخه‌های قبلی آپدیت می‌گردد.</p>
+
+            <ul class="dl-bullets">
+              <li data-i18n="b_and_1">کاشی سریع نوتیفیکیشن (Quick Tile)</li>
+              <li data-i18n="b_and_2">اسکنر QR با دوربین و انتخاب از گالری</li>
+              <li data-i18n="b_and_3">تفکیک برنامه‌ها (App Routing)</li>
+            </ul>
+
             <a id="dl-android-uni" href="https://github.com/AMIRspel/Xenet/releases/download/v1.3/Xenet-1.3-universal.apk" class="btn-card primary">
-              <span data-i18n="btn_android_uni">دانلود APK (پیشنهادی همه گوشی‌ها)</span>
+              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+              <span data-i18n="btn_android_uni">دانلود APK (همه گوشی‌ها)</span>
               <span class="file-size" id="size-android-uni"></span>
             </a>
-            <div class="alt-links">
-              <a id="dl-android-arm64" href="https://github.com/AMIRspel/Xenet/releases/download/v1.3/Xenet-1.3-arm64-v8a.apk">ARM64 (64-bit)</a>
-              <span>·</span>
-              <a id="dl-android-armv7" href="https://github.com/AMIRspel/Xenet/releases/download/v1.3/Xenet-1.3-armeabi-v7a.apk">ARMv7 (32-bit)</a>
+
+            <div class="alt-row">
+              <a id="dl-android-arm64" href="https://github.com/AMIRspel/Xenet/releases/download/v1.3/Xenet-1.3-arm64-v8a.apk" class="alt-chip">ARM64 (64-bit)</a>
+              <a id="dl-android-armv7" href="https://github.com/AMIRspel/Xenet/releases/download/v1.3/Xenet-1.3-armeabi-v7a.apk" class="alt-chip">ARMv7 (32-bit)</a>
             </div>
           </article>
 
           <!-- Windows -->
           <article class="dl-card" id="card-windows">
-            <div class="dl-card-head">
+            <div class="dl-card-top">
               <div class="os-ic windows">
                 <svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor"><path d="M3 5.557L10.354 4.5v7.103H3V5.557zm8.246-1.186L21 3v8.603h-9.754V4.371zM3 12.473h7.354v7.103L3 18.52v-6.047zm8.246 0H21V21l-9.754-1.371v-7.156z"/></svg>
               </div>
-              <div>
+              <div class="os-titles">
                 <h3 data-i18n="os_windows">ویندوز (Windows)</h3>
                 <span class="os-req" data-i18n="req_windows">ویندوز ۱۰ و ۱۱ · ۶۴ بیتی</span>
               </div>
               <span class="rec-tag" id="rec-windows" hidden data-i18n="your_device">دستگاه شما</span>
             </div>
-            <p class="dl-desc" data-i18n="desc_windows">شامل هسته Xray-Core، درایور Wintun برای TUN Mode، حالت System Proxy و آیکون کنار ساعت.</p>
+
+            <p class="dl-desc" data-i18n="desc_windows">پکیج آماده بدون نیاز به نصب — فایل ZIP را استخراج کنید و Xenet.exe را اجرا نمایید.</p>
+
+            <ul class="dl-bullets">
+              <li data-i18n="b_win_1">حالت TUN Mode (با Wintun) و System Proxy</li>
+              <li data-i18n="b_win_2">آیکون اختصاصی کنار ساعت (System Tray)</li>
+              <li data-i18n="b_win_3">کلیدهای میانبر حتی در کیبورد فارسی</li>
+            </ul>
+
             <a id="dl-windows-zip" href="https://github.com/AMIRspel/Xenet/releases/download/v1.3/Xenet-1.3-windows-amd64.zip" class="btn-card primary">
+              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
               <span data-i18n="btn_windows">دانلود نسخه ویندوز (.zip)</span>
               <span class="file-size" id="size-windows-zip"></span>
             </a>
-            <div class="alt-links">
-              <span data-i18n="tip_windows">فایل ZIP را استخراج و Xenet.exe را اجرا کنید</span>
+
+            <div class="alt-row">
+              <span class="alt-note" data-i18n="tip_windows">شامل Xray-Core v26.6.27 + Wintun.dll</span>
             </div>
           </article>
 
           <!-- Linux -->
           <article class="dl-card" id="card-linux">
-            <div class="dl-card-head">
+            <div class="dl-card-top">
               <div class="os-ic linux">
-                <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="4 17 10 11 4 5"/><line x1="12" y1="19" x2="20" y2="19"/></svg>
+                <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><polyline points="4 17 10 11 4 5"/><line x1="12" y1="19" x2="20" y2="19"/></svg>
               </div>
-              <div>
+              <div class="os-titles">
                 <h3 data-i18n="os_linux">لینوکس (Linux)</h3>
-                <span class="os-req" data-i18n="req_linux">اوبونتو، دبیان، آرچ و فدورا · ۶۴ بیتی</span>
+                <span class="os-req" data-i18n="req_linux">اوبونتو، دبیان، آرچ، فدورا</span>
               </div>
               <span class="rec-tag" id="rec-linux" hidden data-i18n="your_device">دستگاه شما</span>
             </div>
-            <p class="dl-desc" data-i18n="desc_linux">نصب سریع با پکیج `.deb` یا اجرای مستقیم نسخه پرتابل، همراه با فعال‌سازی تک‌کلیکی TUN و System Tray.</p>
+
+            <p class="dl-desc" data-i18n="desc_linux">نصب سریع با پکیج .deb یا نسخه پرتابل .tar.gz همراه با فعال‌سازی تک‌کلیکی TUN.</p>
+
+            <ul class="dl-bullets">
+              <li data-i18n="b_lin_1">تنظیم یک‌باره دسترسی TUN با Polkit</li>
+              <li data-i18n="b_lin_2">آیکون System Tray و منوی دسکتاپ</li>
+              <li data-i18n="b_lin_3">اسکن QR مستقیم از فایل تصویر</li>
+            </ul>
+
             <a id="dl-linux-deb" href="https://github.com/AMIRspel/Xenet/releases/download/v1.3/Xenet-1.3-linux-amd64.deb" class="btn-card primary">
-              <span data-i18n="btn_linux_deb">دانلود پکیج دبیان / اوبونتو (.deb)</span>
+              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+              <span data-i18n="btn_linux_deb">دانلود پکیج (.deb)</span>
               <span class="file-size" id="size-linux-deb"></span>
             </a>
-            <div class="alt-links">
-              <a id="dl-linux-tar" href="https://github.com/AMIRspel/Xenet/releases/download/v1.3/Xenet-1.3-linux-amd64.tar.gz" data-i18n="btn_linux_tar">نسخه پرتابل (.tar.gz)</a>
-              <span class="file-size-inline" id="size-linux-tar"></span>
+
+            <div class="alt-row">
+              <a id="dl-linux-tar" href="https://github.com/AMIRspel/Xenet/releases/download/v1.3/Xenet-1.3-linux-amd64.tar.gz" class="alt-chip" data-i18n="btn_linux_tar">نسخه پرتابل (.tar.gz)</a>
+              <button type="button" class="alt-chip copy-cmd" id="btn-copy-deb" data-i18n="copy_deb_cmd">کپی دستور نصب</button>
             </div>
           </article>
         </div>
 
-        <div class="dl-footer-bar">
-          <a id="link-release-page" href="https://github.com/AMIRspel/Xenet/releases/latest" target="_blank" rel="noopener" data-i18n="link_release">مشاهده صفحه ریلیز و تغییرات در گیت‌هاب</a>
-          <span>·</span>
-          <a id="link-sha-android" href="https://github.com/AMIRspel/Xenet/releases/download/v1.3/SHA256SUMS.txt" target="_blank" rel="noopener">Android SHA-256</a>
-          <span>·</span>
-          <a id="link-sha-desktop" href="https://github.com/AMIRspel/Xenet/releases/download/v1.3/DESKTOP-SHA256SUMS.txt" target="_blank" rel="noopener">Desktop SHA-256</a>
-        </div>
-      </div>
-    </section>
-
-    <!-- Features Section -->
-    <section class="section" id="features">
-      <div class="container">
-        <div class="sec-head">
-          <h2 data-i18n="feat_heading">چرا Xenet؟</h2>
-          <p data-i18n="feat_sub">طراحی‌شده برای بیشترین سازگاری، سرعت واقعی و کاربری بی‌دردسر در شرایط سخت اینترنت.</p>
-        </div>
-
-        <div class="feat-grid">
-          <div class="feat-card">
-            <div class="feat-ic">
-              <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg>
-            </div>
-            <h3 data-i18n="f1_t">هسته جهانی Xray-Core</h3>
-            <p data-i18n="f1_d">پشتیبانی هم‌زمان از جدیدترین کانفیگ‌ها (VLESS Encryption، XHTTP، Reality) و کانفیگ‌های قدیمی (HTTPUpgrade، WS بدون TLS).</p>
+        <!-- Release Meta & Checksums Bar -->
+        <div class="verify-bar">
+          <div class="verify-left">
+            <span class="verify-dot"></span>
+            <span id="release-sync-note" data-i18n="sync_note">متصل به GitHub Releases · بررسی اصالت با SHA-256</span>
           </div>
-
-          <div class="feat-card">
-            <div class="feat-ic">
-              <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
-            </div>
-            <h3 data-i18n="f2_t">پروتوکل پرسرعت Turbo SSH</h3>
-            <p data-i18n="f2_d">تونل SSH دوکاناله با سرعت بالا، پشتیبانی از SSH-SSL، قابلیت ویرایش سرورها و ایمپورت مستقیم لینک‌های npvt-ssh://.</p>
-          </div>
-
-          <div class="feat-card">
-            <div class="feat-ic">
-              <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><path d="M14 14h3v3h-3zM20 14v3h-3M14 20h7"/></svg>
-            </div>
-            <h3 data-i18n="f3_t">افزودن هوشمند + اسکن QR از گالری</h3>
-            <p data-i18n="f3_d">تشخیص خودکار هر کانفیگ یا لینک ساب با یک کلیک از کلیپ‌بورد (بدون پرسیدن اسم) + اسکنر مدرن QR با دوربین و انتخاب از گالری.</p>
-          </div>
-
-          <div class="feat-card">
-            <div class="feat-ic">
-              <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>
-            </div>
-            <h3 data-i18n="f4_t">مدیریت و آپدیت خودکار سابسکریپشن</h3>
-            <p data-i18n="f4_d">به‌روزرسانی خودکار لینک‌های اشتراک هر ۸ ساعت (قابل تنظیم)، نمایش نوار حجم مصرفی و روزهای باقی‌مانده هر اشتراک.</p>
-          </div>
-
-          <div class="feat-card">
-            <div class="feat-ic">
-              <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20V10"/><path d="M18 20V4"/><path d="M6 20v-4"/></svg>
-            </div>
-            <h3 data-i18n="f5_t">تست سرعت واقعی و اتصال هوشمند</h3>
-            <p data-i18n="f5_d">تست پینگ و سرعت واقعی سرورها، انتخاب خودکار سریع‌ترین کانفیگ با یک کلیک و تست سرعت دقیق اینترنت روی کلادفلر.</p>
-          </div>
-
-          <div class="feat-card">
-            <div class="feat-ic">
-              <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/></svg>
-            </div>
-            <h3 data-i18n="f6_t">App Routing، کاشی سریع و System Tray</h3>
-            <p data-i18n="f6_d">تفکیک برنامه‌های ایرانی، کاشی نوتیفیکیشن اندروید، آیکون کنار ساعت ویندوز و لینوکس و بررسی خودکار آپدیت از داخل برنامه.</p>
+          <div class="verify-links">
+            <a id="link-release-page" href="https://github.com/AMIRspel/Xenet/releases/latest" target="_blank" rel="noopener" data-i18n="link_release">تغییرات این نسخه</a>
+            <a id="link-sha-android" href="https://github.com/AMIRspel/Xenet/releases/download/v1.3/SHA256SUMS.txt" target="_blank" rel="noopener">Android SHA-256</a>
+            <a id="link-sha-desktop" href="https://github.com/AMIRspel/Xenet/releases/download/v1.3/DESKTOP-SHA256SUMS.txt" target="_blank" rel="noopener">Desktop SHA-256</a>
           </div>
         </div>
       </div>
     </section>
 
-    <!-- Quick Start Guide -->
-    <section class="section" id="guide">
+    <!-- Modern Bento Features Grid -->
+    <section class="section reveal" id="features">
       <div class="container">
         <div class="sec-head">
-          <h2 data-i18n="guide_heading">شروع در ۳ قدم ساده</h2>
-          <p data-i18n="guide_sub">در کمتر از یک دقیقه نصب کنید و وصل شوید.</p>
+          <span class="sec-kicker" data-i18n="feat_kicker">امکانات حرفه‌ای</span>
+          <h2 data-i18n="feat_heading">طراحی‌شده برای سرعت و سادگی واقعی</h2>
+          <p data-i18n="feat_sub">هر چیزی که برای اتصال پایدار در شرایط سخت اینترنت نیاز دارید، بدون شلوغی اضافه.</p>
+        </div>
+
+        <div class="bento">
+          <!-- Wide Featured Bento Card 1 -->
+          <div class="bento-card span-2">
+            <div class="bento-ic">
+              <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg>
+            </div>
+            <h3 data-i18n="f1_t">هسته جهانی Xray-Core + پروتوکل Turbo SSH</h3>
+            <p data-i18n="f1_d">پشتیبانی هم‌زمان از جدیدترین کانفیگ‌های ۲۰۲۶ (VLESS Encryption، XHTTP، Reality) و کانفیگ‌های قدیمی (HTTPUpgrade و WS بدون TLS)، به همراه تونل دوکاناله SSH و ایمپورت مستقیم لینک‌های npvt-ssh://.</p>
+            <div class="proto-chips">
+              <span>VLESS</span><span>XHTTP</span><span>Reality</span><span>VMess</span><span>Trojan</span><span>Shadowsocks</span><span>Turbo SSH</span><span>npvt-ssh://</span>
+            </div>
+          </div>
+
+          <!-- Bento Card 2 -->
+          <div class="bento-card">
+            <div class="bento-ic">
+              <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><path d="M14 14h3v3h-3zM20 14v3h-3M14 20h7"/></svg>
+            </div>
+            <h3 data-i18n="f3_t">افزودن هوشمند + QR از گالری</h3>
+            <p data-i18n="f3_d">تشخیص خودکار هر کانفیگ یا لینک ساب با یک کلیک از کلیپ‌بورد (با نام‌گذاری خودکار) + اسکنر مدرن QR با دوربین و انتخاب عکس از گالری.</p>
+          </div>
+
+          <!-- Bento Card 3 -->
+          <div class="bento-card">
+            <div class="bento-ic">
+              <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>
+            </div>
+            <h3 data-i18n="f4_t">مدیریت و آپدیت خودکار ساب</h3>
+            <p data-i18n="f4_d">به‌روزرسانی خودکار سابسکریپشن‌ها هر ۸ ساعت (قابل تنظیم)، نمایش نوار حجم مصرفی و زمان باقی‌مانده هر اشتراک.</p>
+          </div>
+
+          <!-- Wide Featured Bento Card 4 -->
+          <div class="bento-card span-2">
+            <div class="bento-ic">
+              <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
+            </div>
+            <h3 data-i18n="f5_t">تست سرعت واقعی کلادفلر + انتخاب هوشمند سریع‌ترین سرور</h3>
+            <p data-i18n="f5_d">به‌جای پینگ‌های تقلبی، تاخیر واقعی و سرعت دانلود هر سرور را می‌سنجد و با یک کلیک شما را به سریع‌ترین کانفیگ وصل می‌کند. همچنین هنگام قطع اینترنت یا تماس تلفنی اتصال را هوشمند مدیریت و دوباره وصل می‌کند.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 3-Step Quick Guide -->
+    <section class="section reveal" id="guide">
+      <div class="container">
+        <div class="sec-head">
+          <span class="sec-kicker" data-i18n="guide_kicker">شروع سریع</span>
+          <h2 data-i18n="guide_heading">در ۳ قدم ساده وصل شوید</h2>
         </div>
 
         <div class="steps-grid">
           <div class="step-card">
-            <span class="step-num">۱</span>
+            <div class="step-num">01</div>
             <h3 data-i18n="s1_t">دانلود و نصب</h3>
-            <p data-i18n="s1_d">فایل مناسب دستگاهتان را از بالا دانلود و نصب کنید. در اندروید فایل APK را باز کنید و در ویندوز فایل ZIP را اکسترکت کنید.</p>
+            <p data-i18n="s1_d">نسخه مناسب دستگاه خود را از بخش بالا دانلود کنید. در اندروید فایل APK را نصب و در ویندوز فایل ZIP را استخراج کنید.</p>
           </div>
           <div class="step-card">
-            <span class="step-num">۲</span>
+            <div class="step-num">02</div>
             <h3 data-i18n="s2_t">افزودن کانفیگ یا لینک ساب</h3>
-            <p data-i18n="s2_d">لینک کانفیگ یا سابسکریپشن خود را کپی کنید، وارد برنامه شوید، روی Add Config و سپس Paste from clipboard بزنید.</p>
+            <p data-i18n="s2_d">کانفیگ یا لینک سابسکریپشن خود را کپی کنید، وارد برنامه شوید، روی Add Config و سپس Paste from clipboard بزنید.</p>
           </div>
           <div class="step-card">
-            <span class="step-num">۳</span>
+            <div class="step-num">03</div>
             <h3 data-i18n="s3_t">اتصال با یک کلیک</h3>
-            <p data-i18n="s3_d">روی دکمه بزرگ Connect بزنید (یا با آیکون ⚡ سریع‌ترین سرور را خودکار پیدا کنید) و از اینترنت آزاد لذت ببرید.</p>
+            <p data-i18n="s3_d">دکمه Connect را بزنید (یا با آیکون ⚡ سریع‌ترین سرور را خودکار پیدا کنید) و از اتصال پرسرعت لذت ببرید.</p>
           </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- FAQ Accordion -->
+    <section class="section reveal" id="faq">
+      <div class="container faq-wrap">
+        <div class="sec-head">
+          <span class="sec-kicker" data-i18n="faq_kicker">راهنمایی سریع</span>
+          <h2 data-i18n="faq_heading">سوالات متداول</h2>
+        </div>
+
+        <div class="faq-list">
+          <details class="faq-item" open>
+            <summary data-i18n="q1">کدام فایل اندروید را باید دانلود کنم؟</summary>
+            <p data-i18n="a1">اگر مطمئن نیستید، همیشه نسخه «دانلود APK (همه گوشی‌ها)» یا همان Universal را دانلود کنید؛ روی تمامی گوشی‌های اندرویدی بدون مشکل نصب می‌شود.</p>
+          </details>
+          <details class="faq-item">
+            <summary data-i18n="q2">تفاوت System Proxy و TUN Mode در ویندوز و لینوکس چیست؟</summary>
+            <p data-i18n="a2">حالت System Proxy بدون نیاز به دسترسی ادمین کار می‌کند و مرورگرها و بیشتر برنامه‌ها را پوشش می‌دهد. حالت TUN Mode کل ترافیک سیستم (بازی‌ها، ترمینال و همه برنامه‌ها) را از VPN عبور می‌دهد.</p>
+          </details>
+          <details class="faq-item">
+            <summary data-i18n="q3">وقتی نسخه جدید منتشر شود باید نسخه قبلی را پاک کنم؟</summary>
+            <p data-i18n="a3">خیر! تمام نسخه‌های جدید اندروید با امضای یکسان منتشر می‌شوند و بدون پاک شدن کانفیگ‌ها مستقیم روی نسخه قبلی آپدیت می‌شوند. از بخش Settings → Check for Updates هم می‌توانید همیشه آپدیت‌ها را چک کنید.</p>
+          </details>
+          <details class="faq-item">
+            <summary data-i18n="q4">آیا Xenet کانفیگ رایگان داخل برنامه دارد؟</summary>
+            <p data-i18n="a4">Xenet یک کلاینت متن‌باز است و می‌توانید کانفیگ‌ها یا لینک سابسکریپشن اختصاصی خود (VLESS، VMess، Trojan، Shadowsocks، SSH و npvt-ssh) را به‌راحتی به آن اضافه کنید.</p>
+          </details>
         </div>
       </div>
     </section>
@@ -310,6 +425,8 @@
       </div>
     </div>
   </footer>
+
+  <div class="toast" id="site-toast" hidden></div>
 
   <script src="app.js"></script>
 </body>
