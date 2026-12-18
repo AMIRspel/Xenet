@@ -22,57 +22,6 @@
     <span class="orb orb-2"></span>
   </div>
 
-  <!-- Minimal Icon-Only Corner Controls (Flag + Moon/Sun) -->
-  <div class="corner-controls">
-    <button type="button" class="corner-btn" id="btn-lang" aria-label="Switch Language" title="Language">
-      <!-- Persian Lion & Sun Flag (Crisp Circular SVG) -->
-      <svg id="flag-fa" viewBox="0 0 36 36" width="22" height="22" class="flag-svg" aria-hidden="true">
-        <defs><clipPath id="clip-fa"><circle cx="18" cy="18" r="17"/></clipPath></defs>
-        <g clip-path="url(#clip-fa)">
-          <rect x="0" y="0" width="36" height="12" fill="#239f40"/>
-          <rect x="0" y="12" width="36" height="12" fill="#ffffff"/>
-          <rect x="0" y="24" width="36" height="12" fill="#da0000"/>
-          <!-- Radiant Golden Sun behind the Lion -->
-          <g stroke="#d49b16" stroke-width="0.9" stroke-linecap="round">
-            <line x1="18" y1="12.6" x2="18" y2="14.1"/>
-            <line x1="15.2" y1="13.5" x2="16.2" y2="14.7"/>
-            <line x1="20.8" y1="13.5" x2="19.8" y2="14.7"/>
-            <line x1="13.8" y1="15.6" x2="15.2" y2="16.1"/>
-            <line x1="22.2" y1="15.6" x2="20.8" y2="16.1"/>
-          </g>
-          <circle cx="18" cy="16.3" r="2.2" fill="#e0a81e"/>
-          <!-- Golden Lion with Shamshir (Sword) -->
-          <path d="M12.6 21.4h10.8" stroke="#b8820d" stroke-width="1.1" stroke-linecap="round"/>
-          <path d="M14.2 21.1c.3-1.4.8-2.3 1.9-2.6 1-.3 2.4-.3 3.6-.1.9.1 1.7-.4 2.1-1.1.3-.5.2-1.1-.2-1.4-.4-.3-1.1-.2-1.4.2-.3.4-.3 1 .1 1.3" fill="none" stroke="#c89012" stroke-width="1.45" stroke-linecap="round" stroke-linejoin="round"/>
-          <!-- Raised Paw + Curved Sword -->
-          <path d="M21.4 17.7l1.8-1.1c.5-.8.4-2-.4-2.8" fill="none" stroke="#c89012" stroke-width="1.15" stroke-linecap="round" stroke-linejoin="round"/>
-          <!-- Legs & Tail -->
-          <path d="M15.2 19.3l-.5 1.8M17.2 19.2l-.2 1.9M20 18.8l.4 2.3M14.5 18.9c-1.1-.2-1.8-.9-1.6-1.9.1-.6.6-.9 1.1-.8" fill="none" stroke="#c89012" stroke-width="1.1" stroke-linecap="round" stroke-linejoin="round"/>
-        </g>
-        <circle cx="18" cy="18" r="17" fill="none" stroke="rgba(128,128,128,0.28)" stroke-width="1"/>
-      </svg>
-      <!-- English UK Union Jack Flag (Circular SVG) -->
-      <svg id="flag-en" viewBox="0 0 36 36" width="22" height="22" class="flag-svg" aria-hidden="true" hidden>
-        <defs><clipPath id="clip-en"><circle cx="18" cy="18" r="17"/></clipPath></defs>
-        <g clip-path="url(#clip-en)">
-          <rect width="36" height="36" fill="#012169"/>
-          <path d="M0 0L36 36M36 0L0 36" stroke="#ffffff" stroke-width="6.4"/>
-          <path d="M0 0L36 36M36 0L0 36" stroke="#c8102e" stroke-width="2.8"/>
-          <path d="M18 0V36M0 18H36" stroke="#ffffff" stroke-width="9"/>
-          <path d="M18 0V36M0 18H36" stroke="#c8102e" stroke-width="5"/>
-        </g>
-        <circle cx="18" cy="18" r="17" fill="none" stroke="rgba(128,128,128,0.28)" stroke-width="1"/>
-      </svg>
-    </button>
-
-    <button type="button" class="corner-btn" id="btn-theme" aria-label="Toggle Theme" title="Theme">
-      <!-- Moon (Dark Mode) -->
-      <svg id="ic-moon" viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
-      <!-- Sun (Light Mode) -->
-      <svg id="ic-sun" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" hidden><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M4.93 4.93l1.41 1.41m11.32 11.32l1.41 1.41M2 12h2m16 0h2M4.93 19.07l1.41-1.41m11.32-11.32l1.41-1.41"/></svg>
-    </button>
-  </div>
-
   <main class="page">
     <!-- Hero + Clean Download Card -->
     <section class="hero" id="download">

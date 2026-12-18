@@ -181,27 +181,14 @@
     }
   }
 
-  function applyTheme(t) {
-    theme = t === 'light' ? 'light' : 'dark';
-    document.documentElement.setAttribute('data-theme', theme);
-    localStorage.setItem('xenet-theme', theme);
-    $('ic-moon').hidden = theme !== 'dark';
-    $('ic-sun').hidden = theme !== 'light';
+  function applyTheme() {
+    document.documentElement.setAttribute('data-theme', 'dark');
   }
 
-  function applyLang(next) {
-    lang = next === 'en' ? 'en' : 'fa';
-    localStorage.setItem('xenet-lang', lang);
-    document.documentElement.lang = lang;
-    document.documentElement.dir = lang === 'fa' ? 'rtl' : 'ltr';
-    document.title = T[lang].title;
-    $('flag-fa').hidden = lang !== 'fa';
-    $('flag-en').hidden = lang !== 'en';
-
-    document.querySelectorAll('[data-i18n]').forEach((el) => {
-      const k = el.getAttribute('data-i18n');
-      if (T[lang][k]) el.textContent = T[lang][k];
-    });
+  function applyLang() {
+    document.documentElement.lang = 'fa';
+    document.documentElement.dir = 'rtl';
+    document.title = T.fa.title;
     renderDownload(false);
   }
 
@@ -352,9 +339,6 @@
     if (e.target === $('dl-modal')) $('dl-modal').close();
   });
 
-  $('btn-lang').addEventListener('click', () => applyLang(lang === 'fa' ? 'en' : 'fa'));
-  $('btn-theme').addEventListener('click', () => applyTheme(theme === 'dark' ? 'light' : 'dark'));
-
   $('btn-more').addEventListener('click', (e) => {
     e.preventDefault();
     const card = $('dl-card');
@@ -363,8 +347,10 @@
     setTimeout(() => card.classList.remove('glow-focus'), 1200);
   });
 
-  applyTheme(theme);
-  applyLang(lang);
+  lang = 'fa';
+  theme = 'dark';
+  applyTheme();
+  applyLang();
   initSymbolsBackground();
   syncRelease();
 })();
