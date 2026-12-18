@@ -7,6 +7,9 @@
     fa: {
       title: 'Xenet — دانلود رایگان کلاینت سریع VPN',
       subtitle: 'سریع، سبک و رایگان برای اندروید، ویندوز و لینوکس',
+      lang_btn: 'English',
+      theme_light: 'روشن',
+      theme_dark: 'تاریک',
       tab_android: 'اندروید',
       tab_windows: 'ویندوز',
       tab_linux: 'لینوکس',
@@ -18,7 +21,6 @@
       ft_bot: 'ربات',
       ft_sup: 'پشتیبانی',
       ft_copy: 'Xenet · دانلود رسمی از GitHub Releases',
-      ver_pill: (t) => `نسخه ${t}`,
       copied: 'دستور نصب لینوکس کپی شد!',
       btn: {
         android: 'دانلود برای اندروید',
@@ -27,10 +29,19 @@
       },
       tar: 'نسخه پرتابل (.tar.gz)',
       copy_deb: 'کپی دستور نصب',
+      m_title: 'ممنون که Xenet را انتخاب کردید!',
+      m_thanks: 'دانلود شما شروع شد. اگر هرگونه مشکل، باگ یا پیشنهادی برای بهتر شدن کلاینت داشتید، حتماً به پشتیبانی ما اطلاع دهید. همچنین یادتان نرود در صفحه گیت‌هاب به پروژه ما ستاره (Star) بدهید!',
+      m_play_title: 'نکته نصب در اندروید (سپر امنیتی گوگل)',
+      m_play_body: 'هنگام نصب ممکن است پیام سپر امنیتی گوگل (Google Play Protect) نمایش داده شود. برای اطمینان کامل و خیال راحت می‌توانید دکمه «اسکن برنامه» (Scan app) را بزنید تا گوگل پلی کلاینت Xenet را بررسی و امن بودن آن را تأیید کند.',
+      m_btn_star: 'ستاره دادن در گیت‌هاب',
+      m_btn_sup: 'ارسال باگ یا پیشنهاد به پشتیبانی',
     },
     en: {
       title: 'Xenet — Free, Fast VPN Client',
       subtitle: 'Fast, lightweight & free for Android, Windows & Linux',
+      lang_btn: 'فارسی',
+      theme_light: 'Light',
+      theme_dark: 'Dark',
       tab_android: 'Android',
       tab_windows: 'Windows',
       tab_linux: 'Linux',
@@ -42,7 +53,6 @@
       ft_bot: 'Bot',
       ft_sup: 'Support',
       ft_copy: 'Xenet · Official GitHub Releases',
-      ver_pill: (t) => `Version ${t}`,
       copied: 'Linux install command copied!',
       btn: {
         android: 'Download for Android',
@@ -51,12 +61,17 @@
       },
       tar: 'Portable (.tar.gz)',
       copy_deb: 'Copy install cmd',
+      m_title: 'Thank you for choosing Xenet!',
+      m_thanks: 'Your download has started. If you run into any bug or have a suggestion, please let our support team know. Also, don’t forget to visit our GitHub page and leave us a Star!',
+      m_play_title: 'Android Install Tip (Google Play Protect)',
+      m_play_body: 'During installation, Google Play Protect may prompt a warning for apps installed outside the Play Store. For full peace of mind, feel free to tap "Scan app" so Google Play verifies Xenet is completely safe.',
+      m_btn_star: 'Star Xenet on GitHub',
+      m_btn_sup: 'Report a bug or suggest a feature',
     },
   };
 
   let lang = localStorage.getItem('xenet-lang') || 'fa';
   let theme = localStorage.getItem('xenet-theme') || 'dark';
-  let tag = FALLBACK_TAG;
   let ver = FALLBACK_VER;
   let links = makeFallback(FALLBACK_TAG, FALLBACK_VER);
   let toastTimer = null;
@@ -66,7 +81,6 @@
   function makeFallback(t, v) {
     const base = `https://github.com/${REPO}/releases/download/${t}`;
     return {
-      releaseUrl: `https://github.com/${REPO}/releases/tag/${t}`,
       androidUni: { url: `${base}/Xenet-${v}-universal.apk`, size: '' },
       androidArm64: { url: `${base}/Xenet-${v}-arm64-v8a.apk`, size: '' },
       androidArmv7: { url: `${base}/Xenet-${v}-armeabi-v7a.apk`, size: '' },
@@ -100,6 +114,15 @@
     toastTimer = setTimeout(() => { el.hidden = true; }, 2400);
   }
 
+  function openThankYou(osKind) {
+    const note = $('android-play-note');
+    note.hidden = osKind !== 'android';
+    const dlg = $('dl-modal');
+    if (dlg && typeof dlg.showModal === 'function') {
+      if (!dlg.open) dlg.showModal();
+    }
+  }
+
   function renderDownload(animate) {
     const body = $('dl-body');
     const paint = () => {
@@ -109,14 +132,15 @@
       const size = $('dl-size');
       const sub = $('dl-sub-links');
       label.textContent = dict.btn[activeOS];
+      btn.dataset.dlOs = activeOS;
       sub.innerHTML = '';
 
       if (activeOS === 'android') {
         btn.href = links.androidUni.url;
         size.textContent = links.androidUni.size;
         sub.innerHTML = `
-          <a class="sub-chip" href="${links.androidArm64.url}">ARM64</a>
-          <a class="sub-chip" href="${links.androidArmv7.url}">ARMv7</a>
+          <a class="sub-chip" href="${links.androidArm64.url}" data-dl-os="android">ARM64</a>
+          <a class="sub-chip" href="${links.androidArmv7.url}" data-dl-os="android">ARMv7</a>
         `;
       } else if (activeOS === 'windows') {
         btn.href = links.windowsZip.url;
@@ -125,7 +149,7 @@
         btn.href = links.linuxDeb.url;
         size.textContent = links.linuxDeb.size;
         sub.innerHTML = `
-          <a class="sub-chip" href="${links.linuxTar.url}">${dict.tar}</a>
+          <a class="sub-chip" href="${links.linuxTar.url}" data-dl-os="linux">${dict.tar}</a>
           <button type="button" class="sub-chip" id="btn-copy-deb">${dict.copy_deb}</button>
         `;
         const cp = $('btn-copy-deb');
@@ -137,6 +161,10 @@
           });
         }
       }
+
+      sub.querySelectorAll('a[data-dl-os]').forEach((a) => {
+        a.addEventListener('click', () => openThankYou(a.dataset.dlOs));
+      });
 
       document.querySelectorAll('.os-tab').forEach((tab) => {
         const on = tab.dataset.os === activeOS;
@@ -153,12 +181,17 @@
     }
   }
 
+  function updateThemeLabel() {
+    $('ic-sun').hidden = theme === 'light';
+    $('ic-moon').hidden = theme !== 'light';
+    $('theme-label').textContent = theme === 'dark' ? T[lang].theme_light : T[lang].theme_dark;
+  }
+
   function applyTheme(t) {
     theme = t === 'light' ? 'light' : 'dark';
     document.documentElement.setAttribute('data-theme', theme);
     localStorage.setItem('xenet-theme', theme);
-    $('ic-sun').hidden = theme !== 'light';
-    $('ic-moon').hidden = theme === 'light';
+    updateThemeLabel();
   }
 
   function applyLang(next) {
@@ -167,12 +200,9 @@
     document.documentElement.lang = lang;
     document.documentElement.dir = lang === 'fa' ? 'rtl' : 'ltr';
     document.title = T[lang].title;
-    $('ver-pill-text').textContent = T[lang].ver_pill(tag);
-    $('ver-pill').href = links.releaseUrl;
+    $('lang-label').textContent = T[lang].lang_btn;
+    updateThemeLabel();
 
-    document.querySelectorAll('.lang-opt').forEach((b) => {
-      b.classList.toggle('active', b.dataset.lang === lang);
-    });
     document.querySelectorAll('[data-i18n]').forEach((el) => {
       const k = el.getAttribute('data-i18n');
       if (T[lang][k]) el.textContent = T[lang][k];
@@ -189,10 +219,9 @@
       const data = await res.json();
       if (!data || !data.tag_name) return;
 
-      tag = data.tag_name;
+      const tag = data.tag_name;
       ver = tag.replace(/^v/i, '');
       links = makeFallback(tag, ver);
-      if (data.html_url) links.releaseUrl = data.html_url;
 
       const assets = Array.isArray(data.assets) ? data.assets : [];
       const find = (re) => assets.find((a) => a && a.name && re.test(a.name));
@@ -207,8 +236,6 @@
       setA('linuxDeb', /linux.*\.deb$/i);
       setA('linuxTar', /linux.*\.tar\.gz$/i);
 
-      $('ver-pill-text').textContent = T[lang].ver_pill(tag);
-      $('ver-pill').href = links.releaseUrl;
       renderDownload(false);
     } catch (_) {}
   }
@@ -233,19 +260,19 @@
     window.addEventListener('resize', resize);
 
     const TYPES = ['x', 'wifi', 'key'];
-    const COUNT = w < 640 ? 18 : 28;
+    const COUNT = w < 640 ? 16 : 26;
     const items = [];
     for (let i = 0; i < COUNT; i++) {
       items.push({
         type: TYPES[i % 3],
         x: Math.random() * w,
         y: Math.random() * h,
-        size: 16 + Math.random() * 18,
-        vx: (Math.random() - 0.5) * 0.42,
-        vy: -0.22 - Math.random() * 0.35,
+        size: 16 + Math.random() * 16,
+        vx: (Math.random() - 0.5) * 0.4,
+        vy: -0.2 - Math.random() * 0.34,
         angle: Math.random() * Math.PI * 2,
         spin: (Math.random() - 0.5) * 0.008,
-        alpha: 0.1 + Math.random() * 0.14,
+        alpha: 0.09 + Math.random() * 0.13,
       });
     }
 
@@ -324,10 +351,13 @@
     });
   });
 
-  document.querySelectorAll('.lang-opt').forEach((btn) => {
-    btn.addEventListener('click', () => applyLang(btn.dataset.lang));
+  $('dl-btn').addEventListener('click', () => openThankYou($('dl-btn').dataset.dlOs || activeOS));
+  $('btn-close-modal').addEventListener('click', () => $('dl-modal').close());
+  $('dl-modal').addEventListener('click', (e) => {
+    if (e.target === $('dl-modal')) $('dl-modal').close();
   });
 
+  $('btn-lang').addEventListener('click', () => applyLang(lang === 'fa' ? 'en' : 'fa'));
   $('btn-theme').addEventListener('click', () => applyTheme(theme === 'dark' ? 'light' : 'dark'));
 
   $('btn-more').addEventListener('click', (e) => {
