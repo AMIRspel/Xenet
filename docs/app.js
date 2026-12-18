@@ -5,114 +5,52 @@
 
   const T = {
     fa: {
-      title: 'Xenet — دانلود رایگان کلاینت سریع VPN برای اندروید، ویندوز و لینوکس',
-      nav_tg: 'کانال تلگرام',
-      hero_line1: 'دانلود مستقیم کلاینت',
-      hero_desc: 'سریع، ساده، رایگان و بدون تبلیغ. دستگاه خود را انتخاب کنید و مستقیم از گیت‌هاب دانلود کنید.',
+      title: 'Xenet — دانلود رایگان کلاینت سریع VPN',
+      subtitle: 'سریع، سبک و رایگان برای اندروید، ویندوز و لینوکس',
       tab_android: 'اندروید',
       tab_windows: 'ویندوز',
       tab_linux: 'لینوکس',
-      gh_live: 'متصل به GitHub Releases — همیشه آخرین نسخه',
-      gh_all: 'مشاهده صفحه ریلیز ←',
-      feat_h: 'امکاناتی که واقعاً به کار می‌آیند',
-      feat_p: 'بدون شلوغی و پیچیدگی — همه‌چیز برای اتصال سریع و راحت آماده است.',
-      c1_t: 'همه کانفیگ‌های جدید و قدیمی',
-      c1_p: 'هسته جهانی Xray-Core + پروتوکل پرسرعت Turbo SSH و ایمپورت مستقیم npvt-ssh:// بدون خطا.',
-      c2_t: 'افزودن با یک کلیک + QR از گالری',
-      c2_p: 'لینک کانفیگ یا ساب را کپی کنید و بزنید روی Paste — خودش تشخیص می‌دهد و بدون پرسیدن اسم اضافه می‌کند.',
-      c3_t: 'تست سرعت واقعی و انتخاب سریع‌ترین',
-      c3_p: 'تست سرعت دقیق کلادفلر و پیدا کردن خودکار سریع‌ترین سرور بین تمام کانفیگ‌ها تنها با یک کلیک.',
-      c4_t: 'آپدیت خودکار ساب + نمایش حجم',
-      c4_p: 'به‌روزرسانی خودکار لینک‌های اشتراک، نمایش حجم و روزهای باقی‌مانده و اتصال مجدد خودکار هنگام قطع نت.',
-      guide_h: 'نصب و استفاده در ۳۰ ثانیه',
-      st1_t: 'دانلود کنید',
-      st1_p: 'از کادر بالا نسخه دستگاه خود را دانلود و نصب کنید.',
-      st2_t: 'کانفیگ را اضافه کنید',
-      st2_p: 'روی Add Config بزنید و Paste from clipboard یا QR code را انتخاب کنید.',
-      st3_t: 'وصل شوید',
-      st3_p: 'دکمه بزرگ Connect را بزنید و تمام!',
-      ft_text: 'Xenet · رایگان و متن‌باز برای اندروید، ویندوز و لینوکس',
+      hl_1: 'پشتیبانی از تمام کانفیگ‌های V2Ray و SSH',
+      hl_2: 'انتخاب و پیدا کردن بهترین کانفیگ برای اینترنت شما',
+      hl_3: 'سبک بودن کلاینت و سرعت‌دهی به کانفیگ شما',
+      more_features: 'برای دیدن قابلیت‌های بیشتر...',
       ft_ch: 'کانال تلگرام',
       ft_bot: 'ربات',
       ft_sup: 'پشتیبانی',
-      ver_pill: (tag) => `نسخه ${tag} · جدیدترین نسخه رسمی`,
-      detected: 'پیشنهاد برای دستگاه شما',
-      choose_os: 'نسخه رسمی از گیت‌هاب',
+      ft_copy: 'Xenet · دانلود رسمی از GitHub Releases',
+      ver_pill: (t) => `نسخه ${t}`,
       copied: 'دستور نصب لینوکس کپی شد!',
-      os: {
-        android: {
-          req: 'اندروید ۷.۰ به بالا · مناسب همه گوشی‌ها',
-          btn: 'دانلود مستقیم برای اندروید (Universal APK)',
-          help: 'فایل APK را باز کنید و نصب نمایید. روی نسخه قبلی هم بدون پاک شدن کانفیگ‌ها آپدیت می‌شود.',
-        },
-        windows: {
-          req: 'ویندوز ۱۰ و ۱۱ · ۶۴ بیتی (x64)',
-          btn: 'دانلود مستقیم برای ویندوز (.zip)',
-          help: 'فایل ZIP را استخراج و Xenet.exe را اجرا کنید. شامل Xray-Core، حالت TUN Mode و System Tray.',
-        },
-        linux: {
-          req: 'اوبونتو، دبیان، آرچ و فدورا · ۶۴ بیتی',
-          btn: 'دانلود مستقیم برای لینوکس (.deb)',
-          help: 'روی اوبونتو و دبیان با یک دستور نصب می‌شود؛ نسخه پرتابل .tar.gz هم برای سایر توزیع‌ها آماده است.',
-        },
+      btn: {
+        android: 'دانلود برای اندروید',
+        windows: 'دانلود برای ویندوز (.zip)',
+        linux: 'دانلود برای لینوکس (.deb)',
       },
-      tar_label: 'نسخه پرتابل (.tar.gz)',
-      copy_cmd: 'کپی دستور نصب .deb',
+      tar: 'نسخه پرتابل (.tar.gz)',
+      copy_deb: 'کپی دستور نصب',
     },
     en: {
-      title: 'Xenet — Free, Fast VPN Client for Android, Windows & Linux',
-      nav_tg: 'Telegram',
-      hero_line1: 'Download',
-      hero_desc: 'Fast, clean, free, and ad-free. Choose your platform and download directly from GitHub.',
+      title: 'Xenet — Free, Fast VPN Client',
+      subtitle: 'Fast, lightweight & free for Android, Windows & Linux',
       tab_android: 'Android',
       tab_windows: 'Windows',
       tab_linux: 'Linux',
-      gh_live: 'Synced with GitHub Releases — always the latest build',
-      gh_all: 'View release notes →',
-      feat_h: 'Features that actually matter',
-      feat_p: 'Zero clutter — everything engineered for fast, reliable daily connections.',
-      c1_t: 'Every modern & legacy config',
-      c1_p: 'Universal Xray-Core + Turbo SSH tunnel and direct npvt-ssh:// import out of the box.',
-      c2_t: '1-Tap Smart Paste + QR Gallery',
-      c2_p: 'Copy any config or subscription URL and tap Paste — auto-detected and auto-named instantly.',
-      c3_t: 'Real Speed Test & Smart Connect',
-      c3_p: 'Accurate Cloudflare speed test and automatic fastest-server selection in one tap.',
-      c4_t: 'Auto-Updating Subs & Quota Bars',
-      c4_p: 'Automatic background subscription updates, live data/expiry bars, and smart auto-reconnect.',
-      guide_h: 'Up and running in 30 seconds',
-      st1_t: 'Download',
-      st1_p: 'Pick your platform above and install the official build.',
-      st2_t: 'Add a config',
-      st2_p: 'Tap Add Config and choose Paste from clipboard or QR code.',
-      st3_t: 'Connect',
-      st3_p: 'Hit the big Connect button and you are good to go!',
-      ft_text: 'Xenet · Free & open-source for Android, Windows & Linux',
+      hl_1: 'Full support for all V2Ray & SSH configs',
+      hl_2: 'Smartly finds the fastest config for your internet',
+      hl_3: 'Ultra-lightweight client that boosts your connection',
+      more_features: 'See more features...',
       ft_ch: 'Channel',
       ft_bot: 'Bot',
       ft_sup: 'Support',
-      ver_pill: (tag) => `Version ${tag} · Latest Official Release`,
-      detected: 'Recommended for your device',
-      choose_os: 'Official GitHub Release',
+      ft_copy: 'Xenet · Official GitHub Releases',
+      ver_pill: (t) => `Version ${t}`,
       copied: 'Linux install command copied!',
-      os: {
-        android: {
-          req: 'Android 7.0+ · Works on all phones',
-          btn: 'Download for Android (Universal APK)',
-          help: 'Open the APK to install. Updates cleanly in place over previous versions.',
-        },
-        windows: {
-          req: 'Windows 10 & 11 · 64-bit (x64)',
-          btn: 'Download for Windows (.zip)',
-          help: 'Extract the ZIP and run Xenet.exe. Includes bundled Xray-Core, TUN Mode & System Tray.',
-        },
-        linux: {
-          req: 'Ubuntu, Debian, Arch, Fedora · 64-bit',
-          btn: 'Download for Linux (.deb)',
-          help: 'Install on Ubuntu/Debian in one command, or grab the portable .tar.gz archive below.',
-        },
+      btn: {
+        android: 'Download for Android',
+        windows: 'Download for Windows (.zip)',
+        linux: 'Download for Linux (.deb)',
       },
-      tar_label: 'Portable (.tar.gz)',
-      copy_cmd: 'Copy .deb install command',
+      tar: 'Portable (.tar.gz)',
+      copy_deb: 'Copy install cmd',
     },
   };
 
@@ -135,8 +73,6 @@
       windowsZip: { url: `${base}/Xenet-${v}-windows-amd64.zip`, size: '' },
       linuxDeb: { url: `${base}/Xenet-${v}-linux-amd64.deb`, size: '' },
       linuxTar: { url: `${base}/Xenet-${v}-linux-amd64.tar.gz`, size: '' },
-      shaAndroid: `${base}/SHA256SUMS.txt`,
-      shaDesktop: `${base}/DESKTOP-SHA256SUMS.txt`,
     };
   }
 
@@ -149,8 +85,7 @@
     return 'android';
   }
 
-  const detectedOS = detectOS();
-  let activeOS = detectedOS;
+  let activeOS = detectOS();
 
   function formatSize(bytes) {
     if (!bytes || bytes <= 0) return '';
@@ -162,49 +97,40 @@
     el.textContent = msg;
     el.hidden = false;
     clearTimeout(toastTimer);
-    toastTimer = setTimeout(() => { el.hidden = true; }, 2500);
+    toastTimer = setTimeout(() => { el.hidden = true; }, 2400);
   }
 
-  function renderStage(animate) {
-    const stage = $('dl-stage');
-    const fill = () => {
+  function renderDownload(animate) {
+    const body = $('dl-body');
+    const paint = () => {
       const dict = T[lang];
-      const osInfo = dict.os[activeOS];
-      $('dl-os-badge').textContent = activeOS === detectedOS ? dict.detected : dict.choose_os;
-      $('dl-os-req').textContent = osInfo.req;
-      $('dl-main-label').textContent = osInfo.btn;
-      $('dl-help').textContent = osInfo.help;
-
-      const btn = $('dl-main-btn');
-      const sizeEl = $('dl-main-size');
-      const extras = $('dl-extras');
-      extras.innerHTML = '';
+      const btn = $('dl-btn');
+      const label = $('dl-label');
+      const size = $('dl-size');
+      const sub = $('dl-sub-links');
+      label.textContent = dict.btn[activeOS];
+      sub.innerHTML = '';
 
       if (activeOS === 'android') {
         btn.href = links.androidUni.url;
-        sizeEl.textContent = links.androidUni.size;
-        extras.innerHTML = `
-          <a class="extra-pill" href="${links.androidArm64.url}">ARM64 (64-bit)</a>
-          <a class="extra-pill" href="${links.androidArmv7.url}">ARMv7 (32-bit)</a>
-          <a class="extra-pill" href="${links.shaAndroid}" target="_blank" rel="noopener">SHA-256</a>
+        size.textContent = links.androidUni.size;
+        sub.innerHTML = `
+          <a class="sub-chip" href="${links.androidArm64.url}">ARM64</a>
+          <a class="sub-chip" href="${links.androidArmv7.url}">ARMv7</a>
         `;
       } else if (activeOS === 'windows') {
         btn.href = links.windowsZip.url;
-        sizeEl.textContent = links.windowsZip.size;
-        extras.innerHTML = `
-          <a class="extra-pill" href="${links.shaDesktop}" target="_blank" rel="noopener">SHA-256</a>
-        `;
+        size.textContent = links.windowsZip.size;
       } else {
         btn.href = links.linuxDeb.url;
-        sizeEl.textContent = links.linuxDeb.size;
-        extras.innerHTML = `
-          <a class="extra-pill" href="${links.linuxTar.url}">${dict.tar_label}</a>
-          <button type="button" class="extra-pill" id="btn-copy-deb">${dict.copy_cmd}</button>
-          <a class="extra-pill" href="${links.shaDesktop}" target="_blank" rel="noopener">SHA-256</a>
+        size.textContent = links.linuxDeb.size;
+        sub.innerHTML = `
+          <a class="sub-chip" href="${links.linuxTar.url}">${dict.tar}</a>
+          <button type="button" class="sub-chip" id="btn-copy-deb">${dict.copy_deb}</button>
         `;
-        const copyBtn = $('btn-copy-deb');
-        if (copyBtn) {
-          copyBtn.addEventListener('click', async () => {
+        const cp = $('btn-copy-deb');
+        if (cp) {
+          cp.addEventListener('click', async () => {
             const cmd = `sudo apt install ./Xenet-${ver}-linux-amd64.deb`;
             try { await navigator.clipboard.writeText(cmd); showToast(dict.copied); }
             catch (_) { showToast(cmd); }
@@ -217,17 +143,13 @@
         tab.classList.toggle('active', on);
         tab.setAttribute('aria-selected', on ? 'true' : 'false');
       });
-      ['android', 'windows', 'linux'].forEach((os) => {
-        const d = $(`dot-${os}`);
-        if (d) d.hidden = os !== detectedOS;
-      });
     };
 
     if (animate) {
-      stage.classList.add('switching');
-      setTimeout(() => { fill(); stage.classList.remove('switching'); }, 150);
+      body.classList.add('fade');
+      setTimeout(() => { paint(); body.classList.remove('fade'); }, 140);
     } else {
-      fill();
+      paint();
     }
   }
 
@@ -235,8 +157,8 @@
     theme = t === 'light' ? 'light' : 'dark';
     document.documentElement.setAttribute('data-theme', theme);
     localStorage.setItem('xenet-theme', theme);
-    $('ic-sun').hidden = theme === 'light';
-    $('ic-moon').hidden = theme !== 'light';
+    $('ic-sun').hidden = theme !== 'light';
+    $('ic-moon').hidden = theme === 'light';
   }
 
   function applyLang(next) {
@@ -245,16 +167,17 @@
     document.documentElement.lang = lang;
     document.documentElement.dir = lang === 'fa' ? 'rtl' : 'ltr';
     document.title = T[lang].title;
-    $('btn-lang').textContent = lang === 'fa' ? 'EN' : 'فارسی';
     $('ver-pill-text').textContent = T[lang].ver_pill(tag);
     $('ver-pill').href = links.releaseUrl;
-    $('link-all-releases').href = links.releaseUrl;
 
+    document.querySelectorAll('.lang-opt').forEach((b) => {
+      b.classList.toggle('active', b.dataset.lang === lang);
+    });
     document.querySelectorAll('[data-i18n]').forEach((el) => {
       const k = el.getAttribute('data-i18n');
       if (T[lang][k]) el.textContent = T[lang][k];
     });
-    renderStage(false);
+    renderDownload(false);
   }
 
   async function syncRelease() {
@@ -284,108 +207,139 @@
       setA('linuxDeb', /linux.*\.deb$/i);
       setA('linuxTar', /linux.*\.tar\.gz$/i);
 
-      const sa = find(/^SHA256SUMS\.txt$/i);
-      if (sa && sa.browser_download_url) links.shaAndroid = sa.browser_download_url;
-      const sd = find(/^DESKTOP-SHA256SUMS\.txt$/i);
-      if (sd && sd.browser_download_url) links.shaDesktop = sd.browser_download_url;
-
       $('ver-pill-text').textContent = T[lang].ver_pill(tag);
       $('ver-pill').href = links.releaseUrl;
-      $('link-all-releases').href = links.releaseUrl;
-      renderStage(false);
+      renderDownload(false);
     } catch (_) {}
   }
 
-  // Lightweight 60fps Animated Living Network Canvas
-  function initCanvas() {
-    if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-    const canvas = $('net-canvas');
+  // Animated Floating X, Wi-Fi, and Key Symbols Background
+  function initSymbolsBackground() {
+    const canvas = $('symbols-canvas');
     if (!canvas) return;
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
 
     let w = 0, h = 0;
-    const nodes = [];
-    const COUNT = window.innerWidth < 700 ? 22 : 38;
-
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
     function resize() {
-      w = canvas.width = window.innerWidth;
-      h = canvas.height = window.innerHeight;
+      w = window.innerWidth;
+      h = window.innerHeight;
+      canvas.width = w * dpr;
+      canvas.height = h * dpr;
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     }
     resize();
     window.addEventListener('resize', resize);
 
+    const TYPES = ['x', 'wifi', 'key'];
+    const COUNT = w < 640 ? 18 : 28;
+    const items = [];
     for (let i = 0; i < COUNT; i++) {
-      nodes.push({
+      items.push({
+        type: TYPES[i % 3],
         x: Math.random() * w,
         y: Math.random() * h,
-        vx: (Math.random() - 0.5) * 0.45,
-        vy: (Math.random() - 0.5) * 0.45,
-        r: 1.4 + Math.random() * 1.4,
+        size: 16 + Math.random() * 18,
+        vx: (Math.random() - 0.5) * 0.42,
+        vy: -0.22 - Math.random() * 0.35,
+        angle: Math.random() * Math.PI * 2,
+        spin: (Math.random() - 0.5) * 0.008,
+        alpha: 0.1 + Math.random() * 0.14,
       });
     }
 
-    function frame() {
+    function drawX(s) {
+      const r = s * 0.44;
+      ctx.beginPath();
+      ctx.moveTo(-r, -r); ctx.lineTo(r, r);
+      ctx.moveTo(r, -r); ctx.lineTo(-r, r);
+      ctx.stroke();
+    }
+
+    function drawWifi(s) {
+      const r = s * 0.5;
+      ctx.beginPath();
+      ctx.arc(0, r * 0.48, r * 0.12, 0, Math.PI * 2);
+      ctx.fill();
+      [0.42, 0.72, 1.02].forEach((k) => {
+        ctx.beginPath();
+        ctx.arc(0, r * 0.48, r * k, -Math.PI * 0.78, -Math.PI * 0.22);
+        ctx.stroke();
+      });
+    }
+
+    function drawKey(s) {
+      const r = s * 0.24;
+      ctx.beginPath();
+      ctx.arc(-s * 0.26, 0, r, 0, Math.PI * 2);
+      ctx.moveTo(-s * 0.26 + r, 0);
+      ctx.lineTo(s * 0.46, 0);
+      ctx.moveTo(s * 0.24, 0);
+      ctx.lineTo(s * 0.24, s * 0.22);
+      ctx.moveTo(s * 0.42, 0);
+      ctx.lineTo(s * 0.42, s * 0.18);
+      ctx.stroke();
+    }
+
+    const reduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+    function tick() {
       if (!document.hidden) {
         ctx.clearRect(0, 0, w, h);
         const rgb = theme === 'light' ? '15, 138, 88' : '52, 211, 153';
-        for (let i = 0; i < nodes.length; i++) {
-          const n = nodes[i];
-          n.x += n.vx; n.y += n.vy;
-          if (n.x < 0 || n.x > w) n.vx *= -1;
-          if (n.y < 0 || n.y > h) n.vy *= -1;
-
-          ctx.beginPath();
-          ctx.arc(n.x, n.y, n.r, 0, Math.PI * 2);
-          ctx.fillStyle = `rgba(${rgb}, 0.55)`;
-          ctx.fill();
-
-          for (let j = i + 1; j < nodes.length; j++) {
-            const m = nodes[j];
-            const dx = n.x - m.x, dy = n.y - m.y;
-            const d = Math.hypot(dx, dy);
-            if (d < 135) {
-              ctx.beginPath();
-              ctx.moveTo(n.x, n.y);
-              ctx.lineTo(m.x, m.y);
-              ctx.strokeStyle = `rgba(${rgb}, ${(1 - d / 135) * 0.22})`;
-              ctx.lineWidth = 1;
-              ctx.stroke();
-            }
+        for (const it of items) {
+          if (!reduced) {
+            it.x += it.vx;
+            it.y += it.vy;
+            it.angle += it.spin;
+            if (it.y < -40) { it.y = h + 40; it.x = Math.random() * w; }
+            if (it.x < -40) it.x = w + 40;
+            if (it.x > w + 40) it.x = -40;
           }
+          ctx.save();
+          ctx.translate(it.x, it.y);
+          ctx.rotate(it.angle);
+          ctx.strokeStyle = `rgba(${rgb}, ${it.alpha})`;
+          ctx.fillStyle = `rgba(${rgb}, ${it.alpha})`;
+          ctx.lineWidth = 2;
+          ctx.lineCap = 'round';
+          ctx.lineJoin = 'round';
+          if (it.type === 'x') drawX(it.size);
+          else if (it.type === 'wifi') drawWifi(it.size);
+          else drawKey(it.size);
+          ctx.restore();
         }
       }
-      requestAnimationFrame(frame);
+      if (!reduced) requestAnimationFrame(tick);
     }
-    requestAnimationFrame(frame);
-  }
-
-  function initReveal() {
-    if (!('IntersectionObserver' in window)) return;
-    const els = document.querySelectorAll('.reveal');
-    els.forEach((el) => el.classList.add('anim'));
-    const obs = new IntersectionObserver((entries) => {
-      entries.forEach((e) => {
-        if (e.isIntersecting) { e.target.classList.add('in'); obs.unobserve(e.target); }
-      });
-    }, { threshold: 0.1 });
-    els.forEach((el) => obs.observe(el));
+    tick();
   }
 
   document.querySelectorAll('.os-tab').forEach((tab) => {
     tab.addEventListener('click', () => {
       if (tab.dataset.os === activeOS) return;
       activeOS = tab.dataset.os;
-      renderStage(true);
+      renderDownload(true);
     });
   });
 
-  $('btn-lang').addEventListener('click', () => applyLang(lang === 'fa' ? 'en' : 'fa'));
+  document.querySelectorAll('.lang-opt').forEach((btn) => {
+    btn.addEventListener('click', () => applyLang(btn.dataset.lang));
+  });
+
   $('btn-theme').addEventListener('click', () => applyTheme(theme === 'dark' ? 'light' : 'dark'));
+
+  $('btn-more').addEventListener('click', (e) => {
+    e.preventDefault();
+    const card = $('dl-card');
+    card.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    card.classList.add('glow-focus');
+    setTimeout(() => card.classList.remove('glow-focus'), 1200);
+  });
 
   applyTheme(theme);
   applyLang(lang);
-  initCanvas();
-  initReveal();
+  initSymbolsBackground();
   syncRelease();
 })();
