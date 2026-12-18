@@ -181,17 +181,12 @@
     }
   }
 
-  function updateThemeLabel() {
-    $('ic-sun').hidden = theme === 'light';
-    $('ic-moon').hidden = theme !== 'light';
-    $('theme-label').textContent = theme === 'dark' ? T[lang].theme_light : T[lang].theme_dark;
-  }
-
   function applyTheme(t) {
     theme = t === 'light' ? 'light' : 'dark';
     document.documentElement.setAttribute('data-theme', theme);
     localStorage.setItem('xenet-theme', theme);
-    updateThemeLabel();
+    $('ic-moon').hidden = theme !== 'dark';
+    $('ic-sun').hidden = theme !== 'light';
   }
 
   function applyLang(next) {
@@ -200,8 +195,8 @@
     document.documentElement.lang = lang;
     document.documentElement.dir = lang === 'fa' ? 'rtl' : 'ltr';
     document.title = T[lang].title;
-    $('lang-label').textContent = T[lang].lang_btn;
-    updateThemeLabel();
+    $('flag-fa').hidden = lang !== 'fa';
+    $('flag-en').hidden = lang !== 'en';
 
     document.querySelectorAll('[data-i18n]').forEach((el) => {
       const k = el.getAttribute('data-i18n');
@@ -314,7 +309,7 @@
     function tick() {
       if (!document.hidden) {
         ctx.clearRect(0, 0, w, h);
-        const rgb = theme === 'light' ? '15, 138, 88' : '52, 211, 153';
+        const rgb = theme === 'light' ? '20, 23, 28' : '245, 246, 248';
         for (const it of items) {
           if (!reduced) {
             it.x += it.vx;
