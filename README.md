@@ -4,46 +4,142 @@
 
 <br/>
 
-[![Download Website](https://img.shields.io/badge/Download_Page-amirspel.github.io/Xenet-111317?style=for-the-badge)](https://amirspel.github.io/Xenet/)
-&nbsp;
-[![Latest Release](https://img.shields.io/github/v/release/AMIRspel/Xenet?style=for-the-badge&label=Release&color=2b3038)](https://github.com/AMIRspel/Xenet/releases/latest)
-
-[فارسی](README.fa.md) · [Telegram](https://t.me/XenetVPN) · [Bot](https://t.me/XenetBot) · [Support](https://t.me/XenetSup)
-
-</div>
+[![Release](https://img.shields.io/github/v/release/AMIRspel/Xenet?style=flat-square&label=Release&color=1f242c)](https://github.com/AMIRspel/Xenet/releases/latest)
+[![Downloads](https://img.shields.io/github/downloads/AMIRspel/Xenet/total?style=flat-square&label=Downloads&color=2b313a)](https://github.com/AMIRspel/Xenet/releases)
+[![Stars](https://img.shields.io/github/stars/AMIRspel/Xenet?style=flat-square&label=Stars&color=2b313a)](https://github.com/AMIRspel/Xenet/stargazers)
+[![Android CI](https://img.shields.io/github/actions/workflow/status/AMIRspel/Xenet/android-build.yml?style=flat-square&label=Android&logo=android&logoColor=white)](https://github.com/AMIRspel/Xenet/actions/workflows/android-build.yml)
+[![Desktop CI](https://img.shields.io/github/actions/workflow/status/AMIRspel/Xenet/desktop-build.yml?style=flat-square&label=Desktop&logo=go&logoColor=white)](https://github.com/AMIRspel/Xenet/actions/workflows/desktop-build.yml)
+[![License](https://img.shields.io/badge/License-GPL--3.0-2b313a?style=flat-square)](LICENSE)
 
 <br/>
 
-Xenet is a fast, lightweight VPN client for Android, Windows, and Linux. It runs on Xray-core and a native SSH tunnel, with no ads and no clutter.
+<a href="https://amirspel.github.io/Xenet/">
+  <img src="https://img.shields.io/badge/Download_Website-amirspel.github.io/Xenet-111317?style=for-the-badge&logo=googlechrome&logoColor=white" alt="Open Download Website" />
+</a>
 
-### Download
+<br/><br/>
 
-The easiest way is the [download page](https://amirspel.github.io/Xenet/), or grab the files directly here:
+[**نسخه فارسی (Persian)**](README.fa.md) · [**Website**](https://amirspel.github.io/Xenet/) · [**Channel**](https://t.me/XenetVPN) · [**Bot**](https://t.me/XenetBot) · [**Support**](https://t.me/XenetSup)
 
-| Platform | File | Notes |
-| --- | --- | --- |
-| **Android** (7.0+) | [Xenet-1.3-universal.apk](https://github.com/AMIRspel/Xenet/releases/download/v1.3/Xenet-1.3-universal.apk) | Also: [arm64](https://github.com/AMIRspel/Xenet/releases/download/v1.3/Xenet-1.3-arm64-v8a.apk) / [armv7](https://github.com/AMIRspel/Xenet/releases/download/v1.3/Xenet-1.3-armeabi-v7a.apk) |
-| **Windows** (10 / 11) | [Xenet-1.3-windows-amd64.zip](https://github.com/AMIRspel/Xenet/releases/download/v1.3/Xenet-1.3-windows-amd64.zip) | Extract and run `Xenet.exe` |
-| **Linux** (64-bit) | [Xenet-1.3-linux-amd64.deb](https://github.com/AMIRspel/Xenet/releases/download/v1.3/Xenet-1.3-linux-amd64.deb) | Portable: [.tar.gz](https://github.com/AMIRspel/Xenet/releases/download/v1.3/Xenet-1.3-linux-amd64.tar.gz) |
+</div>
 
-Checksums: [Android](https://github.com/AMIRspel/Xenet/releases/download/v1.3/SHA256SUMS.txt) · [Desktop](https://github.com/AMIRspel/Xenet/releases/download/v1.3/DESKTOP-SHA256SUMS.txt)
+---
 
-### What it does
+<div align="center">
+  <img src="docs/preview.svg" alt="Xenet Mobile and Desktop Preview" width="100%" />
+</div>
 
-- Runs both modern and older V2Ray configs (`VLESS`, `XHTTP`, `Reality`, `VMess`, `Trojan`, `Shadowsocks`, non-TLS `HTTPUpgrade`/`WS`) plus `SSH` and `npvt-ssh://`.
-- Finds and connects to the fastest server automatically using real proxy ping and throughput tests.
-- Imports configs or subscription links in one tap from clipboard, camera QR, or gallery images.
-- Tracks subscription data/expiry and updates links automatically in the background.
-- Includes Cloudflare speed test, per-app routing (Android), System Proxy + TUN mode (Windows/Linux), Quick Settings Tile, and System Tray.
+---
+
+## Direct Download (`v1.3`)
+
+### Android (7.0+)
+
+<p>
+  <a href="https://github.com/AMIRspel/Xenet/releases/download/v1.3/Xenet-1.3-universal.apk">
+    <img src="https://img.shields.io/badge/Download_APK-Universal_(All_Devices)-181c22?style=for-the-badge&logo=android&logoColor=white" alt="Download Android APK" />
+  </a>
+</p>
+
+- Other builds: [ARM64 (64-bit)](https://github.com/AMIRspel/Xenet/releases/download/v1.3/Xenet-1.3-arm64-v8a.apk) · [ARMv7 (32-bit)](https://github.com/AMIRspel/Xenet/releases/download/v1.3/Xenet-1.3-armeabi-v7a.apk)
+
+### Windows (10 / 11 · 64-bit)
+
+<p>
+  <a href="https://github.com/AMIRspel/Xenet/releases/download/v1.3/Xenet-1.3-windows-amd64.zip">
+    <img src="https://img.shields.io/badge/Download_ZIP-Windows_64--bit-181c22?style=for-the-badge&logo=windows&logoColor=white" alt="Download Windows ZIP" />
+  </a>
+</p>
+
+### Linux (64-bit)
+
+<p>
+  <a href="https://github.com/AMIRspel/Xenet/releases/download/v1.3/Xenet-1.3-linux-amd64.deb">
+    <img src="https://img.shields.io/badge/Download_.DEB-Ubuntu_%2F_Debian-181c22?style=for-the-badge&logo=ubuntu&logoColor=white" alt="Download Linux DEB" />
+  </a>
+  &nbsp;
+  <a href="https://github.com/AMIRspel/Xenet/releases/download/v1.3/Xenet-1.3-linux-amd64.tar.gz">
+    <img src="https://img.shields.io/badge/Download_.TAR.GZ-Portable-2b313a?style=for-the-badge&logo=linux&logoColor=white" alt="Download Linux TAR.GZ" />
+  </a>
+</p>
+
+> Checksums: [Android SHA256](https://github.com/AMIRspel/Xenet/releases/download/v1.3/SHA256SUMS.txt) · [Desktop SHA256](https://github.com/AMIRspel/Xenet/releases/download/v1.3/DESKTOP-SHA256SUMS.txt) · [All Releases](https://github.com/AMIRspel/Xenet/releases)
 
 <details>
-<summary>Build from source</summary>
+<summary><b>Install Notes</b></summary>
+
+- **Android:** Open `Xenet-1.3-universal.apk` to install or update over an older version without losing configs.
+- **Windows:** Extract `Xenet-1.3-windows-amd64.zip` and run `Xenet.exe`. Works in both **System Proxy** and **TUN Mode**.
+- **Linux:**
+  ```bash
+  sudo apt install ./Xenet-1.3-linux-amd64.deb
+  ```
+
+</details>
+
+---
+
+## Highlights
+
+<table>
+  <tr>
+    <td width="50%">
+      <b>All V2Ray &amp; SSH Configs</b><br/>
+      Runs both new configs (<code>VLESS Encryption</code>, <code>XHTTP</code>, <code>Reality</code>) and older non-TLS links, plus dual-session <code>SSH</code> and <code>npvt-ssh://</code>.
+    </td>
+    <td width="50%">
+      <b>Auto-Pick Fastest Server</b><br/>
+      Runs real proxy ping and download tests to pick the fastest config for your connection in one tap.
+    </td>
+  </tr>
+  <tr>
+    <td>
+      <b>1-Tap Import &amp; QR Gallery</b><br/>
+      Auto-detects configs and subscriptions from clipboard with auto naming, plus camera and gallery QR scanning.
+    </td>
+    <td>
+      <b>Auto-Updating Subscriptions</b><br/>
+      Refreshes subscription links on schedule and shows remaining data and expiry right on each group.
+    </td>
+  </tr>
+  <tr>
+    <td>
+      <b>Cloudflare Speed Test</b><br/>
+      Measures real ping, jitter, download, upload, and IP routing (VPN vs. direct) inside the app.
+    </td>
+    <td>
+      <b>Built for Daily Use</b><br/>
+      Lightweight and ad-free, with App Routing &amp; Quick Tile on Android and System Tray + TUN Mode on desktop.
+    </td>
+  </tr>
+</table>
+
+---
+
+## Supported Protocols
+
+<div align="center">
+
+![VLESS](https://img.shields.io/badge/VLESS-181c22?style=flat-square)
+![XHTTP](https://img.shields.io/badge/XHTTP-181c22?style=flat-square)
+![Reality](https://img.shields.io/badge/REALITY-181c22?style=flat-square)
+![VMess](https://img.shields.io/badge/VMess-181c22?style=flat-square)
+![Trojan](https://img.shields.io/badge/Trojan-181c22?style=flat-square)
+![Shadowsocks](https://img.shields.io/badge/Shadowsocks-181c22?style=flat-square)
+![HTTPUpgrade](https://img.shields.io/badge/HTTPUpgrade-181c22?style=flat-square)
+![SSH](https://img.shields.io/badge/Turbo_SSH-181c22?style=flat-square)
+![NPVT](https://img.shields.io/badge/npvt--ssh://-181c22?style=flat-square)
+
+</div>
+
+<details>
+<summary><b>Build from Source</b></summary>
 
 ```bash
 # Android
 ./gradlew :app:testReleaseUnitTest :app:lintRelease :app:assembleDebug
 
-# Desktop (Windows / Linux)
+# Desktop
 cd desktop && go test ./...
 wails build -tags webkit2_41 -clean -o Xenet
 ```
@@ -53,5 +149,9 @@ wails build -tags webkit2_41 -clean -o Xenet
 ---
 
 <div align="center">
-  <sub>Licensed under <a href="LICENSE">GPL-3.0</a> · If Xenet helps you, a star on GitHub is always appreciated.</sub>
+
+[**Download Page**](https://amirspel.github.io/Xenet/) · [**Telegram Channel**](https://t.me/XenetVPN) · [**Bot**](https://t.me/XenetBot) · [**Support**](https://t.me/XenetSup) · [**Issues**](https://github.com/AMIRspel/Xenet/issues)
+
+<sub>Licensed under <a href="LICENSE">GPL-3.0</a> · Star the repo if you like Xenet.</sub>
+
 </div>
