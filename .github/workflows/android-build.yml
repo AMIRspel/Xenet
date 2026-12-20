@@ -99,13 +99,10 @@ jobs:
           body: |
             ## Xenet ${{ github.ref_name }}
 
-            ### What's new in Xenet 1.3 (Android + Windows + Linux)
-            - **Redesigned Add Config Menu (4 Clean Actions):**
-              1. **Paste from clipboard:** Auto-detects any config or subscription link and adds it immediately — subscriptions are auto-named (from `Profile-Title` header, URL fragment, or domain) with zero name prompts.
-              2. **Subscription:** Dedicated Subscription Manager to add, edit, refresh, delete subscriptions and configure auto-update intervals.
-              3. **Add SSH config:** Direct manual SSH server setup (Host, Port, Username, Password, SNI).
-              4. **QR code:** Completely redesigned full-screen camera scanner with animated emerald viewfinder, flashlight toggle, and **Choose from Gallery** image scanning (plus QR image scanning on Windows & Linux).
-            - **Everything from Xenet 1.2:** Fixed Android Quick Settings Tile & Persian-layout-safe Desktop shortcuts, In-App GitHub Update Checker, Universal Xray-core + Turbo SSH, Native Windows/Linux System Tray, TUN Mode + System Proxy, Subscription Quota/Expiry bars, and Cloudflare Speed Test.
+            ### What's new in Xenet 1.4 (Android + Windows + Linux)
+            - **Fixed Online Voice & Video Calls (Telegram / WhatsApp / WebRTC):** Enabled native **SOCKS5 UDP Associate** (`--socks5-udp`) and raised `--udprelay-max-connections` to `256` in `libtun2socks.so` so UDP voice/video calls, STUN/TURN, QUIC, and online gaming work reliably over Xray/V2Ray configs.
+            - **Fixed Android Quick Settings Tile (Global Shortcut):** Added instant live `BroadcastReceiver` updates while the shade is open, timestamped `stopping` grace window (prevents tile flipping back on during teardown), stale `starting` recovery, and automatic fallback to the first profile when none is selected.
+            - **Everything from Xenet 1.3:** Clean minimal UI, 4-Action Add Config (Auto-Named Smart Paste, Subscription Manager, Manual SSH, Modern QR Scanner with Gallery), Universal Xray-core + Turbo SSH, Native Windows/Linux System Tray, TUN Mode + System Proxy, and In-App GitHub Update Checker.
 
             ### Choose your APK
             - **Universal:** recommended if you are unsure of your phone's architecture.

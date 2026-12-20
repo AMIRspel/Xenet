@@ -329,16 +329,16 @@ public final class EngineService extends VpnService {
  }
  private void launchTunnel(Tasks.Job job,int socks)throws Exception {
   String path=new File(getFilesDir(),"tunnel.sock").getAbsolutePath();new File(path).delete();
-  List<String> cmd=Arrays.asList(new File(getApplicationInfo().nativeLibraryDir,"libtun2socks.so").getAbsolutePath(),"--netif-ipaddr","172.19.0.1","--netif-netmask","255.255.255.252","--netif-ip6addr","fdfe:dcba:9876::1","--socks-server-addr","127.0.0.1:"+socks,"--tunmtu",Integer.toString(options.mtu),"--sock-path",path,"--enable-udprelay","--loglevel","error");
+  List<String> cmd=Arrays.asList(new File(getApplicationInfo().nativeLibraryDir,"libtun2socks.so").getAbsolutePath(),"--netif-ipaddr","172.19.0.1","--netif-netmask","255.255.255.252","--netif-ip6addr","fdfe:dcba:9876::1","--socks-server-addr","127.0.0.1:"+socks,"--tunmtu",Integer.toString(options.mtu),"--sock-path",path,"--enable-udprelay","--socks5-udp","--udprelay-max-connections","256","--loglevel","error");
   tunnelProcess=new ProcessBuilder(cmd).directory(getFilesDir()).redirectErrorStream(true).start();final java.lang.Process proc=tunnelProcess;closer.execute(()->{try(InputStream in=proc.getInputStream()){byte[] buf=new byte[512];while(in.read(buf)!=-1){}}catch(Exception ignored){}});
   boolean sent=false;for(int retry=0;retry<30;retry++){job.check();try(LocalSocket socket=new LocalSocket()){socket.connect(new LocalSocketAddress(path,LocalSocketAddress.Namespace.FILESYSTEM));socket.setFileDescriptorsForSend(new java.io.FileDescriptor[]{tun.getFileDescriptor()});socket.getOutputStream().write(42);sent=true;break;}catch(IOException e){Thread.sleep(100);}}
   if(!sent)throw new IOException("TUN_NOT_READY");job.check();
  }
  private static boolean alive(java.lang.Process p){try{p.exitValue();return false;}catch(IllegalThreadStateException e){return true;}}
  private boolean hasVpn(){ConnectivityManager cm=(ConnectivityManager)getSystemService(CONNECTIVITY_SERVICE);if(cm==null)return false;for(Network n:cm.getAllNetworks()){NetworkCapabilities c=cm.getNetworkCapabilities(n);if(c!=null&&c.hasTransport(NetworkCapabilities.TRANSPORT_VPN))return true;}return false;}
- private void cancel(){Tasks.Job j=tasks.current();if(j==null){state="idle";kind="";error="CANCELLED";publish();stopForeground(true);stopSelf();return;}tasks.stop();state="stopping";publish();
+ private void cancel(){Tasks.Job j=tasks.current();if(j==null){state="idle";kind="";activeProfileId="";activeProfileName="";error="CANCELLED";XenetTileService.saveState(this,"idle","");publish();stopForeground(true);stopSelf();return;}tasks.stop();state="stopping";publish();
   // Last resort: kill only :engine if native cleanup remains stuck. UI process survives.
-  main.postDelayed(()->{if(tasks.requiresReset(j)){java.lang.Process p=tunnelProcess;if(p!=null)p.destroy();try{if(tun!=null)tun.close();}catch(Exception ignored){}stopForeground(true);android.os.Process.killProcess(android.os.Process.myPid());}},3000);
+  main.postDelayed(()->{if(tasks.requiresReset(j)){XenetTileService.saveState(this,"idle","");java.lang.Process p=tunnelProcess;if(p!=null)p.destroy();try{if(tun!=null)tun.close();}catch(Exception ignored){}stopForeground(true);android.os.Process.killProcess(android.os.Process.myPid());}},3000);
  }
  private void stopNativeOnly(){java.lang.Process p=tunnelProcess;tunnelProcess=null;if(p!=null){p.destroy();try{if(Build.VERSION.SDK_INT>=26)p.waitFor(250,TimeUnit.MILLISECONDS);else Thread.sleep(80);}catch(Exception ignored){}}stopCore();stopProbeCores();}
  private void cleanup(){reconnectGate.clear();if(watcher!=null)try{((ConnectivityManager)getSystemService(CONNECTIVITY_SERVICE)).unregisterNetworkCallback(watcher);}catch(Exception ignored){}watcher=null;stopNativeOnly();try{if(tun!=null)tun.close();}catch(Exception ignored){}tun=null;activeProfileId="";activeProfileName="";}
