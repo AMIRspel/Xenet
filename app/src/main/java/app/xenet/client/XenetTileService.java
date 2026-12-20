@@ -109,6 +109,7 @@ public final class XenetTileService extends TileService {
   return false;
  }
 
+ @SuppressLint("UnspecifiedRegisterReceiverFlag")
  private void registerReceiverSafe(){
   if(receiverRegistered)return;
   try{
