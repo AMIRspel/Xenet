@@ -316,7 +316,7 @@ public final class EngineService extends VpnService {
  }
  private void startVpn(Tasks.Job job,Profile p)throws Exception {
   vpnHttp=port();vpnSocks=port();while(vpnSocks==vpnHttp)vpnSocks=port();
-  Builder b=new Builder().setSession("Xenet").setMtu(options.mtu).addAddress("172.19.0.2",30).addRoute("0.0.0.0",0).addDnsServer(options.dns);
+  Builder b=new Builder().setSession("Xenet").setMtu(options.mtu).addAddress("172.19.0.2",30).addRoute("0.0.0.0",0).addDnsServer(options.dns).addDnsServer("1.1.1.1".equals(options.dns)?"8.8.8.8":"1.1.1.1");
   if(options.ipv6){
    b.addAddress("fdfe:dcba:9876::2",126).addRoute("::",0);
   }
@@ -329,7 +329,7 @@ public final class EngineService extends VpnService {
  }
  private void launchTunnel(Tasks.Job job,int socks)throws Exception {
   String path=new File(getFilesDir(),"tunnel.sock").getAbsolutePath();new File(path).delete();
-  List<String> cmd=Arrays.asList(new File(getApplicationInfo().nativeLibraryDir,"libtun2socks.so").getAbsolutePath(),"--netif-ipaddr","172.19.0.1","--netif-netmask","255.255.255.252","--netif-ip6addr","fdfe:dcba:9876::1","--socks-server-addr","127.0.0.1:"+socks,"--tunmtu",Integer.toString(options.mtu),"--sock-path",path,"--enable-udprelay","--socks5-udp","--udprelay-max-connections","256","--loglevel","error");
+  List<String> cmd=Arrays.asList(new File(getApplicationInfo().nativeLibraryDir,"libtun2socks.so").getAbsolutePath(),"--netif-ipaddr","172.19.0.1","--netif-netmask","255.255.255.252","--netif-ip6addr","fdfe:dcba:9876::1","--socks-server-addr","127.0.0.1:"+socks,"--tunmtu",Integer.toString(options.mtu),"--sock-path",path,"--enable-udprelay","--socks5-udp","--udprelay-max-connections","512","--loglevel","error");
   tunnelProcess=new ProcessBuilder(cmd).directory(getFilesDir()).redirectErrorStream(true).start();final java.lang.Process proc=tunnelProcess;closer.execute(()->{try(InputStream in=proc.getInputStream()){byte[] buf=new byte[512];while(in.read(buf)!=-1){}}catch(Exception ignored){}});
   boolean sent=false;for(int retry=0;retry<30;retry++){job.check();try(LocalSocket socket=new LocalSocket()){socket.connect(new LocalSocketAddress(path,LocalSocketAddress.Namespace.FILESYSTEM));socket.setFileDescriptorsForSend(new java.io.FileDescriptor[]{tun.getFileDescriptor()});socket.getOutputStream().write(42);sent=true;break;}catch(IOException e){Thread.sleep(100);}}
   if(!sent)throw new IOException("TUN_NOT_READY");job.check();

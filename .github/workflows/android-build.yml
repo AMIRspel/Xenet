@@ -99,9 +99,13 @@ jobs:
           body: |
             ## Xenet ${{ github.ref_name }}
 
-            ### What's new in Xenet 1.4.1 (Android + Windows + Linux)
-            - **Redesigned Floating In-App Notification (Android):** Replaced the bottom bar with a floating Dynamic Island-style top pill overlay with semantic color-coded icons (success/error/ongoing), smooth spring animation, and zero layout jumping.
-            - **Everything from Xenet 1.4:** Fixed online voice & video calls (Telegram / WhatsApp / WebRTC) with `--socks5-udp` and fixed Android Quick Settings Tile live sync.
+            ### What's new in Xenet 1.4.2 (Android + Windows + Linux)
+            - **Full Universal VoIP & Call Protocol Support:**
+              - Enabled **XUDP** (`xudpConcurrency: 8`, `xudpProxyUDP443: "allow"`) so all UDP/WebRTC/QUIC/STUN/TURN/SRTP calls work even when Mux is enabled (Telegram, WhatsApp, Discord, Instagram, FaceTime, Zoom, Google Meet, Signal, Viber, and online games).
+              - Raised Android `libtun2socks.so` `--udprelay-max-connections` to **`512`** and added explicit `network: "tcp,udp"` routing + `domainMatcher: "hybrid"`.
+              - Added **dual DNS servers** (primary + automatic `1.1.1.1`/`8.8.8.8` fallback) and `queryStrategy` in both Android and Desktop Xray configs so VoIP SRV/TURN lookups never hang.
+              - Added multicast ranges (`224.0.0.0/4`, `ff00::/8`) to LAN bypass so local ICE candidates never stall call setup.
+            - **Everything from Xenet 1.4.1:** Floating top Dynamic Island-style in-app notification, live-synced Android Quick Settings Tile, and `--socks5-udp` native UDP relay.
 
             ### Choose your APK
             - **Universal:** recommended if you are unsure of your phone's architecture.

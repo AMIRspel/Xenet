@@ -1,7 +1,7 @@
 package app.xenet.client;
 import org.json.*;
 public final class CoreConfig {
- private static final String[] LAN_IPS={"127.0.0.0/8","10.0.0.0/8","172.16.0.0/12","192.168.0.0/16","169.254.0.0/16","::1/128","fc00::/7","fe80::/10"};
+ private static final String[] LAN_IPS={"127.0.0.0/8","10.0.0.0/8","172.16.0.0/12","192.168.0.0/16","169.254.0.0/16","224.0.0.0/4","::1/128","fc00::/7","fe80::/10","ff00::/8"};
 
  public static String build(Profile p,int httpPort,int socksPort)throws Exception {
   return build(p,httpPort,socksPort,ConnectionOptions.defaults(),false,null);
@@ -143,7 +143,7 @@ public final class CoreConfig {
   JSONArray rules=new JSONArray();
   boolean needDirect=options.bypassLan||options.bypassIran;
   if(needDirect){
-   out.put(Parser.obj("tag","direct","protocol","freedom","settings",new JSONObject()));
+   out.put(Parser.obj("tag","direct","protocol","freedom","settings",Parser.obj("domainStrategy",options.ipv6?"UseIP":"UseIPv4")));
    if(options.bypassLan){
     JSONArray lan=new JSONArray();for(String cidr:LAN_IPS)lan.put(cidr);
     rules.put(Parser.obj("type","field","ip",lan,"outboundTag","direct"));
@@ -156,17 +156,20 @@ public final class CoreConfig {
     if(hasGeosite)rules.put(Parser.obj("type","field","ip",Parser.arr("geoip:ir"),"outboundTag","direct"));
    }
   }
-  rules.put(Parser.obj("type","field","inboundTag",Parser.arr("http-local","socks-local"),"outboundTag","proxy"));
+  rules.put(Parser.obj("type","field","inboundTag",Parser.arr("http-local","socks-local"),"network","tcp,udp","outboundTag","proxy"));
+  String fallbackDns="1.1.1.1".equals(options.dns)?"8.8.8.8":"1.1.1.1";
+  JSONObject dnsCfg=Parser.obj("queryStrategy",options.ipv6?"UseIP":"UseIPv4","servers",Parser.arr(options.dns,fallbackDns));
   JSONObject sniffing=Parser.obj("enabled",options.sniffing,"destOverride",Parser.arr("http","tls","quic"),"routeOnly",true);
   JSONObject policy=Parser.obj("levels",Parser.obj("0",Parser.obj("handshake",5,"connIdle",300,"uplinkOnly",1,"downlinkOnly",1,"bufferSize",32)));
   JSONObject config=Parser.obj(
    "log",Parser.obj("loglevel","none"),
+   "dns",dnsCfg,
    "policy",policy,
    "outbounds",out,
    "inbounds",Parser.arr(
     Parser.obj("tag","http-local","listen","127.0.0.1","port",httpPort,"protocol","http","settings",new JSONObject(),"sniffing",sniffing),
     Parser.obj("tag","socks-local","listen","127.0.0.1","port",socksPort,"protocol","socks","settings",Parser.obj("auth","noauth","udp",true),"sniffing",sniffing)),
-   "routing",Parser.obj("domainStrategy",options.domainStrategy,"rules",rules));
+   "routing",Parser.obj("domainStrategy",options.domainStrategy,"domainMatcher","hybrid","rules",rules));
   return config.toString();
  }
 }

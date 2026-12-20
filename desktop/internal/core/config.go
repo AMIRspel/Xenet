@@ -15,7 +15,7 @@ import (
 )
 
 var lanCIDRs = []string{
-	"127.0.0.0/8", "10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16", "169.254.0.0/16", "::1/128", "fc00::/7", "fe80::/10",
+	"127.0.0.0/8", "10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16", "169.254.0.0/16", "224.0.0.0/4", "::1/128", "fc00::/7", "fe80::/10", "ff00::/8",
 }
 
 // BuildParams controls Xray JSON generation.
@@ -143,7 +143,7 @@ func Build(p model.Profile, params BuildParams) (string, error) {
 	}
 
 	// Add direct outbound (for local/private & bypass rules)
-	outs = append(outs, map[string]any{"tag": "direct", "protocol": "freedom", "settings": map[string]any{}})
+	outs = append(outs, map[string]any{"tag": "direct", "protocol": "freedom", "settings": map[string]any{"domainStrategy": "UseIPv4"}})
 
 	var rules []any
 	if params.Options.BypassLan || params.EnableTUN {
@@ -226,6 +226,7 @@ func Build(p model.Profile, params BuildParams) (string, error) {
 	rules = append(rules, map[string]any{
 		"type":        "field",
 		"inboundTag":  inboundTags,
+		"network":     "tcp,udp",
 		"outboundTag": "proxy",
 	})
 
@@ -234,8 +235,21 @@ func Build(p model.Profile, params BuildParams) (string, error) {
 		domainStrategy = "AsIs"
 	}
 
+	primaryDNS := params.Options.DNS
+	if primaryDNS == "" {
+		primaryDNS = "1.1.1.1"
+	}
+	fallbackDNS := "8.8.8.8"
+	if primaryDNS == "8.8.8.8" {
+		fallbackDNS = "1.1.1.1"
+	}
+
 	cfg := map[string]any{
 		"log": map[string]any{"loglevel": "warning"},
+		"dns": map[string]any{
+			"queryStrategy": "UseIPv4",
+			"servers":       []string{primaryDNS, fallbackDNS},
+		},
 		"policy": map[string]any{
 			"levels": map[string]any{
 				"0": map[string]any{
@@ -251,12 +265,9 @@ func Build(p model.Profile, params BuildParams) (string, error) {
 		"outbounds": outs,
 		"routing": map[string]any{
 			"domainStrategy": domainStrategy,
+			"domainMatcher":  "hybrid",
 			"rules":          rules,
 		},
-	}
-
-	if params.EnableTUN && params.Options.DNS != "" {
-		cfg["dns"] = map[string]any{"servers": []string{params.Options.DNS}}
 	}
 
 	raw, err := json.Marshal(cfg)
@@ -338,7 +349,7 @@ func applyOptions(outs *[]map[string]any, opts model.ConnectionOptions) {
 		if c < 1 || c > 16 {
 			c = 4
 		}
-		p["mux"] = map[string]any{"enabled": true, "concurrency": c, "xudpConcurrency": -1}
+		p["mux"] = map[string]any{"enabled": true, "concurrency": c, "xudpConcurrency": 8, "xudpProxyUDP443": "allow"}
 	}
 	if opts.Fragment == "tlshello" && fragmentCompatible(p) {
 		tag := "xenet-fragment"
