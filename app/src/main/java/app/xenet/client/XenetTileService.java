@@ -1,11 +1,9 @@
 package app.xenet.client;
 
 import android.annotation.SuppressLint;
-import android.content.BroadcastReceiver;
 import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
-import android.content.IntentFilter;
 import android.net.ConnectivityManager;
 import android.net.Network;
 import android.net.NetworkCapabilities;
@@ -23,28 +21,14 @@ import java.util.concurrent.Executors;
 
 /**
  * Android Quick Settings Tile (next to Wi-Fi & Bluetooth) for reliable one-tap VPN toggle.
- * Combines:
- *  1. Atomic disk file (tile.state) with timestamp for cross-process sync (:engine <-> UI).
- *  2. Explicit app-scoped BroadcastReceiver for instant live updates while the shade is open.
- *  3. requestListeningState fallback + stale-state & stopping-grace protection.
+ * Uses an atomic timestamped disk file (tile.state) + requestListeningState (no dynamic
+ * BroadcastReceiver) to stay synchronized across the :engine and UI processes.
  */
 public final class XenetTileService extends TileService {
- public static final String ACTION_TILE_STATE="app.xenet.client.TILE_STATE";
  private static final String STATE_FILE="tile.state";
  private static final long STOPPING_GRACE_MS=4000L;
  private static final long STARTING_STALE_MS=18000L;
  private static final ExecutorService IO=Executors.newSingleThreadExecutor();
- private volatile boolean receiverRegistered=false;
-
- private final BroadcastReceiver stateReceiver=new BroadcastReceiver(){
-  @Override public void onReceive(Context context,Intent intent){
-   if(intent==null||!ACTION_TILE_STATE.equals(intent.getAction()))return;
-   String st=intent.getStringExtra("state");
-   String nm=intent.getStringExtra("name");
-   long ts=intent.getLongExtra("ts",System.currentTimeMillis());
-   renderTile(st==null?"idle":st,nm==null?"":nm,ts);
-  }
- };
 
  private static final class TileState {
   final String state,name;final long ts;
@@ -69,14 +53,6 @@ public final class XenetTileService extends TileService {
     tmp.delete();
    }
   }catch(Exception ignored){tmp.delete();}
-  try{
-   Intent b=new Intent(ACTION_TILE_STATE)
-    .setPackage(app.getPackageName())
-    .putExtra("state",st)
-    .putExtra("name",nm)
-    .putExtra("ts",ts);
-   app.sendBroadcast(b);
-  }catch(Exception ignored){}
   try{
    requestListeningState(app,new ComponentName(app,XenetTileService.class));
   }catch(Exception ignored){}
@@ -109,35 +85,9 @@ public final class XenetTileService extends TileService {
   return false;
  }
 
- @SuppressLint("UnspecifiedRegisterReceiverFlag")
- private void registerReceiverSafe(){
-  if(receiverRegistered)return;
-  try{
-   IntentFilter filter=new IntentFilter(ACTION_TILE_STATE);
-   if(Build.VERSION.SDK_INT>=33){
-    registerReceiver(stateReceiver,filter,Context.RECEIVER_NOT_EXPORTED);
-   }else{
-    registerReceiver(stateReceiver,filter);
-   }
-   receiverRegistered=true;
-  }catch(Exception ignored){}
- }
-
- private void unregisterReceiverSafe(){
-  if(!receiverRegistered)return;
-  try{unregisterReceiver(stateReceiver);}catch(Exception ignored){}
-  receiverRegistered=false;
- }
-
  @Override public void onStartListening(){
   super.onStartListening();
-  registerReceiverSafe();
   refreshTile();
- }
-
- @Override public void onStopListening(){
-  unregisterReceiverSafe();
-  super.onStopListening();
  }
 
  @Override public void onTileAdded(){
@@ -256,10 +206,5 @@ public final class XenetTileService extends TileService {
     startActivityAndCollapse(open);
    }
   }catch(Exception ignored){}
- }
-
- @Override public void onDestroy(){
-  unregisterReceiverSafe();
-  super.onDestroy();
  }
 }
