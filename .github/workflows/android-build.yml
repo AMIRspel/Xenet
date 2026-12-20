@@ -99,10 +99,9 @@ jobs:
           body: |
             ## Xenet ${{ github.ref_name }}
 
-            ### What's new in Xenet 1.4 (Android + Windows + Linux)
-            - **Fixed Online Voice & Video Calls (Telegram / WhatsApp / WebRTC):** Enabled native **SOCKS5 UDP Associate** (`--socks5-udp`) and raised `--udprelay-max-connections` to `256` in `libtun2socks.so` so UDP voice/video calls, STUN/TURN, QUIC, and online gaming work reliably over Xray/V2Ray configs.
-            - **Fixed Android Quick Settings Tile (Global Shortcut):** Added instant live `BroadcastReceiver` updates while the shade is open, timestamped `stopping` grace window (prevents tile flipping back on during teardown), stale `starting` recovery, and automatic fallback to the first profile when none is selected.
-            - **Everything from Xenet 1.3:** Clean minimal UI, 4-Action Add Config (Auto-Named Smart Paste, Subscription Manager, Manual SSH, Modern QR Scanner with Gallery), Universal Xray-core + Turbo SSH, Native Windows/Linux System Tray, TUN Mode + System Proxy, and In-App GitHub Update Checker.
+            ### What's new in Xenet 1.4.1 (Android + Windows + Linux)
+            - **Redesigned Floating In-App Notification (Android):** Replaced the bottom bar with a floating Dynamic Island-style top pill overlay with semantic color-coded icons (success/error/ongoing), smooth spring animation, and zero layout jumping.
+            - **Everything from Xenet 1.4:** Fixed online voice & video calls (Telegram / WhatsApp / WebRTC) with `--socks5-udp` and fixed Android Quick Settings Tile live sync.
 
             ### Choose your APK
             - **Universal:** recommended if you are unsure of your phone's architecture.
