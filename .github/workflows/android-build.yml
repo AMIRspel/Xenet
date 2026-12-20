@@ -99,9 +99,9 @@ jobs:
           body: |
             ## Xenet ${{ github.ref_name }}
 
-            ### What's new in Xenet 1.4.3 (Android + Windows + Linux)
-            - **Cleaned Up Android Quick Settings Tile:** Removed dynamic `BroadcastReceiver` / `sendBroadcast` from `XenetTileService` to keep the APK cleaner for Android security scanners while keeping timestamped cross-process sync, `stopping` grace window, and stale `starting` recovery.
-            - **Everything from Xenet 1.4.2:** Full Universal VoIP/UDP call support (`--socks5-udp`, XUDP, UDP443, 512 relay conns, dual DNS, multicast LAN bypass) and floating top Dynamic Island-style in-app notification.
+            ### What's new in Xenet 1.4.4 (Android + Windows + Linux)
+            - **Restored Instant Quick Settings Tile Live Sync:** Brought back the app-scoped `BroadcastReceiver` in `XenetTileService` for zero-lag updates while the notification shade is open, alongside the timestamped `tile.state` file, `stopping` grace window, and stale `starting` recovery.
+            - **Everything from Xenet 1.4.2 / 1.4.1:** Full Universal VoIP/UDP call support (`--socks5-udp`, XUDP, UDP443, 512 relay conns, dual DNS, multicast LAN bypass) and floating top Dynamic Island-style in-app notification.
 
             ### Choose your APK
             - **Universal:** recommended if you are unsure of your phone's architecture.
