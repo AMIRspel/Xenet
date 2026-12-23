@@ -150,8 +150,9 @@
     const results = (data && data.results) || {};
     applyTheme(opts.theme || 'system');
 
-    $('mode-proxy').classList.toggle('active', opts.mode !== 'tun');
-    $('mode-tun').classList.toggle('active', opts.mode === 'tun');
+    const mode = snap.mode || opts.mode;
+    $('mode-proxy').classList.toggle('active', mode !== 'tun');
+    $('mode-tun').classList.toggle('active', mode === 'tun');
     $('mode-tun').classList.toggle('tun-ready', !!(tun && tun.ready));
 
     const pBtn = $('power-btn');
@@ -160,13 +161,15 @@
     const working = state === 'starting' || state === 'testing';
     pBtn.classList.toggle('connected', connected);
     pBtn.classList.toggle('working', working);
-    $('power-label').textContent = connected ? 'Stop' : state === 'stopping' ? 'Stopping' : busy ? 'Cancel' : 'Connect';
+    $('power-label').textContent = connected ? 'Stop' : state === 'stopping' ? 'Stopping' : busy ? 'Cancel' : profiles.length ? 'Connect' : 'Add server';
+    pBtn.setAttribute('aria-label', $('power-label').textContent);
 
-    let title = 'Ready to connect';
-    let sub = profiles.length ? 'Select a server, then click Connect.' : 'Add a config to get started.';
+    let title = profiles.length ? 'Ready to connect' : 'No servers yet';
+    const selected = profiles.find(p => p.id === data.selected);
+    let sub = selected ? selected.name : profiles.length ? 'Select a server, then click Connect.' : 'Add a server before connecting.';
     if (connected) {
       title = "You're connected";
-      sub = opts.mode === 'tun' ? 'Full-device TUN VPN active · click to disconnect.' : `System Proxy active (:${snap.httpPort}) · click to disconnect.`;
+      sub = snap.mode === 'tun' ? 'Full-device TUN VPN active · click to disconnect.' : `System Proxy active (:${snap.httpPort}) · click to disconnect.`;
     } else if (state === 'starting') {
       title = kind === 'smart' ? 'Finding fastest server…' : 'Connecting…';
       sub = 'Click again to cancel.';
@@ -213,6 +216,8 @@
     $('opt-pingurl').value = opts.pingUrl || 'gstatic';
 
     const container = $('groups-container');
+    const focusedKey = container.contains(document.activeElement)
+      ? document.activeElement.dataset.focusKey : null;
     container.innerHTML = '';
     $('servers-heading').hidden = profiles.length === 0;
 
@@ -224,9 +229,9 @@
     }
 
     if (sections.length === 0) {
-      const empty = document.createElement('div');
+      const empty = document.createElement('button');
       empty.className = 'empty-card';
-      empty.innerHTML = '<strong>Your first connection</strong><span>Add a VLESS, VMess, Trojan, SSH, npvt-ssh://, or subscription link to get started.</span>';
+      empty.innerHTML = '<strong>Import a subscription or config</strong><span>Paste a link, open a QR image, or enter SSH details.</span>';
       empty.addEventListener('click', () => $('dlg-add').showModal());
       container.appendChild(empty);
       return;
@@ -237,9 +242,11 @@
       const card = document.createElement('div');
       card.className = 'group-card' + (isCollapsed ? '' : ' open');
 
-      const head = document.createElement('div');
+      const head = document.createElement('button');
+      head.dataset.focusKey = 'group-' + sec.id;
+      head.setAttribute('aria-expanded', String(!isCollapsed));
       head.className = 'group-head';
-      const upd = updatingGroupId === sec.id ? 'Updating servers…' : `${sec.items.length} servers`;
+      const upd = updatingGroupId === sec.id ? 'Updating servers…' : `${sec.items.length} server${sec.items.length === 1 ? '' : 's'}`;
       head.innerHTML = `${ICONS.chev}<div class="group-meta"><div class="group-title">${esc(sec.name)}</div><div class="group-sub">${upd}</div></div>`;
       const toggleCollapse = () => {
         if (collapsed.has(sec.id)) collapsed.delete(sec.id); else collapsed.add(sec.id);
@@ -343,16 +350,17 @@
           const qHtml = q ? `<span class="pill ${q.cls}">${esc(q.text)}</span>` : '';
           row.innerHTML = `
             <span class="server-mark">${sel ? ICONS.check : ICONS.server}</span>
-            <div class="server-info">
+            <button type="button" class="server-info" aria-pressed="${sel}">
               <div class="server-name">${esc(p.name)}</div>
               <div class="server-meta">
                 <span class="pill">${esc(p.protocol.toUpperCase())}</span>
                 <span>${esc(p.host)}:${p.port}</span>
                 ${qHtml}
               </div>
-            </div>
+            </button>
             <div class="row-actions"></div>
           `;
+          row.querySelector('.server-info').dataset.focusKey = 'profile-' + p.id;
           row.addEventListener('click', () => callSafe(() => api().SelectProfile(p.id)));
 
           const acts = row.querySelector('.row-actions');
@@ -398,6 +406,11 @@
       }
       container.appendChild(card);
     }
+    if (focusedKey) {
+      const match = Array.from(container.querySelectorAll('[data-focus-key]'))
+        .find(el => el.dataset.focusKey === focusedKey);
+      if (match) match.focus({ preventScroll: true });
+    }
   }
 
   function fmtBytes(b) {
@@ -421,8 +434,21 @@
       XRAY_NOT_FOUND: 'Bundled Xray engine binary was not found next to Xenet.',
       NO_PROFILE: 'Add and select a server first.',
       NO_WORKING_SERVER: 'No working server found in this group.',
+      SSH_HOST_KEY_CHANGED: 'SSH server key changed. Connection blocked. Verify the new key with your provider.',
+      SSH_HOST_KEY_STORE: 'Could not save or read the trusted SSH server key.',
       SSH_AUTH_FAILED: 'SSH authentication failed. Check username and password.',
       SSH_CONNECT: 'Could not reach SSH server. Check host, port, and internet.',
+      STORE_UNREADABLE: 'Cannot read store.json. Your saved file was left unchanged. Check permissions or restore a backup.',
+      IMAGE_TOO_LARGE: 'Crop the image to the QR code and retry. Maximum 16 MiB and 16 megapixels.',
+      GROUP_NOT_FOUND: 'This subscription has been removed.',
+      UPDATE_IN_PROGRESS: 'Another subscription is updating. Try again when it finishes.',
+      PROXY_SETUP_FAILED: 'Could not set the system proxy. Check desktop proxy permissions or use TUN mode.',
+      PROXY_RESTORE_FAILED: 'Could not restore your previous proxy. Check system network settings.',
+      BAD_PORT: 'Enter a port between 1 and 65535.',
+      BAD_SSH_AUTH: 'Check the SSH credentials and saved private key.',
+      BAD_URL: 'Enter an HTTP or HTTPS link without a username or password.',
+      SUBSCRIPTION_TOO_LARGE: 'Subscription exceeds 4 MiB. Ask your provider for a smaller list.',
+      NETWORK: 'Connection failed. Check your network and try again.',
       SUBSCRIPTION_HTML: 'Link returned a web page instead of a raw subscription.',
       CORE_START: 'Xray core failed to start for this config.',
     };
@@ -456,6 +482,7 @@
       pass = set.password || '';
       sni = set.sni || '';
     } catch (_) {}
+    $('ssh-error').textContent = '';
     $('dlg-ssh-title').textContent = p ? 'Edit SSH Server' : 'Add SSH Server';
     $('ssh-id').value = p ? p.id : '';
     $('ssh-name').value = p ? p.name : '';
@@ -535,12 +562,19 @@
   }
 
   function openSubEditor(group) {
+    if ($('btn-save-sub').disabled) { showToast('Subscription update in progress.'); return; }
+    $('sub-status').textContent = '';
     $('sub-id').value = group ? group.id : '';
     $('dlg-sub-title').textContent = group ? 'Edit Subscription' : 'Add Subscription';
     $('btn-save-sub').textContent = group ? 'Save & update' : 'Add subscription';
     $('sub-name').value = group ? (group.name || '') : '';
     $('sub-url').value = group ? (group.url || '') : '';
     $('dlg-sub').showModal();
+  }
+
+  function subscriptionHost(raw) {
+    try { return new URL(raw).hostname || 'Private link'; }
+    catch (_) { return 'Private link'; }
   }
 
   function renderSubsManager() {
@@ -573,7 +607,7 @@
             <button type="button" class="icon-btn sm sub-act-del" title="Delete"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/></svg></button>
           </div>
         </div>
-        <div class="sub-item-url">${esc(g.url || '')}</div>
+        <div class="sub-item-url">${esc(subscriptionHost(g.url))}</div>
       `;
       item.querySelector('.sub-act-refresh').addEventListener('click', () => {
         $('dlg-subs').close();
@@ -655,23 +689,43 @@
     const id = $('sub-id').value.trim();
     const name = $('sub-name').value.trim();
     const url = $('sub-url').value.trim();
-    if (!url) return;
-    $('dlg-sub').close();
-    showToast(id ? 'Updating subscription…' : 'Adding subscription…');
+    const save = $('btn-save-sub');
+    const status = $('sub-status');
+    const dialog = $('dlg-sub');
+    if (save.disabled || !$('sub-url').reportValidity()) return;
+    save.disabled = true;
+    $('sub-name').readOnly = $('sub-url').readOnly = true;
+    status.textContent = id ? 'Updating subscription…' : 'Adding subscription…';
     try {
       const n = id
         ? await api().EditSubscription(id, name, url)
         : await api().AddSubscription(name, url);
-      showToast(id ? `Subscription updated (${n} servers).` : `Subscription added (${n} servers).`);
-    } catch (e) { showToast(friendlyError(String(e))); }
+      dialog.close();
+      showToast(`Subscription ${id ? 'updated' : 'added'} (${n} server${n === 1 ? '' : 's'}).`);
+    } catch (e) {
+      const message = friendlyError(String(e));
+      if (dialog.open) status.textContent = message;
+      else showToast(message);
+    } finally {
+      save.disabled = false;
+      $('sub-name').readOnly = $('sub-url').readOnly = false;
+      if (!dialog.open) $('sub-url').value = '';
+    }
   });
 
+  for (const [dialog, field] of [['dlg-ssh', 'ssh-pass'], ['dlg-sub', 'sub-url'], ['dlg-import', 'import-text']]) {
+    $(dialog).addEventListener('close', () => {
+      if (!$(dialog).open) $(field).value = '';
+    });
+  }
+
   $('btn-save-ssh').addEventListener('click', async () => {
+    if (!$('ssh-port').reportValidity()) return;
     const payload = {
       id: $('ssh-id').value,
       name: $('ssh-name').value.trim(),
       host: $('ssh-host').value.trim(),
-      port: parseInt($('ssh-port').value, 10) || 22,
+      port: $('ssh-port').valueAsNumber || 22,
       user: $('ssh-user').value.trim(),
       password: $('ssh-pass').value,
       sni: $('ssh-sni').value.trim(),
@@ -680,7 +734,7 @@
       await api().AddOrEditSSH(payload);
       $('dlg-ssh').close();
       showToast(payload.id ? 'SSH server updated.' : 'SSH server added.');
-    } catch (e) { showToast(String(e)); }
+    } catch (e) { $('ssh-error').textContent = friendlyError(String(e)); }
   });
 
   $('btn-run-ping').addEventListener('click', () => { $('dlg-test').close(); callSafe(() => api().StartPing(testScope)); });
@@ -863,24 +917,25 @@
     const tag = (document.activeElement && document.activeElement.tagName || '').toLowerCase();
     const typing = tag === 'input' || tag === 'textarea' || tag === 'select';
     const anyModal = !!document.querySelector('dialog[open]');
-    if (e.ctrlKey && e.shiftKey && e.code === 'KeyX') {
+    if (e.repeat || e.isComposing || anyModal || e.defaultPrevented) return;
+    if (!typing && e.ctrlKey && e.shiftKey && e.code === 'KeyX') {
       e.preventDefault();
       $('power-btn').click();
-    } else if (!typing && !anyModal && e.code === 'Space') {
+    } else if (tag === 'body' && e.code === 'Space') {
       e.preventDefault();
       $('power-btn').click();
-    } else if (!typing && !anyModal && e.ctrlKey && !e.shiftKey && e.code === 'KeyV') {
+    } else if (!typing && e.ctrlKey && !e.shiftKey && e.code === 'KeyV') {
       e.preventDefault();
       smartPasteNow();
     } else if (e.ctrlKey && !e.shiftKey && e.code === 'KeyN') {
       e.preventDefault();
-      if (!anyModal) $('dlg-add').showModal();
+      $('dlg-add').showModal();
     } else if (e.ctrlKey && e.code === 'Comma') {
       e.preventDefault();
-      if (!anyModal) $('dlg-settings').showModal();
+      $('dlg-settings').showModal();
     } else if (e.ctrlKey && !e.shiftKey && e.code === 'KeyT') {
       e.preventDefault();
-      if (!anyModal) $('dlg-speed').showModal();
+      $('dlg-speed').showModal();
     }
   });
 

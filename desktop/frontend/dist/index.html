@@ -254,8 +254,9 @@
     <input type="hidden" id="sub-id" />
     <label class="field-label" for="sub-name">Subscription name (optional)</label>
     <input id="sub-name" class="field" type="text" placeholder="Auto-detected if left blank" autofocus />
+    <div id="sub-status" role="status" aria-live="polite"></div>
     <label class="field-label" for="sub-url">Subscription URL</label>
-    <input id="sub-url" class="field" type="url" placeholder="https://..." />
+    <input id="sub-url" class="field" type="url" required autocomplete="off" spellcheck="false" aria-describedby="sub-status" placeholder="https://..." />
     <div class="dlg-actions">
       <button type="button" class="btn-solid full" id="btn-save-sub">Add subscription</button>
     </div>
@@ -289,9 +290,10 @@
       </div>
       <div>
         <label class="field-label" for="ssh-pass">Password</label>
-        <input id="ssh-pass" class="field" type="text" placeholder="Password" />
+        <input id="ssh-pass" class="field" type="password" autocomplete="off" placeholder="Password" />
       </div>
     </div>
+    <div id="ssh-error" role="alert"></div>
     <label class="field-label" for="ssh-sni">SNI (optional, for SSH-SSL)</label>
     <input id="ssh-sni" class="field" type="text" placeholder="example.com" />
     <div class="dlg-actions">
@@ -359,7 +361,7 @@
       </span>
       <div class="set-card-text">
         <strong>Check for Updates</strong>
-        <span id="sub-update-status">Current version: v1.4.4</span>
+        <span id="sub-update-status">Current version: v1.4.5</span>
       </div>
       <span class="badge" id="badge-update">CHECK</span>
     </button>
@@ -482,7 +484,7 @@
       </div>
     </div>
 
-    <p class="version-foot">Xenet Desktop v1.4.4 · Shortcuts: Ctrl+Shift+X (Connect) · Ctrl+V (Smart Paste) · Ctrl+T (Speed Test)</p>
+    <p class="version-foot">Xenet Desktop v1.4.5 · Shortcuts: Ctrl+Shift+X (Connect) · Ctrl+V (Smart Paste) · Ctrl+T (Speed Test)</p>
   </dialog>
 
   <!-- Cloudflare Speed Test Dialog -->

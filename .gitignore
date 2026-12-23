@@ -6,3 +6,4 @@ local.properties
 
 # Never publish the private signing key or password
 signing/
+/app/libs/libv2ray-v*.aar*

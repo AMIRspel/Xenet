@@ -8,11 +8,15 @@ import (
 	"fmt"
 	"io"
 	"net"
+	"os"
+	"path/filepath"
+	"strings"
 	"sync"
 	"sync/atomic"
 	"time"
 
 	"app.xenet.desktop/internal/model"
+	"app.xenet.desktop/internal/store"
 	"golang.org/x/crypto/ssh"
 )
 
@@ -85,11 +89,18 @@ func StartSSHTunnel(p model.Profile, timeout time.Duration, dual bool) (*SSHTunn
 		return nil, errors.New("BAD_SSH_AUTH")
 	}
 
+	dir, err := os.UserConfigDir()
+	if err != nil {
+		return nil, errHostKeyStore
+	}
+	endpoint := net.JoinHostPort(strings.ToLower(host), fmt.Sprint(port)) + "|" + strings.ToLower(sni)
 	cfg := &ssh.ClientConfig{
-		User:            user,
-		Auth:            auths,
-		HostKeyCallback: ssh.InsecureIgnoreHostKey(),
-		Timeout:         timeout,
+		User: user,
+		Auth: auths,
+		HostKeyCallback: func(_ string, _ net.Addr, key ssh.PublicKey) error {
+			return checkServerKey(filepath.Join(dir, store.ConfigName, "ssh-hosts"), endpoint, ssh.FingerprintSHA256(key))
+		},
+		Timeout: timeout,
 		Config: ssh.Config{
 			Ciphers: []string{"chacha20-poly1305@openssh.com", "aes128-gcm@openssh.com", "aes256-gcm@openssh.com", "aes128-ctr", "aes256-ctr"},
 		},
@@ -102,8 +113,8 @@ func StartSSHTunnel(p model.Profile, timeout time.Duration, dual bool) (*SSHTunn
 		d := &net.Dialer{Timeout: timeout, KeepAlive: 15 * time.Second}
 		if sni != "" {
 			rawConn, err = tls.DialWithDialer(d, "tcp", addr, &tls.Config{
-				ServerName:         sni,
-				InsecureSkipVerify: true,
+				ServerName: sni,
+				MinVersion: tls.VersionTLS12,
 			})
 		} else {
 			rawConn, err = d.Dial("tcp", addr)
@@ -116,10 +127,24 @@ func StartSSHTunnel(p model.Profile, timeout time.Duration, dual bool) (*SSHTunn
 			_ = tc.SetReadBuffer(512 * 1024)
 			_ = tc.SetWriteBuffer(512 * 1024)
 		}
+		if err := rawConn.SetDeadline(time.Now().Add(timeout)); err != nil {
+			rawConn.Close()
+			return nil, errors.New("SSH_CONNECT")
+		}
 		c, chans, reqs, err := ssh.NewClientConn(rawConn, addr, cfg)
 		if err != nil {
 			_ = rawConn.Close()
+			if errors.Is(err, errHostKeyChanged) {
+				return nil, errHostKeyChanged
+			}
+			if errors.Is(err, errHostKeyStore) {
+				return nil, errHostKeyStore
+			}
 			return nil, errors.New("SSH_AUTH_FAILED")
+		}
+		if err := rawConn.SetDeadline(time.Time{}); err != nil {
+			c.Close()
+			return nil, errors.New("SSH_CONNECT")
 		}
 		return ssh.NewClient(c, chans, reqs), nil
 	}

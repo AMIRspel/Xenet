@@ -289,7 +289,7 @@ public final class EngineService extends VpnService {
   SshTunnel ssh=null;
   String configJson;
   if("ssh".equals(p.protocol)){
-   ssh=SshTunnel.start(p,0,Math.max(options.pingTimeout,8000),dualSsh);
+   ssh=SshTunnel.start(new File(getFilesDir(),"ssh-hosts"),p,0,Math.max(options.pingTimeout,8000),dualSsh);
    configJson=CoreConfig.buildForLocalSocks(ssh.localPort,http,socks,options,hasGeosite);
   }else{
    String certSha256=resolveCertPin(p);

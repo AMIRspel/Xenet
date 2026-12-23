@@ -17,6 +17,14 @@ public final class Net {
   public SubPayload(String body,SubMeta meta){this(body,meta,"");}
   public SubPayload(String body,SubMeta meta,String title){this.body=body;this.meta=meta==null?new SubMeta(0,0,0,0):meta;this.title=title==null?"":title.trim();}
  }
+ static String subscriptionHost(String raw){
+  HttpUrl url=raw==null?null:HttpUrl.parse(raw);
+  return url==null?"Private link":url.host();
+ }
+ private static String limitTitle(String value,int limit){
+  if(value.codePointCount(0,value.length())<=limit)return value;
+  return value.substring(0,value.offsetByCodePoints(0,limit)).trim();
+ }
  static String decodeProfileTitle(String raw){
   if(raw==null)return "";
   String s=raw.trim();
@@ -27,7 +35,7 @@ public final class Net {
    }catch(Exception ignored){return "";}
   }
   s=s.replaceAll("[\\r\\n]+"," ").trim();
-  return s.length()>64?s.substring(0,64).trim():s;
+  return limitTitle(s,64);
  }
  public static String autoSubscriptionName(String url){
   if(url==null||url.trim().isEmpty())return "Subscription";
@@ -37,7 +45,7 @@ public final class Net {
     String frag=u.fragment();
     if(frag!=null&&!frag.trim().isEmpty()){
      String clean=frag.trim();
-     return clean.length()>48?clean.substring(0,48).trim():clean;
+     return limitTitle(clean,48);
     }
     String host=u.host();
     if(host!=null&&!host.isEmpty()){

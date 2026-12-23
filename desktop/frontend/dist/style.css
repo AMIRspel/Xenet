@@ -299,3 +299,37 @@ dialog::backdrop { background: rgba(0, 0, 0, .54); backdrop-filter: blur(5px); o
 .speed-cards { display: flex; flex-direction: column; gap: 8px; }
 .speed-card { background: var(--card); border: 1px solid var(--line); border-radius: 15px; padding: 12px 14px; font-size: 12.5px; display: flex; flex-direction: column; gap: 4px; }
 .speed-card strong { font-size: 13.5px; }
+
+.sub-item-head > :first-child { min-width: 0; overflow-wrap: anywhere; }
+.sub-item-title { unicode-bidi: plaintext; }
+.sub-item-actions { flex-shrink: 0; }
+#sub-status:not(:empty) { margin: 12px 0; font-size: 14px; line-height: 1.5; overflow-wrap: anywhere; }
+#btn-save-sub:disabled { opacity: .65; cursor: progress; }
+:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; }
+}
+.group-head, .server-info, .empty-card {
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.group-head, .server-info { background: transparent; border: 0; }
+.group-head, .empty-card { width: 100%; }
+.group-head:focus-visible { outline-offset: -4px; border-radius: 16px; }
+.server-meta { overflow-wrap: anywhere; }
+.server-name, .group-title { unicode-bidi: plaintext; }
+[hidden] { display: none !important; }
+.status-sub { overflow-wrap: anywhere; unicode-bidi: plaintext; }
+@media (max-height: 800px) {
+  .power-btn { width: 194px; height: 194px; }
+  .power-disk { width: 126px; height: 126px; }
+  .hero { padding: 0 0 14px; }
+}
+@media (max-height: 680px) {
+  .power-btn { width: 154px; height: 154px; }
+  .power-disk { width: 102px; height: 102px; }
+  .power-glyph { width: 28px; height: 28px; }
+  .topbar { padding-top: 8px; }
+}

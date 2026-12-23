@@ -22,16 +22,10 @@ public final class UpdateChecker {
  }
 
  public static Result check(String currentVersion,int proxyPort){
-  if(proxyPort>0){
-   Result viaProxy=fetch(currentVersion,proxyPort);
-   if(viaProxy.ok)return viaProxy;
-  }
-  return fetch(currentVersion,0);
- }
-
- private static Result fetch(String currentVersion,int proxyPort){
+  // A failed proxy must not silently change the route.
+  if(proxyPort<0||proxyPort>65535)return new Result(false,false,currentVersion,"",RELEASES_URL,"BAD_PORT");
   try{
-   OkHttpClient.Builder b=Net.CLIENT.newBuilder().connectTimeout(8,TimeUnit.SECONDS).readTimeout(8,TimeUnit.SECONDS).callTimeout(12,TimeUnit.SECONDS).followRedirects(true);
+   OkHttpClient.Builder b=Net.CLIENT.newBuilder().connectTimeout(8,TimeUnit.SECONDS).readTimeout(8,TimeUnit.SECONDS).callTimeout(12,TimeUnit.SECONDS);
    if(proxyPort>0)b.proxy(new Proxy(Proxy.Type.HTTP,new InetSocketAddress("127.0.0.1",proxyPort)));
    Request req=new Request.Builder().url(LATEST_API).header("Accept","application/vnd.github+json").header("User-Agent","Xenet/"+currentVersion).build();
    try(Response r=b.build().newCall(req).execute()){
@@ -39,11 +33,9 @@ public final class UpdateChecker {
     String body=new String(Store.read(r.body().byteStream(),256*1024),"UTF-8");
     JSONObject o=new JSONObject(body);
     String tag=o.optString("tag_name","").trim();
-    String url=o.optString("html_url",RELEASES_URL).trim();
-    if(url.isEmpty())url=RELEASES_URL;
     if(tag.isEmpty())return new Result(false,false,currentVersion,"",RELEASES_URL,"BAD_RESPONSE");
     boolean newer=isNewer(tag,currentVersion);
-    return new Result(true,newer,currentVersion,tag,url,"");
+    return new Result(true,newer,currentVersion,tag,RELEASES_URL,"");
    }
   }catch(Exception e){
    return new Result(false,false,currentVersion,"",RELEASES_URL,Net.error(e));

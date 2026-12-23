@@ -19,7 +19,6 @@ public final class SubAutoUpdater {
  public static final int JOB_ID=4208;
  private static final String PREF="xenet-sub-auto",KEY_HOURS="scheduled_hours";
  private static final ExecutorService WORKER=Executors.newSingleThreadExecutor();
- private static final Handler MAIN=new Handler(Looper.getMainLooper());
  private static final AtomicBoolean RUNNING=new AtomicBoolean(false);
 
  public interface Callback { void done(int updatedGroups); }
@@ -30,6 +29,21 @@ public final class SubAutoUpdater {
   if(intervalHours<=0)return false;
   long intervalMs=intervalHours*3600_000L;
   return updatedMs<=0||(nowMs-updatedMs)>=intervalMs;
+ }
+
+ // Compare inside the transaction so a slow refresh cannot undo a deletion or edit.
+ static boolean stillCurrent(JSONArray groups,JSONObject expected){
+  String id=expected.optString("id");
+  if(id.isEmpty())return false;
+  for(int i=0;i<groups.length();i++){
+   JSONObject current=groups.optJSONObject(i);
+   if(current!=null&&id.equals(current.optString("id"))){
+    return expected.optString("url").equals(current.optString("url"))
+     &&expected.optString("name").equals(current.optString("name"))
+     &&expected.optLong("updated")==current.optLong("updated");
+   }
+  }
+  return false;
  }
 
  public static String label(int hours){
@@ -100,6 +114,7 @@ public final class SubAutoUpdater {
     try{
      final SubMeta[] metaRef=new SubMeta[1];
      SubscriptionOperation.execute(id,url,proxyPort,(u,p)->{Net.SubPayload pay=Net.subscriptionPayload(u,p);metaRef[0]=pay.meta;return pay.body;},incoming->store.transaction(x->{
+      if(!stillCurrent(x.getJSONArray("groups"),g))throw new IllegalStateException("SUBSCRIPTION_CHANGED");
       Store.replaceGroup(x,id,name,url,incoming);
       JSONArray gs=x.getJSONArray("groups");
       for(int k=0;k<gs.length();k++){
@@ -127,7 +142,7 @@ public final class SubAutoUpdater {
   Context app=context.getApplicationContext();
   WORKER.execute(()->{
    int n=updateDueNow(app,proxyPort);
-   if(callback!=null)MAIN.post(()->callback.done(n));
+   if(callback!=null)new Handler(Looper.getMainLooper()).post(()->callback.done(n));
   });
  }
 }

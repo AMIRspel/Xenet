@@ -12,41 +12,48 @@ import (
 	"app.xenet.desktop/internal/model"
 )
 
-// SetSystemProxy configures GNOME/KDE desktop proxy settings on Linux.
-func SetSystemProxy(httpPort, socksPort int) error {
-	if _, err := exec.LookPath("gsettings"); err == nil {
-		_ = exec.Command("gsettings", "set", "org.gnome.system.proxy", "mode", "manual").Run()
-		_ = exec.Command("gsettings", "set", "org.gnome.system.proxy.http", "host", "127.0.0.1").Run()
-		_ = exec.Command("gsettings", "set", "org.gnome.system.proxy.http", "port", fmt.Sprintf("%d", httpPort)).Run()
-		_ = exec.Command("gsettings", "set", "org.gnome.system.proxy.https", "host", "127.0.0.1").Run()
-		_ = exec.Command("gsettings", "set", "org.gnome.system.proxy.https", "port", fmt.Sprintf("%d", httpPort)).Run()
-		_ = exec.Command("gsettings", "set", "org.gnome.system.proxy.socks", "host", "127.0.0.1").Run()
-		_ = exec.Command("gsettings", "set", "org.gnome.system.proxy.socks", "port", fmt.Sprintf("%d", socksPort)).Run()
-	}
-	for _, kw := range []string{"kwriteconfig6", "kwriteconfig5"} {
-		if _, err := exec.LookPath(kw); err == nil {
-			_ = exec.Command(kw, "--file", "kioslaverc", "--group", "Proxy Settings", "--key", "ProxyType", "1").Run()
-			_ = exec.Command(kw, "--file", "kioslaverc", "--group", "Proxy Settings", "--key", "httpProxy", fmt.Sprintf("http://127.0.0.1:%d", httpPort)).Run()
-			_ = exec.Command(kw, "--file", "kioslaverc", "--group", "Proxy Settings", "--key", "httpsProxy", fmt.Sprintf("http://127.0.0.1:%d", httpPort)).Run()
-			_ = exec.Command(kw, "--file", "kioslaverc", "--group", "Proxy Settings", "--key", "socksProxy", fmt.Sprintf("socks://127.0.0.1:%d", socksPort)).Run()
-			break
+func SetSystemProxy(httpPort, socksPort int) (func() error, error) {
+	var settings []setting
+	if strings.Contains(strings.ToLower(os.Getenv("XDG_CURRENT_DESKTOP")), "kde") || os.Getenv("KDE_FULL_SESSION") == "true" {
+		suffix := "6"
+		if _, err := exec.LookPath("kwriteconfig6"); err != nil {
+			suffix = "5"
 		}
-	}
-	return nil
-}
-
-// ClearSystemProxy disables GNOME/KDE desktop proxy settings on Linux.
-func ClearSystemProxy() error {
-	if _, err := exec.LookPath("gsettings"); err == nil {
-		_ = exec.Command("gsettings", "set", "org.gnome.system.proxy", "mode", "none").Run()
-	}
-	for _, kw := range []string{"kwriteconfig6", "kwriteconfig5"} {
-		if _, err := exec.LookPath(kw); err == nil {
-			_ = exec.Command(kw, "--file", "kioslaverc", "--group", "Proxy Settings", "--key", "ProxyType", "0").Run()
-			break
+		add := func(key, value string) {
+			args := []string{"--file", "kioslaverc", "--group", "Proxy Settings", "--key", key}
+			settings = append(settings, setting{value, func() (string, error) {
+				out, err := exec.Command("kreadconfig"+suffix, append(args, "--default", "__XENET_MISSING__")...).Output()
+				return strings.TrimSuffix(string(out), "\n"), err
+			}, func(v string) error {
+				if v == "__XENET_MISSING__" {
+					v = "--delete"
+				}
+				return exec.Command("kwriteconfig"+suffix, append(args, v)...).Run()
+			}})
 		}
+		add("httpProxy", fmt.Sprintf("http://127.0.0.1:%d", httpPort))
+		add("httpsProxy", fmt.Sprintf("http://127.0.0.1:%d", httpPort))
+		add("socksProxy", fmt.Sprintf("socks://127.0.0.1:%d", socksPort))
+		add("ProxyType", "1")
+	} else {
+		add := func(schema, key, value string) {
+			settings = append(settings, setting{value, func() (string, error) {
+				out, err := exec.Command("gsettings", "get", schema, key).Output()
+				return strings.TrimSpace(string(out)), err
+			}, func(v string) error { return exec.Command("gsettings", "set", schema, key, v).Run() }})
+		}
+		for _, kind := range []string{"http", "https", "socks"} {
+			port := httpPort
+			if kind == "socks" {
+				port = socksPort
+			}
+			schema := "org.gnome.system.proxy." + kind
+			add(schema, "host", "'127.0.0.1'")
+			add(schema, "port", fmt.Sprint(port))
+		}
+		add("org.gnome.system.proxy", "mode", "'manual'")
 	}
-	return nil
+	return applyProxy(settings)
 }
 
 func hasLinuxTunCap() bool {

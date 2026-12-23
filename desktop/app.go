@@ -6,6 +6,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
+	"io"
 	"os"
 	"strings"
 	"sync"
@@ -38,7 +39,8 @@ type App struct {
 	lastErr         string
 	updatingGroupID string
 	engine          *core.Instance
-	proxyApplied    bool
+	restoreProxy    func() error
+	lifecycle       sync.Mutex // Serializes engine, proxy and test transitions.
 	taskCancel      context.CancelFunc
 	stopAutoSub     chan struct{}
 	shutdownOnce    sync.Once
@@ -135,6 +137,7 @@ func (a *App) emit() {
 func (a *App) GetSnapshot() model.AppSnapshot {
 	a.mu.Lock()
 	state := a.state
+	activeTun := a.activeTun
 	kind := a.kind
 	activeID := a.activeID
 	activeName := a.activeName
@@ -151,10 +154,17 @@ func (a *App) GetSnapshot() model.AppSnapshot {
 	a.mu.Unlock()
 
 	data := a.store.Load()
+	mode := data.Options.Mode
+	if state == "connected" {
+		mode = "proxy"
+		if activeTun {
+			mode = "tun"
+		}
+	}
 	return model.AppSnapshot{
 		State:           state,
 		Kind:            kind,
-		Mode:            data.Options.Mode,
+		Mode:            mode,
 		ActiveID:        activeID,
 		ActiveName:      activeName,
 		Done:            done,
@@ -227,40 +237,39 @@ func (a *App) ImportConfigs(raw string) (int, error) {
 func (a *App) AddOrEditSSH(in model.SSHInput) error {
 	host := strings.TrimSpace(in.Host)
 	user := strings.TrimSpace(in.User)
-	if host == "" || user == "" || in.Password == "" {
+	if host == "" || user == "" || (in.ID == "" && in.Password == "") {
 		return errors.New("Fill in host, username, and password.")
 	}
 	port := in.Port
 	if port <= 0 || port > 65535 {
-		port = 22
+		return errors.New("BAD_PORT")
 	}
 	name := strings.TrimSpace(in.Name)
 	if name == "" {
 		name = "SSH · " + host
 	}
-	set := map[string]any{
-		"address":  host,
-		"port":     port,
-		"user":     user,
-		"password": in.Password,
-	}
-	if sni := strings.TrimSpace(in.SNI); sni != "" {
-		set["sni"] = sni
-	}
-	rawOut, _ := json.Marshal([]map[string]any{{"protocol": "ssh", "tag": "proxy", "settings": set}})
-
+	in.Host, in.User = host, user
 	_, err := a.store.Update(func(d *model.StoreData) error {
 		if in.ID != "" {
 			for i := range d.Profiles {
-				if d.Profiles[i].ID == in.ID {
+				if d.Profiles[i].ID == in.ID && d.Profiles[i].Protocol == "ssh" {
+					rawOut, err := model.SSHOutbounds(in, d.Profiles[i].Outbounds)
+					if err != nil {
+						return err
+					}
 					d.Profiles[i].Name = name
 					d.Profiles[i].Host = host
 					d.Profiles[i].Port = port
-					d.Profiles[i].Outbounds = string(rawOut)
+					d.Profiles[i].Outbounds = rawOut
 					delete(d.Results, in.ID)
 					return nil
 				}
 			}
+			return errors.New("NO_PROFILE")
+		}
+		rawOut, err := model.SSHOutbounds(in, "")
+		if err != nil {
+			return err
 		}
 		b := make([]byte, 16)
 		_, _ = rand.Read(b)
@@ -270,7 +279,7 @@ func (a *App) AddOrEditSSH(in model.SSHInput) error {
 			Host:      host,
 			Port:      port,
 			Protocol:  "ssh",
-			Outbounds: string(rawOut),
+			Outbounds: rawOut,
 		}
 		d.Profiles = append(d.Profiles, p)
 		if d.Selected == "" {
@@ -338,7 +347,7 @@ func (a *App) AddSubscription(name, rawURL string) (int, error) {
 	if autoName {
 		trimmedName = nettest.AutoSubscriptionName(trimmedURL)
 	}
-	return a.fetchAndSaveGroup(id, trimmedName, trimmedURL, autoName)
+	return a.fetchAndSaveGroup(id, trimmedName, trimmedURL, autoName, true)
 }
 
 // EditSubscription updates an existing subscription's name and/or URL and refreshes its servers.
@@ -349,7 +358,7 @@ func (a *App) EditSubscription(groupID, name, rawURL string) (int, error) {
 	if autoName {
 		trimmedName = nettest.AutoSubscriptionName(trimmedURL)
 	}
-	return a.fetchAndSaveGroup(groupID, trimmedName, trimmedURL, autoName)
+	return a.fetchAndSaveGroup(groupID, trimmedName, trimmedURL, autoName, false)
 }
 
 // RefreshSubscription updates an existing subscription group.
@@ -357,7 +366,7 @@ func (a *App) RefreshSubscription(groupID string) (int, error) {
 	d := a.store.Load()
 	for _, g := range d.Groups {
 		if g.ID == groupID {
-			return a.fetchAndSaveGroup(g.ID, g.Name, g.URL, false)
+			return a.fetchAndSaveGroup(g.ID, g.Name, g.URL, false, false)
 		}
 	}
 	return 0, errors.New("GROUP_NOT_FOUND")
@@ -380,14 +389,26 @@ func (a *App) ScanQRImageFile() (string, error) {
 	if strings.TrimSpace(path) == "" {
 		return "", nil
 	}
-	raw, err := os.ReadFile(path)
+	f, err := os.Open(path)
+	if err != nil {
+		return "", errors.New("READ_IMAGE_FAILED")
+	}
+	defer f.Close()
+	const maxFileBytes = 16 << 20
+	raw, err := io.ReadAll(io.LimitReader(f, maxFileBytes+1))
+	if len(raw) > maxFileBytes {
+		return "", errors.New("IMAGE_TOO_LARGE")
+	}
 	if err != nil {
 		return "", errors.New("READ_IMAGE_FAILED")
 	}
 	return nettest.DecodeQRImage(raw)
 }
 
-func (a *App) fetchAndSaveGroup(id, name, rawURL string, autoName bool) (int, error) {
+func (a *App) fetchAndSaveGroup(id, name, rawURL string, autoName, create bool) (int, error) {
+	if id == "" {
+		return 0, errors.New("GROUP_NOT_FOUND")
+	}
 	a.mu.Lock()
 	if a.updatingGroupID != "" {
 		a.mu.Unlock()
@@ -423,6 +444,19 @@ func (a *App) fetchAndSaveGroup(id, name, rawURL string, autoName bool) (int, er
 		finalName = meta.Title
 	}
 	_, err = a.store.Update(func(d *model.StoreData) error {
+		// Recheck under the store lock: deletion during a download must win.
+		if !create {
+			found := false
+			for _, g := range d.Groups {
+				if g.ID == id {
+					found = true
+					break
+				}
+			}
+			if !found {
+				return errors.New("GROUP_NOT_FOUND")
+			}
+		}
 		return store.ReplaceGroup(d, id, finalName, rawURL, rows, time.Now().UnixMilli(), meta.Upload, meta.Download, meta.Total, meta.Expire)
 	})
 	return len(rows), err
@@ -451,9 +485,17 @@ func (a *App) SaveOptions(opts model.ConnectionOptions) error {
 	netChanged := prev.Mode != opts.Mode || prev.BypassLan != opts.BypassLan || prev.BypassIran != opts.BypassIran || prev.Sniffing != opts.Sniffing || prev.DomainStrategy != opts.DomainStrategy || prev.TCPFastOpen != opts.TCPFastOpen || prev.Mux != opts.Mux || prev.Concurrency != opts.Concurrency || prev.Fragment != opts.Fragment || prev.FragmentSize != opts.FragmentSize || prev.FragmentDelay != opts.FragmentDelay || prev.MTU != opts.MTU || prev.KeepAlive != opts.KeepAlive || prev.DNS != opts.DNS
 	a.mu.Lock()
 	wasConnected := a.state == "connected" && a.kind == "vpn"
+	previous := a.engine
 	a.mu.Unlock()
 	if netChanged && wasConnected {
-		go func() { _ = a.Connect() }()
+		a.lifecycle.Lock()
+		defer a.lifecycle.Unlock()
+		a.mu.Lock()
+		unchanged := a.engine == previous
+		a.mu.Unlock()
+		if unchanged {
+			return a.connectSelected()
+		}
 	}
 	return nil
 }
@@ -477,6 +519,12 @@ func (a *App) CopyProfileJSON(id string) (string, error) {
 
 // Connect starts the VPN/Proxy tunnel for the selected profile.
 func (a *App) Connect() error {
+	a.lifecycle.Lock()
+	defer a.lifecycle.Unlock()
+	return a.connectSelected()
+}
+
+func (a *App) connectSelected() error {
 	d := a.store.Load()
 	var target *model.Profile
 	for i := range d.Profiles {
@@ -492,7 +540,9 @@ func (a *App) Connect() error {
 }
 
 func (a *App) connectProfile(p model.Profile, opts model.ConnectionOptions) error {
-	_ = a.Disconnect()
+	if err := a.disconnectLocked(); err != nil {
+		return err
+	}
 
 	enableTUN := opts.Mode == "tun"
 	if enableTUN && !sysnet.GetTunStatus().Ready {
@@ -513,6 +563,14 @@ func (a *App) connectProfile(p model.Profile, opts model.ConnectionOptions) erro
 	a.emit()
 
 	inst, err := core.Start(p, opts, enableTUN, true)
+	var restore func() error
+	if err == nil && !enableTUN {
+		restore, err = sysnet.SetSystemProxy(inst.HTTPPort, inst.SocksPort)
+		if err != nil {
+			inst.Stop()
+			err = errors.New("PROXY_SETUP_FAILED")
+		}
+	}
 	if err != nil {
 		a.mu.Lock()
 		a.state = "idle"
@@ -525,16 +583,9 @@ func (a *App) connectProfile(p model.Profile, opts model.ConnectionOptions) erro
 		return err
 	}
 
-	proxySet := false
-	if !enableTUN {
-		if err := sysnet.SetSystemProxy(inst.HTTPPort, inst.SocksPort); err == nil {
-			proxySet = true
-		}
-	}
-
 	a.mu.Lock()
 	a.engine = inst
-	a.proxyApplied = proxySet
+	a.restoreProxy = restore
 	a.activeTun = enableTUN
 	a.connectedAt = time.Now().UnixMilli()
 	a.state = "connected"
@@ -546,11 +597,13 @@ func (a *App) connectProfile(p model.Profile, opts model.ConnectionOptions) erro
 		for watched.Alive() {
 			time.Sleep(800 * time.Millisecond)
 		}
+		a.lifecycle.Lock()
+		defer a.lifecycle.Unlock()
 		a.mu.Lock()
 		isCurrent := a.engine == watched
 		a.mu.Unlock()
 		if isCurrent {
-			_ = a.Disconnect()
+			_ = a.disconnectLocked()
 		}
 	}(inst)
 
@@ -559,13 +612,18 @@ func (a *App) connectProfile(p model.Profile, opts model.ConnectionOptions) erro
 
 // Disconnect stops any active VPN connection or running test cleanly.
 func (a *App) Disconnect() error {
+	a.lifecycle.Lock()
+	defer a.lifecycle.Unlock()
+	return a.disconnectLocked()
+}
+
+func (a *App) disconnectLocked() error {
 	a.mu.Lock()
 	cancel := a.taskCancel
 	a.taskCancel = nil
 	eng := a.engine
 	a.engine = nil
-	proxyWasSet := a.proxyApplied
-	a.proxyApplied = false
+	restore := a.restoreProxy
 	a.state = "stopping"
 	a.mu.Unlock()
 	a.emit()
@@ -573,8 +631,9 @@ func (a *App) Disconnect() error {
 	if cancel != nil {
 		cancel()
 	}
-	if proxyWasSet {
-		_ = sysnet.ClearSystemProxy()
+	var restoreErr error
+	if restore != nil && restore() != nil {
+		restoreErr = errors.New("PROXY_RESTORE_FAILED")
 	}
 	if eng != nil {
 		eng.Stop()
@@ -587,11 +646,19 @@ func (a *App) Disconnect() error {
 	a.activeName = ""
 	a.connectedAt = 0
 	a.activeTun = false
+	if restoreErr != nil {
+		a.lastErr = restoreErr.Error()
+	} else {
+		a.restoreProxy = nil
+		if a.lastErr == "PROXY_RESTORE_FAILED" {
+			a.lastErr = ""
+		}
+	}
 	a.done = 0
 	a.total = 0
 	a.mu.Unlock()
 	a.emit()
-	return nil
+	return restoreErr
 }
 
 func (a *App) scopedProfiles(scope string) ([]model.Profile, model.ConnectionOptions) {
@@ -611,7 +678,11 @@ func (a *App) StartPing(scope string) error {
 	if len(target) == 0 {
 		return errors.New("NO_PROFILE")
 	}
-	_ = a.Disconnect()
+	a.lifecycle.Lock()
+	defer a.lifecycle.Unlock()
+	if err := a.disconnectLocked(); err != nil {
+		return err
+	}
 
 	ctx, cancel := context.WithCancel(context.Background())
 	a.mu.Lock()
@@ -627,7 +698,7 @@ func (a *App) StartPing(scope string) error {
 	go func() {
 		defer func() {
 			a.mu.Lock()
-			if a.kind == "ping" {
+			if ctx.Err() == nil && a.kind == "ping" {
 				a.state = "idle"
 				a.kind = ""
 				a.taskCancel = nil
@@ -664,7 +735,9 @@ func (a *App) StartPing(scope string) error {
 						return nil
 					})
 					a.mu.Lock()
-					a.done++
+					if ctx.Err() == nil {
+						a.done++
+					}
 					a.mu.Unlock()
 					a.emit()
 				}
@@ -690,7 +763,11 @@ func (a *App) runRealOrSmart(scope string, autoConnect bool) error {
 	if len(target) == 0 {
 		return errors.New("NO_PROFILE")
 	}
-	_ = a.Disconnect()
+	a.lifecycle.Lock()
+	defer a.lifecycle.Unlock()
+	if err := a.disconnectLocked(); err != nil {
+		return err
+	}
 
 	kind := "real"
 	if autoConnect {
@@ -724,18 +801,16 @@ func (a *App) runRealOrSmart(scope string, autoConnect bool) error {
 				return nil
 			})
 			a.mu.Lock()
-			a.done++
+			if ctx.Err() == nil {
+				a.done++
+			}
 			a.mu.Unlock()
 			a.emit()
 		}
 
+		a.lifecycle.Lock()
+		defer a.lifecycle.Unlock()
 		if ctx.Err() != nil {
-			a.mu.Lock()
-			a.state = "idle"
-			a.kind = ""
-			a.taskCancel = nil
-			a.mu.Unlock()
-			a.emit()
 			return
 		}
 
@@ -769,7 +844,7 @@ func (a *App) runRealOrSmart(scope string, autoConnect bool) error {
 	return nil
 }
 
-const DesktopVersion = "1.4.4"
+const DesktopVersion = "1.4.5"
 
 // RunSpeedTest runs the dedicated Cloudflare Speed Test (Direct + VPN if connected).
 func (a *App) RunSpeedTest() model.SpeedReport {
@@ -810,7 +885,7 @@ func (a *App) autoSubLoop() {
 		now := time.Now().UnixMilli()
 		for _, g := range d.Groups {
 			if g.URL != "" && nettest.IsSubDue(g.Updated, d.Options.SubAutoUpdateHours, now) {
-				_, _ = a.fetchAndSaveGroup(g.ID, g.Name, g.URL, false)
+				_, _ = a.RefreshSubscription(g.ID)
 			}
 		}
 	}

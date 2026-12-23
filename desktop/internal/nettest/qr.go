@@ -18,6 +18,14 @@ func DecodeQRImage(raw []byte) (string, error) {
 	if len(raw) == 0 {
 		return "", errors.New("EMPTY_IMAGE")
 	}
+	info, _, err := image.DecodeConfig(bytes.NewReader(raw))
+	if err != nil || info.Width <= 0 || info.Height <= 0 {
+		return "", errors.New("UNSUPPORTED_IMAGE")
+	}
+	const maxPixels = 16_000_000
+	if info.Width > maxPixels/info.Height || info.Width > 16384 || info.Height > 16384 {
+		return "", errors.New("IMAGE_TOO_LARGE")
+	}
 	img, _, err := image.Decode(bytes.NewReader(raw))
 	if err != nil {
 		return "", errors.New("UNSUPPORTED_IMAGE")

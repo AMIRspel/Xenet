@@ -21,11 +21,7 @@ public final class SshTunnel implements Closeable {
   acceptor.start();
  }
 
- public static SshTunnel start(Profile profile,int localPort,int timeoutMs)throws Exception {
-  return start(profile,localPort,timeoutMs,true);
- }
-
- public static SshTunnel start(Profile profile,int localPort,int timeoutMs,boolean dualSession)throws Exception {
+ public static SshTunnel start(File keyDir,Profile profile,int localPort,int timeoutMs,boolean dualSession)throws Exception {
   JSONObject out=new JSONArray(profile.outbounds).getJSONObject(0);
   JSONObject s=out.getJSONObject("settings");
   final String host=s.optString("address",profile.host);
@@ -39,7 +35,7 @@ public final class SshTunnel implements Closeable {
   if(user.isEmpty())throw new IOException("BAD_SSH_AUTH");
   final int connectTimeout=Math.max(timeoutMs,6000);
 
-  Session primary=openSession(host,port,user,password,privateKey,passphrase,sni,connectTimeout);
+  Session primary=openSession(keyDir,host,port,user,password,privateKey,passphrase,sni,connectTimeout);
   ServerSocket server;
   try{
    server=new ServerSocket(localPort,128,InetAddress.getByName("127.0.0.1"));
@@ -53,7 +49,7 @@ public final class SshTunnel implements Closeable {
    tunnel.pool.execute(()->{
     if(tunnel.closed.get())return;
     try{
-     Session secondary=openSession(host,port,user,password,privateKey,passphrase,sni,connectTimeout);
+     Session secondary=openSession(keyDir,host,port,user,password,privateKey,passphrase,sni,connectTimeout);
      if(tunnel.closed.get()){try{secondary.disconnect();}catch(Exception ignored){}return;}
      tunnel.sessions.add(secondary);
     }catch(Exception ignored){/* server may limit 1 session per user; primary session continues unaffected */}
@@ -62,14 +58,16 @@ public final class SshTunnel implements Closeable {
   return tunnel;
  }
 
- private static Session openSession(String host,int port,String user,String password,String privateKey,String passphrase,String sni,int connectTimeout)throws Exception {
+ private static Session openSession(File keyDir,String host,int port,String user,String password,String privateKey,String passphrase,String sni,int connectTimeout)throws Exception {
   JSch jsch=new JSch();
   if(!privateKey.isEmpty()){
    jsch.addIdentity("xenet",privateKey.getBytes(StandardCharsets.UTF_8),null,passphrase.isEmpty()?null:passphrase.getBytes(StandardCharsets.UTF_8));
   }
   Session session=jsch.getSession(user,host,port);
   if(!password.isEmpty())session.setPassword(password);
-  session.setConfig("StrictHostKeyChecking","no");
+  ServerKeys keys=new ServerKeys(keyDir,host,port,sni);
+  session.setHostKeyRepository(keys);
+  session.setConfig("StrictHostKeyChecking","yes");
   session.setConfig("MaxAuthTries","2");
   session.setConfig("PreferredAuthentications",privateKey.isEmpty()?"password,keyboard-interactive":"publickey,password,keyboard-interactive");
   session.setConfig("kex",FAST_KEX);
@@ -90,7 +88,11 @@ public final class SshTunnel implements Closeable {
      SSLSocketFactory sf=(SSLSocketFactory)SSLSocketFactory.getDefault();
      SSLSocket ssl=(SSLSocket)sf.createSocket(sock,sni,p,true);
      ssl.setTcpNoDelay(true);
-     ssl.startHandshake();
+     ssl.setSoTimeout(connectTimeout);
+     SSLParameters params=ssl.getSSLParameters();
+     params.setEndpointIdentificationAlgorithm("HTTPS");
+     ssl.setSSLParameters(params);
+     try{ssl.startHandshake();}catch(IOException e){ssl.close();throw e;}
      return ssl;
     }
     return sock;
@@ -103,6 +105,7 @@ public final class SshTunnel implements Closeable {
    return session;
   }catch(Exception e){
    try{session.disconnect();}catch(Exception ignored){}
+   if(keys.failure!=null)throw new IOException(keys.failure,e);
    String msg=e.getMessage()==null?"":e.getMessage().toLowerCase(Locale.ROOT);
    if(msg.contains("auth"))throw new IOException("SSH_AUTH_FAILED",e);
    if(msg.contains("timeout")||e.getCause() instanceof SocketTimeoutException)throw new SocketTimeoutException("TIMEOUT");

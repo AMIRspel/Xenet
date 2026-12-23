@@ -28,13 +28,8 @@ jobs:
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v4
 
-      - name: Fetch AndroidLibXrayLite v26.7.5 (Universal Xray-core — Modern + Legacy)
-        run: |
-          mkdir -p app/libs
-          curl -fSL --retry 3 \
-            -o app/libs/libv2ray.aar \
-            "https://github.com/2dust/AndroidLibXrayLite/releases/download/v26.7.5/libv2ray.aar"
-          ls -lh app/libs/libv2ray.aar
+      - name: Fetch and verify AndroidLibXrayLite
+        run: bash scripts/prepare-android.sh
 
       - name: Configure release signing
         id: signing
@@ -48,6 +43,10 @@ jobs:
             printf '%s' "$KEYSTORE_PASS" > signing/password.txt
             echo "signed=true" >> "$GITHUB_OUTPUT"
           else
+            if [[ "$GITHUB_REF_TYPE" == tag ]]; then
+              echo "::error::Release signing credentials are required"
+              exit 1
+            fi
             echo "signed=false" >> "$GITHUB_OUTPUT"
           fi
 
@@ -78,9 +77,17 @@ jobs:
             SRC="app/build/outputs/apk/debug"
             SUFFIX="debug"
           fi
-          cp "${SRC}/app-universal-${SUFFIX}.apk" "dist/Xenet-${VER}-universal.apk"
-          cp "${SRC}/app-arm64-v8a-${SUFFIX}.apk" "dist/Xenet-${VER}-arm64-v8a.apk"
-          cp "${SRC}/app-armeabi-v7a-${SUFFIX}.apk" "dist/Xenet-${VER}-armeabi-v7a.apk"
+          for abi in universal arm64-v8a armeabi-v7a x86 x86_64; do
+            apk="dist/Xenet-${VER}-${abi}.apk"
+            cp "${SRC}/app-${abi}-${SUFFIX}.apk" "$apk"
+            if [[ "$GITHUB_REF_TYPE" == tag ]]; then
+              tools="$ANDROID_HOME/build-tools/35.0.0"
+              "$tools/apksigner" verify --print-certs "$apk" > /tmp/xenet-certs
+              grep -Fix 'Signer #1 certificate SHA-256 digest: 138a0b09e67a5a5264b3b9610b96e7026c63e4adcb5b8bc0ddde01732bac08e2' /tmp/xenet-certs
+              "$tools/aapt" dump badging "$apk" > /tmp/xenet-package
+              grep "^package: name='app.xenet.client.v1' .*versionName='${VER}'" /tmp/xenet-package
+            fi
+          done
           (cd dist && sha256sum Xenet-*.apk > SHA256SUMS.txt)
           ls -lh dist/
 
@@ -99,22 +106,23 @@ jobs:
           body: |
             ## Xenet ${{ github.ref_name }}
 
-            ### What's new in Xenet 1.4.4 (Android + Windows + Linux)
-            - **Restored Instant Quick Settings Tile Live Sync:** Brought back the app-scoped `BroadcastReceiver` in `XenetTileService` for zero-lag updates while the notification shade is open, alongside the timestamped `tile.state` file, `stopping` grace window, and stale `starting` recovery.
-            - **Everything from Xenet 1.4.2 / 1.4.1:** Full Universal VoIP/UDP call support (`--socks5-udp`, XUDP, UDP443, 512 relay conns, dual DNS, multicast LAN bypass) and floating top Dynamic Island-style in-app notification.
+            ### به‌روزرسانی اندروید، ویندوز و لینوکس
+            - اصلاح دریافت اشتراک، حفاظت از لینک خصوصی و جلوگیری از بازگشت اشتراک حذف‌شده هنگام به‌روزرسانی
+            - بهبود نمایش وضعیت اتصال، دسترسی با صفحه‌کلید و بازیابی تنظیمات پروکسی دسکتاپ پس از قطع عادی
+            - در SSH کلید اولین اتصال ذخیره می‌شود. در صورت تغییر کلید، اتصال مسدود می‌شود. اعتبار گواهی SSH روی TLS هم بررسی می‌شود.
 
-            ### Choose your APK
-            - **Universal:** recommended if you are unsure of your phone's architecture.
-            - **ARM64:** for 64-bit ARM devices.
-            - **ARMv7:** for 32-bit ARM devices.
+            **اندروید** اگر معماری دستگاه را نمی‌دانید، فایل universal.apk را بگیرید. نسخه‌های رسمی ۱٫۳ به بعد از به‌روزرسانی مستقیم پشتیبانی می‌کنند. در نسخه‌های ۱٫۱ و ۱٫۲ پیش از نصب مجدد از کانفیگ‌ها پشتیبان بگیرید.
 
-            > Note: Because `v1.1`/`v1.2` used ephemeral debug keys, uninstall `v1.2` once before installing `v1.3`. From `v1.3` onward, all releases share the same signing certificate (`13:8A:0B:09:E6:7A:5A:52:64:B3:B9:61:0B:96:E7:02:6C:63:E4:AD:CB:5B:8B:C0:DD:DE:01:73:2B:AC:08:E2`) and update seamlessly in place.
+            **Windows** Exit Xenet, extract the full amd64 ZIP into a new folder and run Xenet.exe.
+            **Linux** Install the amd64 DEB or extract the portable tar.gz. Disconnect and quit the old client first.
 
-            Check `SHA256SUMS.txt` to verify your download.
+            ### Changes
+            - Protect subscription URLs during redirects, reject truncated downloads, and preserve unreadable desktop stores.
+            - Restore prior proxy settings on normal disconnect and improve keyboard navigation and connection status.
+            - SSH trusts the first observed host key and blocks changes. Verify server identity on first use. SSH over TLS now requires a valid certificate.
+            - Android users on official v1.3 or later can update in place. Back up profiles before reinstalling v1.1 or v1.2 due to the signing key change.
 
-            [Telegram channel](https://t.me/XenetVPN) · [Support](https://t.me/XenetSup) · [Bot](https://t.me/XenetBot)
+            Verify downloads using SHA256SUMS.txt for Android and DESKTOP-SHA256SUMS.txt for desktop.
           files: |
-            dist/Xenet-*-universal.apk
-            dist/Xenet-*-arm64-v8a.apk
-            dist/Xenet-*-armeabi-v7a.apk
+            dist/Xenet-*.apk
             dist/SHA256SUMS.txt

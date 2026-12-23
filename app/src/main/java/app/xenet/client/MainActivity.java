@@ -209,7 +209,11 @@ public final class MainActivity extends Activity {
    add(b,button("Edit SSH server",R.drawable.ic_edit,true,()->{d.dismiss();sshDialog(p);}),-1,-2,0);
    gap(b,10);
   }
-  add(b,button("Copy config JSON (private)",R.drawable.ic_copy,false,()->{d.dismiss();try{String value=Parser.obj("name",p.name,"outbounds",new JSONArray(p.outbounds)).toString();((android.content.ClipboardManager)getSystemService(CLIPBOARD_SERVICE)).setPrimaryClip(ClipData.newPlainText("Private Xenet config",value));notice(FeedbackPolicy.message(FeedbackPolicy.Event.PRIVATE_COPIED));}catch(Exception e){notice("Could not copy this config.");}d.dismiss();}),-1,-2,0);
+  add(b,button("Copy config JSON (private)",R.drawable.ic_copy,false,()->{d.dismiss();try{String value=Parser.obj("name",p.name,"outbounds",new JSONArray(p.outbounds)).toString();ClipData clip=ClipData.newPlainText("Private Xenet config",value);
+   PersistableBundle extras=new PersistableBundle();
+   extras.putBoolean(Build.VERSION.SDK_INT>=33?ClipDescription.EXTRA_IS_SENSITIVE:"android.content.extra.IS_SENSITIVE",true);
+   clip.getDescription().setExtras(extras);
+   ((android.content.ClipboardManager)getSystemService(CLIPBOARD_SERVICE)).setPrimaryClip(clip);notice(FeedbackPolicy.message(FeedbackPolicy.Event.PRIVATE_COPIED));}catch(Exception e){notice("Could not copy this config.");}d.dismiss();}),-1,-2,0);
  });}
  private void refresh(JSONObject group){if(group==null)return;fetch(group.optString("id"),group.optString("name"),group.optString("url"));}
  private void subscriptionBanner(String value){if(homeNotice!=null)homeNotice.showMessage(value);if(sheetNotice!=null&&currentSheet!=null&&currentSheet.isShowing())notice(value);}
@@ -278,20 +282,20 @@ public final class MainActivity extends Activity {
     LinearLayout info=col();
     add(info,text(gname,15.5f,true,ink),-1,-2,0);
     gap(info,3);
-    TextView subLine=text(srvCount+" servers"+metaText,12.5f,false,muted);subLine.setMaxLines(2);
+    TextView subLine=text(srvCount+(srvCount==1?" server":" servers")+metaText,12.5f,false,muted);subLine.setMaxLines(2);
     add(info,subLine,-1,-2,0);
     gap(info,2);
-    TextView urlLine=text(gurl,11.5f,false,muted);urlLine.setMaxLines(1);urlLine.setEllipsize(TextUtils.TruncateAt.MIDDLE);
+    TextView urlLine=text(Net.subscriptionHost(gurl),13f,false,muted);urlLine.setMaxLines(1);urlLine.setEllipsize(TextUtils.TruncateAt.MIDDLE);
     add(info,urlLine,-1,-2,0);
     add(top,info,0,-2,1);
     add(box,top,-1,-2,0);
     gap(box,10);
     LinearLayout acts=row();
-    add(acts,action(R.drawable.ic_refresh,"Update subscription",()->{d.dismiss();fetch(gid,gname,gurl);}),42,42,0);
+    add(acts,action(R.drawable.ic_refresh,"Update subscription",()->{d.dismiss();fetch(gid,gname,gurl);}),48,48,0);
     add(acts,new View(this),8,1,0);
-    add(acts,action(R.drawable.ic_edit,"Edit subscription",()->{d.dismiss();subscription(gname,gurl,gid);}),42,42,0);
+    add(acts,action(R.drawable.ic_edit,"Edit subscription",()->{d.dismiss();subscription(gname,gurl,gid);}),48,48,0);
     add(acts,new View(this),8,1,0);
-    add(acts,action(R.drawable.ic_trash,"Delete subscription",()->{d.dismiss();confirm("Delete “"+gname+"”?","Remove this subscription and all its servers? This cannot be undone.","Delete",()->edit(x->Catalog.deleteGroup(x,gid),FeedbackPolicy.Event.DELETED));}),42,42,0);
+    add(acts,action(R.drawable.ic_trash,"Delete subscription",()->{d.dismiss();confirm("Delete “"+gname+"”?","Remove this subscription and all its servers? This cannot be undone.","Delete",()->edit(x->Catalog.deleteGroup(x,gid),FeedbackPolicy.Event.DELETED));}),48,48,0);
     add(box,acts,-1,-2,0);
     add(b,box,-1,-2,0);
     if(i<groups.length()-1)gap(b,10);
@@ -318,7 +322,7 @@ public final class MainActivity extends Activity {
    EditText host=field("Host / IP (e.g. 1.2.3.4)",fHost,false);
    EditText port=field("Port (default 22)",fPort,false);port.setInputType(InputType.TYPE_CLASS_NUMBER);
    EditText user=field("Username",fUser,false);
-   EditText pass=field("Password",fPass,false);pass.setInputType(InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD);
+   EditText pass=field("Password",fPass,false);pass.setInputType(InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_VARIATION_PASSWORD);
    EditText sni=field("SNI (optional, for SSH-SSL)",fSni,false);
    add(b,name,-1,-2,0);gap(b,10);
    add(b,host,-1,-2,0);gap(b,10);
@@ -382,12 +386,17 @@ public final class MainActivity extends Activity {
   sheet(editing?"Edit subscription":"Add subscription",(b,d)->{
    EditText name=field("Subscription name (optional)",initName==null?"":initName,false);
    EditText url=field("https://…",initUrl==null?"":initUrl,false);
+   url.setInputType(InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_VARIATION_URI|InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
+   if(Build.VERSION.SDK_INT>=26)url.setImeOptions(android.view.inputmethod.EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING);
    add(b,name,-1,-2,0);gap(b,12);
    add(b,url,-1,-2,0);gap(b,12);
    add(b,text("Leave the name blank to pick one automatically from the subscription link.",13.5f,false,muted),-1,-2,0);gap(b,16);
    add(b,button(editing?"Save & update":"Add subscription",0,true,()->{
     String u=url.getText().toString().trim(),n=name.getText().toString().trim();
-    if(u.isEmpty()){notice("Enter a subscription URL.");return;}
+    try{Net.subscriptionUrl(u);}catch(IllegalArgumentException invalid){
+     url.setError("Enter an HTTP or HTTPS link without a username or password.");
+     url.requestFocus();return;
+    }
     boolean auto=n.isEmpty();
     String targetId=editing?editId:UUID.randomUUID().toString();
     String targetName=auto?Net.autoSubscriptionName(u):n;
@@ -634,7 +643,7 @@ public final class MainActivity extends Activity {
  @Override protected void onActivityResult(int request,int result,Intent data){super.onActivityResult(request,result,data);if(request==3&&result==RESULT_OK)command(EngineService.VPN,pendingProfile,"");if(request==5&&result==RESULT_OK)launchSmartConnect(pendingSmartScope);if(request==12){load();if(result==RESULT_OK){if(state.equals("connected")&&this.data!=null&&!this.data.optString("selected").isEmpty()){pendingApplyProfile=this.data.optString("selected");notice("App routing saved. Applying to VPN…");stop();}else notice("App routing saved.");}}if(request==4&&data!=null){if(result==RESULT_OK)incoming(data.getStringExtra("text"));else if(data.getBooleanExtra("cameraError",false))notice("Camera unavailable. Allow camera access or enter a config link instead.");}}
  private void command(String type,String profile,String scope){try{if(!type.equals(EngineService.STOP)){kind=type;state="starting";lastError="";updateStatus();}Intent i=new Intent(this,EngineService.class).setAction(type).putExtra("profile",profile).putExtra("scope",scope);if(Build.VERSION.SDK_INT>=26&&!type.equals(EngineService.STOP))startForegroundService(i);else startService(i);}catch(Exception e){state="idle";lastError="CORE_START";updateStatus();}}
  private void stop(){state="stopping";updateStatus();command(EngineService.STOP,"","");}
- private String message(String code){switch(code){case "BAD_SSH_AUTH":return "SSH config requires a username and password (or private key).";case "SSH_AUTH_FAILED":return "SSH authentication failed. Check your username and password.";case "SSH_CONNECT":return "Could not establish the SSH tunnel. Check the server address, port, and internet.";case "NO_WORKING_SERVER":return "No working server found in this group. Check your internet or update the subscription.";case "BAD_OPTIONS":return "These connection settings are not valid. Restore defaults and try again.";case "NO_APPS_SELECTED":return "Choose at least one installed app in Only selected apps mode, or switch to All apps.";case "RECONNECT_FAILED":return "Could not restore the tunnel after the selected number of retries. Try another server or review connection settings.";case "STORE_TOO_LARGE":return "These configs exceed the 4 MiB encrypted storage limit. No changes were saved.";case "LIMIT_100":return "Maximum 100 configs total. Your existing configs were not changed.";case "SUBSCRIPTION_HTML":return "This link returned a web page, not server configs. Use the raw subscription link from your provider.";case "HTTP_401":case "HTTP_403":return "The provider rejected this link. It may be expired or require access. Check the link with your provider.";case "HTTPS_DOWNGRADE":return "The subscription tried to switch from HTTPS to insecure HTTP. No changes were saved.";case "REDIRECT_LOOP":case "TOO_MANY_REDIRECTS":case "BAD_REDIRECT":return "The subscription redirect could not be followed safely. Ask your provider for the final raw link.";case "BAD_URL":return "Enter a valid HTTP or HTTPS subscription link without a username or password in the URL.";case "NO_PROFILE":return "Add a server first.";case "OTHER_VPN":return "Disconnect other VPNs before testing.";case "TIMEOUT":return "The server took too long to respond. Try again or choose another server.";case "TLS":return "The secure connection could not be verified. Check the server or subscription link.";case "DNS":return "The server address could not be found. Check your internet connection.";case "SHORT_SAMPLE":return "Not enough data arrived to measure speed. Try another server.";case "ENGINE_RESET":return "The connection engine restarted. You can try connecting again.";case "STORE_CORRUPT":return "Your saved configs could not be read. Do not clear app data before recovering your private backup.";case "UNSUPPORTED_PROTOCOL":return "This protocol is not supported by the bundled engine.";case "OUTBOUND_JSON_ONLY":return "Import outbound JSON without routing, inbounds or API settings.";case "INPUT_TOO_LARGE":return "The response is too large. The maximum subscription response is 2 MiB.";default:return "The action could not be completed. Check your connection and config link, then try again.";}}
+ private String message(String code){switch(code){case "SSH_HOST_KEY_CHANGED":return "SSH server key changed. Connection blocked. Verify the key with your provider.";case "SSH_HOST_KEY_STORE":return "Could not read or save the trusted SSH server key.";case "BAD_SSH_AUTH":return "SSH config requires a username and password (or private key).";case "SSH_AUTH_FAILED":return "SSH authentication failed. Check your username and password.";case "SSH_CONNECT":return "Could not establish the SSH tunnel. Check the server address, port, and internet.";case "NO_WORKING_SERVER":return "No working server found in this group. Check your internet or update the subscription.";case "BAD_OPTIONS":return "These connection settings are not valid. Restore defaults and try again.";case "NO_APPS_SELECTED":return "Choose at least one installed app in Only selected apps mode, or switch to All apps.";case "RECONNECT_FAILED":return "Could not restore the tunnel after the selected number of retries. Try another server or review connection settings.";case "STORE_TOO_LARGE":return "These configs exceed the 4 MiB encrypted storage limit. No changes were saved.";case "LIMIT_100":return "Maximum 100 configs total. Your existing configs were not changed.";case "SUBSCRIPTION_HTML":return "This link returned a web page, not server configs. Use the raw subscription link from your provider.";case "HTTP_401":case "HTTP_403":return "The provider rejected this link. It may be expired or require access. Check the link with your provider.";case "HTTPS_DOWNGRADE":return "The subscription tried to switch from HTTPS to insecure HTTP. No changes were saved.";case "REDIRECT_LOOP":case "TOO_MANY_REDIRECTS":case "BAD_REDIRECT":return "The subscription redirect could not be followed safely. Ask your provider for the final raw link.";case "BAD_URL":return "Enter a valid HTTP or HTTPS subscription link without a username or password in the URL.";case "NO_PROFILE":return "Add a server first.";case "OTHER_VPN":return "Disconnect other VPNs before testing.";case "TIMEOUT":return "The server took too long to respond. Try again or choose another server.";case "TLS":return "The secure connection could not be verified. Check the server or subscription link.";case "DNS":return "The server address could not be found. Check your internet connection.";case "SHORT_SAMPLE":return "Not enough data arrived to measure speed. Try another server.";case "ENGINE_RESET":return "The connection engine restarted. You can try connecting again.";case "STORE_CORRUPT":return "Your saved configs could not be read. Do not clear app data before recovering your private backup.";case "UNSUPPORTED_PROTOCOL":return "This protocol is not supported by the bundled engine.";case "OUTBOUND_JSON_ONLY":return "Import outbound JSON without routing, inbounds or API settings.";case "INPUT_TOO_LARGE":return "The response is too large. The maximum subscription response is 2 MiB.";default:return "The action could not be completed. Check your connection and config link, then try again.";}}
  private final class Power extends View {
   final Paint p=new Paint(Paint.ANTI_ALIAS_FLAG);final RectF arc=new RectF();private final Runnable tick=this::animateFrame;private void animateFrame(){if(rendering()){invalidate();postDelayed(tick,42);}}private android.animation.ValueAnimator press;private float squeeze=1f;private String seen="";private boolean active=true,scrolling=false;private long epoch=SystemClock.uptimeMillis();private float diskRadius;private Shader diskShader,haloShader,tintShader,shadowShader;
   Power(){super(MainActivity.this);setFocusable(true);setClickable(true);setOnClickListener(v->{performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);connect();});}

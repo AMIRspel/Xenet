@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"strconv"
 	"syscall"
 	"unsafe"
 
@@ -33,34 +34,55 @@ func refreshWinInet() {
 	_, _, _ = procInternetSetOption.Call(0, internetOptionRefresh, 0, 0)
 }
 
-// SetSystemProxy enables the Windows user-level HTTP proxy.
-func SetSystemProxy(httpPort, socksPort int) error {
-	k, err := registry.OpenKey(registry.CURRENT_USER, internetRegKey, registry.SET_VALUE)
-	if err != nil {
-		return err
+func SetSystemProxy(httpPort, socksPort int) (func() error, error) {
+	field := func(name, value string) setting {
+		return setting{value, func() (string, error) {
+			k, err := registry.OpenKey(registry.CURRENT_USER, internetRegKey, registry.QUERY_VALUE)
+			if err != nil {
+				return "", err
+			}
+			defer k.Close()
+			var v string
+			if name == "ProxyEnable" {
+				var n uint64
+				n, _, err = k.GetIntegerValue(name)
+				v = fmt.Sprint(n)
+			} else {
+				v, _, err = k.GetStringValue(name)
+			}
+			if err == registry.ErrNotExist {
+				return "\x00", nil
+			}
+			return v, err
+		}, func(v string) error {
+			k, err := registry.OpenKey(registry.CURRENT_USER, internetRegKey, registry.SET_VALUE)
+			if err != nil {
+				return err
+			}
+			defer k.Close()
+			if v == "\x00" {
+				return k.DeleteValue(name)
+			}
+			if name == "ProxyEnable" {
+				n, err := strconv.ParseUint(v, 10, 32)
+				if err != nil {
+					return err
+				}
+				return k.SetDWordValue(name, uint32(n))
+			}
+			return k.SetStringValue(name, v)
+		}}
 	}
-	defer k.Close()
-	if err := k.SetDWordValue("ProxyEnable", 1); err != nil {
-		return err
-	}
-	if err := k.SetStringValue("ProxyServer", fmt.Sprintf("127.0.0.1:%d", httpPort)); err != nil {
-		return err
-	}
-	_ = k.SetStringValue("ProxyOverride", "localhost;127.*;10.*;172.16.*;192.168.*;<local>")
+	restore, err := applyProxy([]setting{
+		field("ProxyServer", fmt.Sprintf("127.0.0.1:%d", httpPort)),
+		field("ProxyOverride", "localhost;127.*;10.*;172.16.*;192.168.*;<local>"),
+		field("ProxyEnable", "1"),
+	})
 	refreshWinInet()
-	return nil
-}
-
-// ClearSystemProxy disables the Windows user-level HTTP proxy.
-func ClearSystemProxy() error {
-	k, err := registry.OpenKey(registry.CURRENT_USER, internetRegKey, registry.SET_VALUE)
 	if err != nil {
-		return err
+		return nil, err
 	}
-	defer k.Close()
-	_ = k.SetDWordValue("ProxyEnable", 0)
-	refreshWinInet()
-	return nil
+	return func() error { defer refreshWinInet(); return restore() }, nil
 }
 
 func isAdmin() bool {

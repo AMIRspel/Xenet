@@ -63,6 +63,7 @@ jobs:
 
           curl -fSL --retry 3 -o /tmp/xray-linux.zip \
             "https://github.com/XTLS/Xray-core/releases/download/v26.6.27/Xray-linux-64.zip"
+          echo 'b3e5902d06d6282fe53cfa2fc426058b9aeaa429b2c812e20887cd47f26d08bf  /tmp/xray-linux.zip' | sha256sum -c -
           unzip -o /tmp/xray-linux.zip xray geoip.dat geosite.dat -d dist/linux-pkg/
           chmod +x dist/linux-pkg/xray
 
@@ -148,14 +149,17 @@ jobs:
 
           curl.exe -fSL --retry 3 -o "$env:TEMP\xray-win.zip" `
             "https://github.com/XTLS/Xray-core/releases/download/v26.6.27/Xray-windows-64.zip"
+          if ($LASTEXITCODE -ne 0 -or (Get-FileHash "$env:TEMP\xray-win.zip" -Algorithm SHA256).Hash -ne "97f16a0701dbf931c9c4375399f8188e31615fdd5c863be5c612f946acd4dd01") { throw "Download verification failed for xray-win" }
           Expand-Archive -Path "$env:TEMP\xray-win.zip" -DestinationPath "$env:TEMP\xray-win" -Force
           Copy-Item "$env:TEMP\xray-win\xray.exe", "$env:TEMP\xray-win\geoip.dat", "$env:TEMP\xray-win\geosite.dat" dist\win-pkg\
 
           curl.exe -fSL --retry 3 -o "$env:TEMP\wintun.zip" `
             "https://www.wintun.net/builds/wintun-0.14.1.zip"
+          if ($LASTEXITCODE -ne 0 -or (Get-FileHash "$env:TEMP\wintun.zip" -Algorithm SHA256).Hash -ne "07c256185d6ee3652e09fa55c0b673e2624b565e02c4b9091c79ca7d2f24ef51") { throw "Download verification failed for wintun" }
           Expand-Archive -Path "$env:TEMP\wintun.zip" -DestinationPath "$env:TEMP\wintun" -Force
           Copy-Item "$env:TEMP\wintun\wintun\bin\amd64\wintun.dll" dist\win-pkg\
 
+          Copy-Item "$env:TEMP\wintun\wintun\LICENSE.txt" dist\win-pkg\Wintun-LICENSE.txt
           Copy-Item desktop\build\bin\Xenet.exe dist\win-pkg\Xenet.exe
           Compress-Archive -Path dist\win-pkg\* -DestinationPath "dist\out\Xenet-$ver-windows-amd64.zip" -Force
           Get-ChildItem dist\out\

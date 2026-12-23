@@ -508,6 +508,18 @@ public final class ScanActivity extends Activity implements SurfaceHolder.Callba
   }
 
   @Override
+  protected void onSizeChanged(int w,int h,int oldW,int oldH) {
+   super.onSizeChanged(w,h,oldW,oldH);
+   float side = Math.min(dp(256), Math.min(w,h)*0.72f);
+   float half = Math.max(1f,side/2f-dp(12));
+   beamPaint.setShader(new LinearGradient(
+    w/2f-half,0,w/2f+half,0,
+    new int[]{0x0073efb0,0xee73efb0,0x0073efb0},null,Shader.TileMode.CLAMP
+   ));
+   beamPaint.setStrokeWidth(dp(2));
+  }
+
+  @Override
   protected void onDraw(Canvas c) {
    int w = getWidth(), h = getHeight();
    float side = Math.min(dp(256), Math.min(w, h) * 0.72f);
@@ -525,13 +537,6 @@ public final class ScanActivity extends Activity implements SurfaceHolder.Callba
    float cycle = ((SystemClock.uptimeMillis() - startMs) % 2400L) / 2400f;
    float tri = cycle < 0.5f ? (cycle * 2f) : (2f - cycle * 2f);
    float y = box.top + dp(16) + tri * (side - dp(32));
-   beamPaint.setShader(new LinearGradient(
-    box.left + dp(12), y, box.right - dp(12), y,
-    new int[]{0x0073efb0, 0xee73efb0, 0x0073efb0},
-    new float[]{0f, 0.5f, 1f},
-    Shader.TileMode.CLAMP
-   ));
-   beamPaint.setStrokeWidth(dp(2));
    c.drawLine(box.left + dp(14), y, box.right - dp(14), y, beamPaint);
 
    // Crisp rounded corner brackets

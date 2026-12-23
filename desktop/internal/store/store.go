@@ -1,6 +1,7 @@
 package store
 
 import (
+	"bytes"
 	"encoding/json"
 	"errors"
 	"os"
@@ -16,13 +17,16 @@ type Store struct {
 	path string
 }
 
+// ConfigName can be overridden at link time to isolate QA builds.
+var ConfigName = "Xenet"
+
 // New opens (or initializes) the Xenet desktop store in the user's OS config directory.
 func New() (*Store, error) {
 	dir, err := os.UserConfigDir()
 	if err != nil {
 		dir = "."
 	}
-	appDir := filepath.Join(dir, "Xenet")
+	appDir := filepath.Join(dir, ConfigName)
 	if err := os.MkdirAll(appDir, 0o700); err != nil {
 		return nil, err
 	}
@@ -39,14 +43,17 @@ func defaultData() model.StoreData {
 	}
 }
 
-func (s *Store) loadUnlocked() model.StoreData {
+func (s *Store) loadUnlocked() (model.StoreData, error) {
 	b, err := os.ReadFile(s.path)
+	if errors.Is(err, os.ErrNotExist) {
+		return defaultData(), nil
+	}
 	if err != nil {
-		return defaultData()
+		return defaultData(), errors.New("STORE_UNREADABLE")
 	}
 	d := defaultData()
-	if err := json.Unmarshal(b, &d); err != nil {
-		return defaultData()
+	if err := json.Unmarshal(b, &d); err != nil || string(bytes.TrimSpace(b)) == "null" {
+		return defaultData(), errors.New("STORE_UNREADABLE")
 	}
 	if d.Profiles == nil {
 		d.Profiles = []model.Profile{}
@@ -69,7 +76,7 @@ func (s *Store) loadUnlocked() model.StoreData {
 	if d.Options.Theme == "" {
 		d.Options.Theme = "system"
 	}
-	return d
+	return d, nil
 }
 
 func (s *Store) saveUnlocked(d model.StoreData) error {
@@ -108,25 +115,40 @@ func (s *Store) saveUnlocked(d model.StoreData) error {
 	if err != nil {
 		return err
 	}
-	tmp := s.path + ".tmp"
-	if err := os.WriteFile(tmp, b, 0o600); err != nil {
+	tmp, err := os.CreateTemp(filepath.Dir(s.path), ".store-*")
+	if err != nil {
 		return err
 	}
-	return os.Rename(tmp, s.path)
+	defer os.Remove(tmp.Name())
+	if _, err = tmp.Write(b); err == nil {
+		err = tmp.Sync()
+	}
+	closeErr := tmp.Close()
+	if err != nil {
+		return err
+	}
+	if closeErr != nil {
+		return closeErr
+	}
+	return os.Rename(tmp.Name(), s.path)
 }
 
 // Load returns a snapshot of the stored data.
 func (s *Store) Load() model.StoreData {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	return s.loadUnlocked()
+	d, _ := s.loadUnlocked()
+	return d
 }
 
 // Update atomically loads, mutates, validates, and persists the store.
 func (s *Store) Update(fn func(d *model.StoreData) error) (model.StoreData, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	d := s.loadUnlocked()
+	d, err := s.loadUnlocked()
+	if err != nil {
+		return d, err
+	}
 	if fn != nil {
 		if err := fn(&d); err != nil {
 			return d, err
@@ -135,7 +157,7 @@ func (s *Store) Update(fn func(d *model.StoreData) error) (model.StoreData, erro
 	if err := s.saveUnlocked(d); err != nil {
 		return d, err
 	}
-	return s.loadUnlocked(), nil
+	return s.loadUnlocked()
 }
 
 // ReplaceGroup atomically replaces a subscription group's profiles and clears its stale results.

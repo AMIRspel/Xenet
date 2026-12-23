@@ -27,24 +27,18 @@ type UpdateResult struct {
 	Error           string `json:"error"`
 }
 
-// CheckForUpdates queries GitHub Releases API (via proxy if connected, fallback direct).
+// Keep the selected route even when the proxy fails.
 func CheckForUpdates(ctx context.Context, currentVersion string, proxyPort int) UpdateResult {
-	if proxyPort > 0 {
-		res := fetchLatestRelease(ctx, currentVersion, proxyPort)
-		if res.OK {
-			return res
-		}
+	if proxyPort < 0 || proxyPort > 65535 {
+		return UpdateResult{CurrentVersion: currentVersion, ReleaseURL: LatestReleaseURL, Error: "BAD_PORT"}
 	}
-	return fetchLatestRelease(ctx, currentVersion, 0)
-}
-
-func fetchLatestRelease(ctx context.Context, currentVersion string, proxyPort int) UpdateResult {
 	tr := &http.Transport{Proxy: http.ProxyFromEnvironment}
+	defer tr.CloseIdleConnections()
 	if proxyPort > 0 {
 		pu, _ := url.Parse(fmt.Sprintf("http://127.0.0.1:%d", proxyPort))
 		tr.Proxy = http.ProxyURL(pu)
 	}
-	client := &http.Client{Transport: tr, Timeout: 12 * time.Second}
+	client := &http.Client{Transport: tr, Timeout: 12 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, LatestReleaseAPI, nil)
 	if err != nil {
 		return UpdateResult{CurrentVersion: currentVersion, ReleaseURL: LatestReleaseURL, Error: "BAD_URL"}
@@ -66,21 +60,16 @@ func fetchLatestRelease(ctx context.Context, currentVersion string, proxyPort in
 	}
 	var payload struct {
 		TagName string `json:"tag_name"`
-		HTMLURL string `json:"html_url"`
 	}
 	if err := json.Unmarshal(b, &payload); err != nil || strings.TrimSpace(payload.TagName) == "" {
 		return UpdateResult{CurrentVersion: currentVersion, ReleaseURL: LatestReleaseURL, Error: "BAD_RESPONSE"}
-	}
-	relURL := strings.TrimSpace(payload.HTMLURL)
-	if relURL == "" {
-		relURL = LatestReleaseURL
 	}
 	return UpdateResult{
 		OK:              true,
 		UpdateAvailable: IsNewerVersion(payload.TagName, currentVersion),
 		CurrentVersion:  currentVersion,
 		LatestVersion:   strings.TrimSpace(payload.TagName),
-		ReleaseURL:      relURL,
+		ReleaseURL:      LatestReleaseURL,
 	}
 }
 
