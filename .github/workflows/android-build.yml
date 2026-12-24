@@ -104,22 +104,25 @@ jobs:
         with:
           name: Xenet ${{ github.ref_name }}
           body: |
-            ## Xenet ${{ github.ref_name }}
+            ### Smart Connect learns which servers work best on each network
 
-            ### انتخاب هوشمند در اندروید، ویندوز و لینوکس
-            - دکمهٔ صاعقه حالا سابقهٔ هفت روز اخیر را همراه با تست زنده بررسی می‌کند. نتیجه‌های تازه‌تر وزن بیشتری دارند.
-            - انتخاب بر اساس شبکه به‌طور پیش‌فرض فعال است. اگر سیستم شناسهٔ دقیق ندهد، از نوع اتصال یا رابط شبکه استفاده می‌شود.
-            - با سابقهٔ کافی، ابتدا سه گزینه بررسی می‌شوند. اگر کیفیت کافی نباشد، تست به سایر سرورهای گروه گسترش می‌یابد.
-            - در Smart Connection می‌توانید یادگیری یا رتبه‌بندی جداگانه را خاموش و تاریخچهٔ محلی را پاک کنید. در اندروید این بخش در Connection Settings است.
+            Tap the lightning bolt to choose a server. Xenet combines live tests with up to seven days of connection history on your device. Recent results carry more weight.
 
-            ### Smart Connection
-            - Smart Connect now combines live checks with up to seven days of local connection history, weighted toward recent results.
-            - Rank by network when possible. Network type or adapter is used if a precise identifier is unavailable.
-            - Test three candidates first when enough history exists, then expand the test if necessary.
-            - Control learning, network separation and history deletion in Settings. Existing profiles are preserved.
+            Once two servers have a good recent track record, Xenet tests them first, along with one new or less recently tested server. If none performs well, it checks the rest of the group.
 
-            Use Settings → Check for Updates, or install the universal APK, full Windows ZIP, Linux DEB or portable tar.gz. Quit the desktop client before manually replacing files.
-            Verify downloads using SHA256SUMS.txt for Android and DESKTOP-SHA256SUMS.txt for desktop.
+            Xenet ranks servers separately for each network by default. If your device can’t identify a network, Xenet uses the connection type or network adapter. Some networks may then share a ranking.
+
+            To turn off learning, use one ranking across networks or clear your history, open **Smart Connection** in Settings. On Android, you’ll find it under **Connection Settings**. Clearing history keeps your profiles and subscriptions.
+
+            ### Installation
+
+            Use **Settings → Check for Updates** or download the package for your device below.
+
+            - **Android** — Choose the universal APK if you’re unsure which build to use.
+            - **Windows** — Quit Xenet, extract the entire ZIP into a new folder and run `Xenet.exe`.
+            - **Linux** — Quit Xenet, then install the DEB or extract the portable `.tar.gz` archive.
+
+            To verify your download, use `SHA256SUMS.txt` for Android or `DESKTOP-SHA256SUMS.txt` for Windows and Linux.
           files: |
             dist/Xenet-*.apk
             dist/SHA256SUMS.txt
