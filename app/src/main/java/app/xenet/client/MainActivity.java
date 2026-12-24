@@ -5,13 +5,13 @@ public final class MainActivity extends Activity {
  private final ExecutorService io=Executors.newSingleThreadExecutor();private final Handler main=new Handler(Looper.getMainLooper());
  private final Map<String,Typeface> fonts=new HashMap<>();private final Set<String> collapsed=new HashSet<>();private final Map<String,JSONObject> results=new HashMap<>();private final List<Row> rows=new ArrayList<>();private List<Profile> profiles=new ArrayList<>();private JSONObject data;
  private int scrollState;private boolean pendingRebuild;private LinearLayout root;private InlineNotice homeNotice,sheetNotice;private Dialog currentSheet;private ScrollView sheetScroll;private ListView list;private TextView status,helper,activeLabel;private Power power;private Adapter adapter;private View sectionBlock;private int ink,paper,card,muted,line;private boolean dark,bound,working;private String state="idle",kind="",lastError="",pendingProfile="",pendingSmartScope="",pendingApplyProfile="",updating="",activeName="";private int done,total,subscriptionProxyPort;private Messenger remote;private Runnable afterPermission;
- private final Messenger receiver=new Messenger(new Handler(Looper.getMainLooper(),m->{if(m.what==EngineService.STATE){Bundle b=m.getData();state=b.getString("state","idle");activeName=b.getString("activeProfileName","");String activeId=b.getString("activeProfileId","");if(data!=null&&!activeId.isEmpty()&&EngineService.VPN.equals(b.getString("kind",""))){try{data.put("selected",activeId);}catch(Exception ignored){}}String next=b.getString("kind","");if(!next.isEmpty())kind=next;done=b.getInt("done");total=b.getInt("total");subscriptionProxyPort=b.getInt("subscriptionProxyPort");String e=b.getString("error","");lastError=e.equals("CANCELLED")||e.equals("BUSY")||EngineService.DIAG.equals(kind)?"":e;try{JSONArray a=new JSONArray(b.getString("results","[]"));for(int i=0;i<a.length();i++){JSONObject r=a.getJSONObject(i);results.put(r.getString("id"),r);}}catch(Exception ignored){}if(state.equals("idle")&&!pendingApplyProfile.isEmpty()){String reconnectId=pendingApplyProfile;pendingApplyProfile="";command(EngineService.VPN,reconnectId,"");}rebuild(true);updateStatus();}return true;}));
+ private final Messenger receiver=new Messenger(new Handler(Looper.getMainLooper(),m->{if(m.what==EngineService.STATE){Bundle b=m.getData();state=b.getString("state","idle");activeName=b.getString("activeProfileName","");String activeId=b.getString("activeProfileId","");if(data!=null&&!activeId.isEmpty()&&EngineService.VPN.equals(b.getString("kind",""))){try{data.put("selected",activeId);}catch(Exception ignored){}}String next=b.getString("kind","");if(!next.isEmpty())kind=next;done=b.getInt("done");total=b.getInt("total");subscriptionProxyPort=b.getInt("subscriptionProxyPort");checkEntryUpdate();String e=b.getString("error","");lastError=e.equals("CANCELLED")||e.equals("BUSY")||EngineService.DIAG.equals(kind)?"":e;try{JSONArray a=new JSONArray(b.getString("results","[]"));for(int i=0;i<a.length();i++){JSONObject r=a.getJSONObject(i);results.put(r.getString("id"),r);}}catch(Exception ignored){}if(state.equals("idle")&&!pendingApplyProfile.isEmpty()){String reconnectId=pendingApplyProfile;pendingApplyProfile="";command(EngineService.VPN,reconnectId,"");}rebuild(true);updateStatus();}return true;}));
  private final SubscriptionJob.Listener subscriptionListener=this::subscriptionChanged;
  private final ServiceConnection connection=new ServiceConnection(){public void onServiceConnected(ComponentName n,IBinder b){remote=new Messenger(b);try{Message m=Message.obtain(null,EngineService.REGISTER);m.replyTo=receiver;remote.send(m);}catch(Exception ignored){}}public void onServiceDisconnected(ComponentName n){remote=null;state="idle";lastError="ENGINE_RESET";updateStatus();}};
  @Override public void onCreate(Bundle saved){super.onCreate(saved);dark=getSharedPreferences("xenet-ui",0).getBoolean("dark",false);collapsed.addAll(getPreferences(0).getStringSet("collapsed",new HashSet<>()));if(saved!=null)pendingProfile=saved.getString("profile","");layout();load();}
- @Override protected void onStart(){super.onStart();SubscriptionJob.attach(subscriptionListener);if(power!=null)power.setActive(true);bound=bindService(new Intent(this,EngineService.class).setAction(EngineService.CONTROL),connection,BIND_AUTO_CREATE);}
+ @Override protected void onStart(){super.onStart();checkOnEntry=true;SubscriptionJob.attach(subscriptionListener);if(power!=null)power.setActive(true);bound=bindService(new Intent(this,EngineService.class).setAction(EngineService.CONTROL),connection,BIND_AUTO_CREATE);}
  @Override protected void onResume(){super.onResume();checkAutoUpdateSubscriptions();}
- @Override protected void onStop(){SubscriptionJob.detach(subscriptionListener);if(power!=null)power.setActive(false);if(bound){try{if(remote!=null){Message unregister=Message.obtain(null,EngineService.UNREGISTER);unregister.replyTo=receiver;remote.send(unregister);}unbindService(connection);}catch(Exception ignored){}bound=false;}super.onStop();}
+ @Override protected void onStop(){checkOnEntry=false;SubscriptionJob.detach(subscriptionListener);if(power!=null)power.setActive(false);if(bound){try{if(remote!=null){Message unregister=Message.obtain(null,EngineService.UNREGISTER);unregister.replyTo=receiver;remote.send(unregister);}unbindService(connection);}catch(Exception ignored){}bound=false;}super.onStop();}
  @Override protected void onDestroy(){if(currentSheet!=null&&currentSheet.isShowing())try{currentSheet.dismiss();}catch(Exception ignored){}io.shutdown();super.onDestroy();}
  @Override protected void onSaveInstanceState(Bundle b){b.putString("profile",pendingProfile);super.onSaveInstanceState(b);}
  private boolean busy(){return !state.equals("idle");}private int dp(int x){return (int)(x*getResources().getDisplayMetrics().density+.5f);}private void notice(String s){if(isDestroyed()||s==null||s.isEmpty())return;if(sheetNotice!=null&&currentSheet!=null&&currentSheet.isShowing()){sheetNotice.showMessage(s);ScrollView shown=sheetScroll;if(shown!=null)shown.post(()->shown.smoothScrollTo(0,0));}else if(homeNotice!=null)homeNotice.showMessage(s);}
@@ -32,7 +32,18 @@ public final class MainActivity extends Activity {
   if(Build.VERSION.SDK_INT>=30)getWindow().setDecorFitsSystemWindows(false);else getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_LAYOUT_STABLE|View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN);
   screenFrame.setOnApplyWindowInsetsListener((v,i)->{v.setPadding(i.getSystemWindowInsetLeft(),i.getSystemWindowInsetTop(),i.getSystemWindowInsetRight(),i.getSystemWindowInsetBottom());return i;});screenFrame.requestApplyInsets();getWindow().setStatusBarColor(Build.VERSION.SDK_INT<23?Color.BLACK:paper);getWindow().setNavigationBarColor(Build.VERSION.SDK_INT<26?Color.BLACK:paper);if(Build.VERSION.SDK_INT>=23)getWindow().getDecorView().setSystemUiVisibility((getWindow().getDecorView().getSystemUiVisibility()&~View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR)|(dark?0:View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR));
   if(Build.VERSION.SDK_INT>=26){int flags=getWindow().getDecorView().getSystemUiVisibility();getWindow().getDecorView().setSystemUiVisibility(dark?flags&~View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR:flags|View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR);}
-  LinearLayout header=row();header.setPadding(dp(20),0,dp(20),0);TextView wordmark=text("Xenet",30,true,ink);Typeface wm=fonts.get("fonts/Manrope-800.ttf");if(wm==null){wm=Typeface.createFromAsset(getAssets(),"fonts/Manrope-800.ttf");fonts.put("fonts/Manrope-800.ttf",wm);}wordmark.setTypeface(wm);wordmark.setLetterSpacing(-.045f);add(header,wordmark,0,-2,1);add(header,action(R.drawable.ic_settings,"Settings",this::settings),44,44,0);add(root,header,-1,76,0);
+  LinearLayout header=row();header.setPadding(dp(20),0,dp(20),0);TextView wordmark=text("Xenet",30,true,ink);Typeface wm=fonts.get("fonts/Manrope-800.ttf");if(wm==null){wm=Typeface.createFromAsset(getAssets(),"fonts/Manrope-800.ttf");fonts.put("fonts/Manrope-800.ttf",wm);}wordmark.setTypeface(wm);wordmark.setLetterSpacing(-.045f);add(header,wordmark,0,-2,1);
+  updateBadge=text("↑ Update",12,true,dark?0xff73efb0:0xff13774a);
+  updateBadge.setGravity(Gravity.CENTER);
+  updateBadge.setBackground(shape(dark?0xff162920:0xffe8f6ee,16));
+  updateBadge.setPadding(dp(10),0,dp(10),0);
+  tap(updateBadge,16,this::updateGuide);
+  FrameLayout badgeBox=new FrameLayout(this);
+  badgeBox.addView(updateBadge,new FrameLayout.LayoutParams(-2,dp(32),Gravity.CENTER));
+  badgeBox.setPadding(0,0,dp(10),0);
+  add(header,badgeBox,-2,44,0);
+  showUpdateBadge(availableVersion);
+  add(header,action(R.drawable.ic_settings,"Settings",this::settings),44,44,0);add(root,header,-1,76,0);
   list=new ListView(this);list.setDivider(null);list.setSelector(android.R.color.transparent);list.setVerticalScrollBarEnabled(false);list.setHorizontalScrollBarEnabled(false);list.setOverScrollMode(View.OVER_SCROLL_NEVER);list.setPadding(dp(20),0,dp(20),dp(18));list.setClipToPadding(false);list.setOnScrollListener(new AbsListView.OnScrollListener(){public void onScrollStateChanged(AbsListView v,int s){scrollState=s;if(power!=null)power.setScrolling(s!=SCROLL_STATE_IDLE);if(s==SCROLL_STATE_IDLE&&pendingRebuild){pendingRebuild=false;rebuild(true);}}public void onScroll(AbsListView v,int first,int visible,int total){}});LinearLayout hero=col();FrameLayout f=new FrameLayout(this);power=new Power();f.addView(power,new FrameLayout.LayoutParams(dp(256),dp(256),Gravity.CENTER));add(hero,f,-1,270,0);status=text("",23,true,ink);status.setGravity(Gravity.CENTER);status.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);add(hero,status,-1,-2,0);helper=text("",14,false,muted);helper.setGravity(Gravity.CENTER);helper.setMaxLines(3);add(hero,helper,-1,-2,0);activeLabel=text("",15,true,ink);activeLabel.setGravity(Gravity.CENTER);activeLabel.setPadding(dp(8),dp(10),dp(8),0);activeLabel.setMaxLines(3);add(hero,activeLabel,-1,-2,0);gap(hero,26);sectionBlock=text("Your servers",16,true,ink);add(hero,sectionBlock,-1,-2,0);gap(hero,10);list.addHeaderView(hero,null,false);adapter=new Adapter();list.setAdapter(adapter);add(root,list,-1,0,1);
   LinearLayout dock=col();dock.setPadding(dp(20),dp(10),dp(20),dp(8));add(dock,button("Add Config",R.drawable.ic_server,true,this::addMenu),-1,56,0);gap(dock,8);LinearLayout contacts=row();String[] urls={"https://t.me/XenetVPN","https://t.me/XenetBot","https://t.me/XenetSup","https://github.com/AMIRspel/Xenet"},labels={"Channel","Bot","Support","GitHub"};int[] icons={R.drawable.ic_channel,R.drawable.ic_bot,R.drawable.ic_support,R.drawable.ic_github};for(int j=0;j<4;j++){final String targetUrl=urls[j];LinearLayout cell=row();cell.setGravity(Gravity.CENTER);cell.setContentDescription(labels[j]);add(cell,icon(icons[j],muted),16,16,0);add(cell,new View(this),4,1,0);TextView label=text(labels[j],12.5f,true,muted);label.setGravity(Gravity.CENTER);label.setMaxLines(1);add(cell,label,-2,-2,0);tap(cell,12,()->openUrl(targetUrl));add(contacts,cell,0,44,1);}add(dock,contacts,-1,44,0);add(root,dock,-1,-2,0);homeNotice=new InlineNotice(this,ink,card,line,face(false),true);screenFrame.addView(homeNotice,new FrameLayout.LayoutParams(-1,-2,Gravity.TOP|Gravity.CENTER_HORIZONTAL));rebuild(false);updateStatus();if(SubscriptionJob.running())subscriptionBanner(SubscriptionFeedback.running());
  }
@@ -419,8 +430,52 @@ public final class MainActivity extends Activity {
  private void beginTest(String type,String scope){if(!canEdit())return;int n=0;for(Profile p:profiles)if(inScope(p,scope))n++;if(n==0){notice("Add a server first.");return;}Runnable run=()->{for(Profile p:profiles)if(inScope(p,scope)){collapsed.remove(p.group.isEmpty()?"manual":p.group);results.remove(p.id);}rebuild(true);permission(()->command(type,"",scope));};if(type.equals(EngineService.REAL))confirm("Start Real Test?","Tests all "+n+" servers in this group, one at a time. Each server runs a real proxy ping followed by up to 2 MiB (or 4 seconds) of download sampling. Results are saved until you re-test or update the subscription. Disconnect other VPNs first. Tap the main button to stop.","Start test",run);else run.run();}
  private boolean inScope(Profile p,String scope){return scope.isEmpty()||p.group.equals(scope)||(scope.equals("manual")&&p.group.isEmpty());}
  private String appVersion(){try{return getPackageManager().getPackageInfo(getPackageName(),0).versionName;}catch(Exception e){return "unknown";}}
- private void settings(){sheet("Settings",(b,d)->{add(b,text("APPEARANCE",12,true,muted),-1,-2,0);gap(b,10);LinearLayout choices=row();add(choices,button("Light",R.drawable.ic_sun,!dark,()->setTheme(false,d)),0,-2,1);add(choices,new View(this),10,1,0);add(choices,button("Dark",R.drawable.ic_moon,dark,()->setTheme(true,d)),0,-2,1);add(b,choices,-1,-2,0);gap(b,20);add(b,text("TOOLS & CONNECTION",12,true,muted),-1,-2,0);gap(b,10);add(b,settingsCard(R.drawable.ic_speed,"Internet & VPN Speed Test","Cloudflare ping, jitter, download & upload",null,false,()->{d.dismiss();openDiagnostics();}),-1,-2,0);gap(b,10);add(b,settingsCard(R.drawable.ic_grid,"App Routing","Choose which apps use or bypass VPN",null,false,()->{d.dismiss();startActivityForResult(new Intent(this,AppRoutingActivity.class),12);}),-1,-2,0);gap(b,10);add(b,settingsCard(R.drawable.ic_sliders,"Connection Settings","Routing, DNS, MTU, Mux, Fragment & Auto-Update",null,false,()->{d.dismiss();connectionSettings();}),-1,-2,0);gap(b,10);add(b,settingsCard(R.drawable.ic_refresh,"Check for Updates","Current version: v"+appVersion(),"CHECK",false,()->{d.dismiss();checkForUpdates();}),-1,-2,0);gap(b,16);add(b,text("Xenet v"+appVersion(),13,false,muted),-1,-2,0);});}
+ private TextView updateBadge;
+ private String availableVersion="";
+ private boolean checkOnEntry;
+ private long nextUpdateCheck;
+ private int updateRequest;
+ private void showUpdateBadge(String version){
+  availableVersion=version;
+  updateBadge.setVisibility(version.isEmpty()?View.GONE:View.VISIBLE);
+  updateBadge.setContentDescription("Xenet "+version+" available. Show update instructions.");
+ }
+ private void checkEntryUpdate(){
+  if(!checkOnEntry||(!"idle".equals(state)&&!"connected".equals(state)))return;
+  if("connected".equals(state)&&subscriptionProxyPort<=0)return;
+  checkOnEntry=false;
+  if(SystemClock.elapsedRealtime()<nextUpdateCheck)return;
+  nextUpdateCheck=SystemClock.elapsedRealtime()+60000L;
+  final int request=++updateRequest;
+  final int proxy="connected".equals(state)?subscriptionProxyPort:0;
+  final String current=appVersion();
+  new Thread(()->{
+   UpdateChecker.Result result=UpdateChecker.check(current,proxy);
+   main.post(()->{
+    if(!isDestroyed()&&request==updateRequest&&result.ok){
+     nextUpdateCheck=SystemClock.elapsedRealtime()+900000L;
+     showUpdateBadge(result.updateAvailable?result.latestVersion:"");
+    }
+   });
+  },"Xenet-release-check").start();
+ }
+ private void updateGuide(){
+  confirm("Update available","Xenet "+availableVersion+" is ready. Open Settings and choose Check for Updates. Review the changes, tap Download update, then Install update.","Open Settings",()->settings(true));
+ }
+ private void settings(){settings(false);}
+ private void settings(boolean guide){sheet("Settings",(b,d)->{add(b,text("APPEARANCE",12,true,muted),-1,-2,0);gap(b,10);LinearLayout choices=row();add(choices,button("Light",R.drawable.ic_sun,!dark,()->setTheme(false,d)),0,-2,1);add(choices,new View(this),10,1,0);add(choices,button("Dark",R.drawable.ic_moon,dark,()->setTheme(true,d)),0,-2,1);add(b,choices,-1,-2,0);gap(b,20);add(b,text("TOOLS & CONNECTION",12,true,muted),-1,-2,0);gap(b,10);add(b,settingsCard(R.drawable.ic_speed,"Internet & VPN Speed Test","Cloudflare ping, jitter, download & upload",null,false,()->{d.dismiss();openDiagnostics();}),-1,-2,0);gap(b,10);add(b,settingsCard(R.drawable.ic_grid,"App Routing","Choose which apps use or bypass VPN",null,false,()->{d.dismiss();startActivityForResult(new Intent(this,AppRoutingActivity.class),12);}),-1,-2,0);gap(b,10);add(b,settingsCard(R.drawable.ic_sliders,"Connection Settings","Routing, DNS, MTU, Mux, Fragment & Auto-Update",null,false,()->{d.dismiss();connectionSettings();}),-1,-2,0);gap(b,10);
+  boolean available=!availableVersion.isEmpty();
+  View updateCard=settingsCard(R.drawable.ic_refresh,"Check for Updates",available?availableVersion+" available":"Current version: v"+appVersion(),available?"NEW":"CHECK",available,()->{d.dismiss();checkForUpdates();});
+  add(b,updateCard,-1,-2,0);
+  if(guide)updateCard.post(()->{
+   if(d.isShowing()&&currentSheet==d&&sheetScroll!=null){
+    updateCard.setFocusableInTouchMode(true);updateCard.requestFocus();
+    sheetScroll.smoothScrollTo(0,updateCard.getTop());
+   }
+  });
+  gap(b,16);add(b,text("Xenet v"+appVersion(),13,false,muted),-1,-2,0);});}
  private void checkForUpdates(){
+  checkOnEntry=false;updateRequest++;
   notice("Checking GitHub for updates…");
   final String cur=appVersion();
   final int proxy=state.equals("connected")?subscriptionProxyPort:0;
@@ -433,6 +488,8 @@ public final class MainActivity extends Activity {
      notice("Could not check for updates ("+res.error+").");
      return;
     }
+    nextUpdateCheck=SystemClock.elapsedRealtime()+900000L;
+    showUpdateBadge(res.updateAvailable?res.latestVersion:"");
     if(!res.updateAvailable){
      notice("Xenet v"+cur+" is already up to date.");
      return;

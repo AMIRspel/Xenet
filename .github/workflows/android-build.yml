@@ -107,21 +107,17 @@ jobs:
             ## Xenet ${{ github.ref_name }}
 
             ### تغییرات اندروید، ویندوز و لینوکس
-            - انتخاب هوشمند سرور با دکمهٔ صاعقه، بر اساس پینگ، سرعت، نوسان و درصد درخواست‌های بی‌پاسخ DNS در تونل
-            - تنظیم خودکار MTU بر اساس رابط شبکه هنگام اتصال با امکان انتخاب دستی در تنظیمات اتصال. در دسکتاپ مخصوص حالت TUN است.
-            - بهبود DNS روی SSH و پشتیبانی از BadVPN UDPGW برای سرورهای سازگار. پورت را از ارائه‌دهنده بگیرید.
-            - بهبود انتقال UDP روی پورت ۴۴۳ در VLESS Vision و مدیریت قطع اتصال SSH
-            - مشاهدهٔ تغییرات، دانلود و شروع نصب نسخه‌های بعدی از تنظیمات برنامه با بررسی صحت فایل
+            - هنگام ورود به برنامه، وجود نسخهٔ جدید در پس‌زمینه بررسی می‌شود.
+            - اگر نسخهٔ تازه‌ای موجود باشد، نشان سبز ↑ Update در بالای صفحه ظاهر می‌شود.
+            - با لمس نشان و انتخاب Open Settings، گزینهٔ Check for Updates در تنظیمات برجسته می‌شود. دانلود و نصب به انتخاب شماست.
 
-            برای نصب این نسخه از نسخه‌های قدیمی، فایل مناسب را در پایین همین صفحه بگیرید. در اندروید در صورت تردید فایل universal.apk را انتخاب کنید. پیش از نصب روی کامپیوتر، اتصال را قطع کنید و برنامه را ببندید.
+            برای دریافت این نسخه از ۱٫۵٫۰، در تنظیمات Check for Updates را بزنید. نشان خودکار از نسخهٔ ۱٫۵٫۱ برای انتشارهای بعدی نمایش داده می‌شود.
 
             ### Changes
-            - Smart Connect weighs latency, throughput, DNS response jitter and unanswered probes.
-            - Automatic MTU estimates a tunnel size from the network interface. Manual MTU remains available.
-            - SSH DNS over TCP, optional server-side BadVPN UDPGW and VLESS Vision UDP/443 support.
-            - Check release notes, download verified packages and start future updates from Settings.
+            - Xenet checks for updates quietly when you open the app. A small green Update badge appears only when a newer release is available.
+            - Select the badge and choose Open Settings to find Check for Updates. Downloads and installation remain manual.
 
-            Android users on official v1.3 or later can update in place. Back up profiles before reinstalling v1.1 or v1.2. Quit Xenet before extracting the full Windows ZIP or Linux tar.gz, or installing the DEB.
+            From 1.5.0, use Settings → Check for Updates to get this release. For manual installation, choose the universal APK, the full Windows ZIP, or the Linux DEB or tar.gz. Quit the desktop client before replacing files.
             Verify downloads using SHA256SUMS.txt for Android and DESKTOP-SHA256SUMS.txt for desktop.
           files: |
             dist/Xenet-*.apk

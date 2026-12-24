@@ -878,13 +878,55 @@
     updateStatus.textContent = n === 100 ? 'Verifying download…' : 'Downloading • ' + n + '%';
   });
 
+  const hint = $('update-hint');
+  let nextCheck = 0, pendingCheck, initialized = false;
+  function checkRelease() {
+    if (!pendingCheck) {
+      pendingCheck = api().CheckForUpdates().then(res => {
+        if (res.ok) {
+          nextCheck = Date.now() + 15 * 60 * 1000;
+          hint.hidden = !res.updateAvailable;
+          $('btn-check-update').classList.toggle('on', res.updateAvailable);
+          if (res.updateAvailable) {
+            hint.title = 'Xenet ' + res.latestVersion + ' available. Show update instructions.';
+            hint.setAttribute('aria-label', hint.title);
+            $('badge-update').textContent = 'NEW';
+            $('sub-update-status').textContent = res.latestVersion + ' available';
+          } else {
+            $('badge-update').textContent = 'LATEST';
+            $('sub-update-status').textContent = 'Up to date (v' + res.currentVersion + ')';
+          }
+        }
+        return res;
+      }).finally(() => { pendingCheck = null; });
+    }
+    return pendingCheck;
+  }
+
+  function checkOnEntry() {
+    if (!initialized || ready || updating || pendingCheck || Date.now() < nextCheck) return;
+    nextCheck = Date.now() + 60000;
+    checkRelease().catch(() => {}); // Stay quiet if the startup check fails.
+  }
+  window.addEventListener('focus', checkOnEntry);
+  hint.addEventListener('click', () => {
+    openConfirm('Update available',
+      'Open Settings and choose Check for Updates. Review the changes, download the update, then confirm installation.',
+      'Open Settings', () => {
+        $('dlg-settings').showModal();
+        const card = $('btn-check-update');
+        card.focus();
+        card.scrollIntoView({block: 'center'});
+      });
+  });
+
   $('btn-check-update').addEventListener('click', async () => {
     if (updating) { $('dlg-settings').close(); $('dlg-update').showModal(); return; }
     $('btn-check-update').disabled = true;
     $('badge-update').textContent = '…';
     $('sub-update-status').textContent = 'Checking GitHub Releases…';
     try {
-      const res = await api().CheckForUpdates();
+      const res = await checkRelease();
       if (!res.ok) {
         $('badge-update').textContent = 'RETRY';
         $('sub-update-status').textContent = `Check failed (${res.error || 'NETWORK'})`;
@@ -989,6 +1031,8 @@
     }
     snap = await api().GetSnapshot();
     render();
+    initialized = true;
+    checkOnEntry();
 
     if (!tunPrompted && snap.tun && !snap.tun.ready && snap.tun.canRequest) {
       tunPrompted = true;
