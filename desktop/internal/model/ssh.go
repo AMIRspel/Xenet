@@ -23,6 +23,14 @@ func SSHOutbounds(in SSHInput, previous string) (string, error) {
 	if in.Password == "" && key == "" {
 		return "", errors.New("BAD_SSH_AUTH")
 	}
+	if in.UDPGWPort < 0 || in.UDPGWPort > 65535 {
+		return "", errors.New("BAD_PORT")
+	}
+	if in.UDPGWPort == 0 {
+		delete(settings, "udpgwPort")
+	} else {
+		settings["udpgwPort"] = in.UDPGWPort
+	}
 	settings["address"] = in.Host
 	settings["port"] = in.Port
 	settings["user"] = in.User

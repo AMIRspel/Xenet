@@ -1,7 +1,7 @@
 (() => {
   const REPO = 'AMIRspel/Xenet';
-  const FALLBACK_TAG = 'v1.4.5';
-  const FALLBACK_VER = '1.4.5';
+  const FALLBACK_TAG = 'v1.5.0';
+  const FALLBACK_VER = '1.5.0';
 
   const T = {
     fa: {
@@ -46,7 +46,7 @@
       tab_windows: 'Windows',
       tab_linux: 'Linux',
       hl_1: 'Full support for all V2Ray & SSH configs',
-      hl_2: 'Smartly finds the fastest config for your internet',
+      hl_2: 'Chooses a server by stability, latency and speed',
       hl_3: 'Ultra-lightweight client that boosts your connection',
       more_features: 'See more features...',
       ft_ch: 'Channel',

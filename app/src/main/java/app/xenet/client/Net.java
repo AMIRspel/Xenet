@@ -82,10 +82,11 @@ public final class Net {
  static HttpUrl subscriptionUrl(String url){HttpUrl u=HttpUrl.parse(url);if(u==null||!(u.scheme().equals("http")||u.scheme().equals("https"))||!u.username().isEmpty()||!u.password().isEmpty())throw new IllegalArgumentException("BAD_URL");return u;}
  public static String error(Throwable e){if(e instanceof javax.net.ssl.SSLException)return "TLS";if(e instanceof SocketTimeoutException||e instanceof InterruptedIOException)return "TIMEOUT";if(e instanceof UnknownHostException)return "DNS";String m=e.getMessage();if(m!=null&&m.matches("[A-Z0-9_]{1,48}"))return m;return "NETWORK";}
  public static final class Result {
+  int jitter=-1,loss=-1;
   public final String id,kind,error;public final long ping,bytes,testedAt;public final double mbps;
   Result(String id,long ping,long bytes,double mbps,String error){this(id,"",ping,bytes,mbps,error,System.currentTimeMillis());}
   Result(String id,String kind,long ping,long bytes,double mbps,String error,long testedAt){this.id=id;this.kind=kind==null?"":kind;this.ping=ping;this.bytes=bytes;this.mbps=mbps;this.error=error==null?"":error;this.testedAt=testedAt;}
-  public JSONObject json()throws Exception{return Parser.obj("id",id,"kind",kind,"ping",ping,"mbps",mbps,"bytes",bytes,"error",error,"testedAt",testedAt);}
+  public JSONObject json()throws Exception{return Parser.obj("id",id,"kind",kind,"ping",ping,"mbps",mbps,"bytes",bytes,"error",error,"testedAt",testedAt,"jitter",jitter,"loss",loss);}
   public static Result from(JSONObject o){return new Result(o.optString("id"),o.optString("kind"),o.optLong("ping",-1),o.optLong("bytes",0),o.optDouble("mbps",-1),o.optString("error"),o.optLong("testedAt",0));}
  }
  public static double mbps(long bytes,long nanos){return bytes<16384||nanos<=0?-1:bytes*8000.0/nanos;}

@@ -1,0 +1,10 @@
+<resources>
+    <string name="update_verified">Verified • Installing will interrupt your VPN.</string>
+    <string name="update_failed">Download or verification failed. Try again with the official build.</string>
+    <string name="update_starting">Starting download…</string>
+    <string name="update_installer">Installer unavailable. Please try again.</string>
+    <string name="update_confirm">Confirm installation in Android.</string>
+    <string name="update_allow">Allow installs from Xenet, then tap Install again.</string>
+    <string name="update_checking">Verifying APK…</string>
+    <string name="update_percent">Downloading • %1$d%%</string>
+</resources>

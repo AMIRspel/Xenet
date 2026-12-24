@@ -112,11 +112,15 @@ func BuildForLocalSocks(sshSocksPort int, params BuildParams) (string, error) {
 		Protocol:  "socks",
 		Outbounds: string(outs),
 	}
-	return Build(local, params)
+	return buildRuntime(local, params, true)
 }
 
 // Build generates the full Xray-core JSON configuration string.
 func Build(p model.Profile, params BuildParams) (string, error) {
+	return buildRuntime(p, params, false)
+}
+
+func buildRuntime(p model.Profile, params BuildParams, ssh bool) (string, error) {
 	if params.HTTPPort < 1024 || params.HTTPPort > 65535 || params.SocksPort < 1024 || params.SocksPort > 65535 || params.HTTPPort == params.SocksPort {
 		return "", errors.New("BAD_PORT")
 	}
@@ -146,6 +150,11 @@ func Build(p model.Profile, params BuildParams) (string, error) {
 	outs = append(outs, map[string]any{"tag": "direct", "protocol": "freedom", "settings": map[string]any{"domainStrategy": "UseIPv4"}})
 
 	var rules []any
+	if ssh {
+		outs = append(outs, map[string]any{"tag": "ssh-dns", "protocol": "dns", "settings": map[string]any{}})
+		rules = append(rules, map[string]any{"type": "field", "inboundTag": []string{"ssh-resolver"}, "outboundTag": "proxy"},
+			map[string]any{"type": "field", "inboundTag": []string{"socks-local", "tun-in"}, "network": "udp", "port": "53", "outboundTag": "ssh-dns"})
+	}
 	if params.Options.BypassLan || params.EnableTUN {
 		rules = append(rules, map[string]any{
 			"type":        "field",
@@ -244,19 +253,21 @@ func Build(p model.Profile, params BuildParams) (string, error) {
 		fallbackDNS = "1.1.1.1"
 	}
 
+	dns := map[string]any{"queryStrategy": "UseIPv4", "servers": []string{primaryDNS, fallbackDNS}}
+	if ssh {
+		dns["tag"] = "ssh-resolver"
+		dns["servers"] = []string{"tcp://" + primaryDNS, "tcp://" + fallbackDNS}
+	}
 	cfg := map[string]any{
 		"log": map[string]any{"loglevel": "warning"},
-		"dns": map[string]any{
-			"queryStrategy": "UseIPv4",
-			"servers":       []string{primaryDNS, fallbackDNS},
-		},
+		"dns": dns,
 		"policy": map[string]any{
 			"levels": map[string]any{
 				"0": map[string]any{
-					"handshake":    5,
+					"handshake":    10,
 					"connIdle":     300,
-					"uplinkOnly":   1,
-					"downlinkOnly": 1,
+					"uplinkOnly":   10,
+					"downlinkOnly": 30,
 					"bufferSize":   32,
 				},
 			},
@@ -387,6 +398,13 @@ func applyOptions(outs *[]map[string]any, opts model.ConnectionOptions) {
 func normalizeOutbounds(outs []map[string]any, certSHA256 string) {
 	for i, ob := range outs {
 		proto, _ := ob["protocol"].(string)
+		if i == 0 && (proto == "vmess" || proto == "vless" || proto == "trojan") {
+			if mux, ok := ob["mux"].(map[string]any); ok && mux["enabled"] == true {
+				if _, explicit := mux["xudpProxyUDP443"]; !explicit {
+					mux["xudpProxyUDP443"] = "allow"
+				}
+			}
+		}
 		if set, ok := ob["settings"].(map[string]any); ok && (proto == "vless" || proto == "vmess") {
 			if vnext, ok := set["vnext"].([]any); ok {
 				for _, item := range vnext {
@@ -406,6 +424,9 @@ func normalizeOutbounds(outs []map[string]any, certSHA256 string) {
 						if proto == "vless" {
 							if enc, _ := u["encryption"].(string); strings.TrimSpace(enc) == "" {
 								u["encryption"] = "none"
+							}
+							if i == 0 && u["flow"] == "xtls-rprx-vision" {
+								u["flow"] = "xtls-rprx-vision-udp443"
 							}
 							if fl, ok := u["flow"].(string); ok && strings.TrimSpace(fl) == "" {
 								delete(u, "flow")

@@ -33,22 +33,22 @@
 
 <div dir="rtl">
 
-## دانلود مستقیم (`v1.4.5`)
+## دانلود مستقیم (`v1.5.0`)
 
 ### اندروید (۷.۰ به بالا)
 
 <p>
-  <a href="https://github.com/AMIRspel/Xenet/releases/download/v1.4.5/Xenet-1.4.5-universal.apk">
+  <a href="https://github.com/AMIRspel/Xenet/releases/download/v1.5.0/Xenet-1.5.0-universal.apk">
     <img src="https://img.shields.io/badge/%D8%AF%D8%A7%D9%86%D9%84%D9%88%D8%AF_APK-%D9%87%D9%85%D9%87_%DA%AF%D9%88%D8%B4%DB%8C%E2%80%8C%D9%87%D8%A7_(%D9%BE%DB%8C%D8%B4%D9%86%D9%87%D8%A7%D8%AF%DB%8C)-181c22?style=for-the-badge&logo=android&logoColor=white" alt="دانلود نسخه اندروید" />
   </a>
 </p>
 
-- نسخه‌های دیگر: [ARM64 (۶۴ بیتی)](https://github.com/AMIRspel/Xenet/releases/download/v1.4.5/Xenet-1.4.5-arm64-v8a.apk) · [ARMv7 (۳۲ بیتی)](https://github.com/AMIRspel/Xenet/releases/download/v1.4.5/Xenet-1.4.5-armeabi-v7a.apk)
+- نسخه‌های دیگر: [ARM64 (۶۴ بیتی)](https://github.com/AMIRspel/Xenet/releases/download/v1.5.0/Xenet-1.5.0-arm64-v8a.apk) · [ARMv7 (۳۲ بیتی)](https://github.com/AMIRspel/Xenet/releases/download/v1.5.0/Xenet-1.5.0-armeabi-v7a.apk)
 
 ### ویندوز (۱۰ و ۱۱ · ۶۴ بیتی)
 
 <p>
-  <a href="https://github.com/AMIRspel/Xenet/releases/download/v1.4.5/Xenet-1.4.5-windows-amd64.zip">
+  <a href="https://github.com/AMIRspel/Xenet/releases/download/v1.5.0/Xenet-1.5.0-windows-amd64.zip">
     <img src="https://img.shields.io/badge/%D8%AF%D8%A7%D9%86%D9%84%D9%88%D8%AF_ZIP-%D9%88%DB%8C%D9%86%D8%AF%D9%88%D8%B2_64_%D8%A8%DB%8C%D8%AA%DB%8C-181c22?style=for-the-badge&logo=windows&logoColor=white" alt="دانلود نسخه ویندوز" />
   </a>
 </p>
@@ -56,30 +56,37 @@
 ### لینوکس (۶۴ بیتی)
 
 <p>
-  <a href="https://github.com/AMIRspel/Xenet/releases/download/v1.4.5/Xenet-1.4.5-linux-amd64.deb">
+  <a href="https://github.com/AMIRspel/Xenet/releases/download/v1.5.0/Xenet-1.5.0-linux-amd64.deb">
     <img src="https://img.shields.io/badge/%D8%AF%D8%A7%D9%86%D9%84%D9%88%D8%AF_.DEB-%D8%A7%D9%88%D8%A8%D9%88%D9%86%D8%AA%D9%88_%2F_%D8%AF%D8%A8%DB%8C%D8%A7%D9%86-181c22?style=for-the-badge&logo=ubuntu&logoColor=white" alt="دانلود پکیج لینوکس DEB" />
   </a>
   &nbsp;
-  <a href="https://github.com/AMIRspel/Xenet/releases/download/v1.4.5/Xenet-1.4.5-linux-amd64.tar.gz">
+  <a href="https://github.com/AMIRspel/Xenet/releases/download/v1.5.0/Xenet-1.5.0-linux-amd64.tar.gz">
     <img src="https://img.shields.io/badge/%D8%AF%D8%A7%D9%86%D9%84%D9%88%D8%AF_.TAR.GZ-%D9%86%D8%B3%D8%AE%D9%87_%D9%BE%D8%B1%D8%AA%D8%A7%D8%A8%D9%84-2b313a?style=for-the-badge&logo=linux&logoColor=white" alt="دانلود نسخه پرتابل لینوکس" />
   </a>
 </p>
 
-> بررسی اصالت فایل‌ها: [SHA256 اندروید](https://github.com/AMIRspel/Xenet/releases/download/v1.4.5/SHA256SUMS.txt) · [SHA256 دسکتاپ](https://github.com/AMIRspel/Xenet/releases/download/v1.4.5/DESKTOP-SHA256SUMS.txt) · [همه نسخه‌ها](https://github.com/AMIRspel/Xenet/releases)
+> بررسی اصالت فایل‌ها: [SHA256 اندروید](https://github.com/AMIRspel/Xenet/releases/download/v1.5.0/SHA256SUMS.txt) · [SHA256 دسکتاپ](https://github.com/AMIRspel/Xenet/releases/download/v1.5.0/DESKTOP-SHA256SUMS.txt) · [همه نسخه‌ها](https://github.com/AMIRspel/Xenet/releases)
 
 <details>
 <summary><b>راهنمای کوتاه نصب</b></summary>
 
-- **اندروید:** فایل `Xenet-1.4.5-universal.apk` را باز و نصب کنید. نسخه‌های رسمی از ۱٫۳ به بعد به‌صورت مستقیم به‌روز می‌شوند. در نسخه‌های ۱٫۱ و ۱٫۲ به دلیل تغییر امضا، پیش از نصب مجدد از کانفیگ‌ها پشتیبان بگیرید.
-- **ویندوز:** فایل `Xenet-1.4.5-windows-amd64.zip` را اکسترکت و `Xenet.exe` را اجرا کنید (هم **System Proxy** و هم **TUN Mode** دارد).
+- **اندروید:** فایل `Xenet-1.5.0-universal.apk` را باز و نصب کنید. نسخه‌های رسمی از ۱٫۳ به بعد به‌صورت مستقیم به‌روز می‌شوند. در نسخه‌های ۱٫۱ و ۱٫۲ به دلیل تغییر امضا، پیش از نصب مجدد از کانفیگ‌ها پشتیبان بگیرید.
+- **ویندوز:** فایل `Xenet-1.5.0-windows-amd64.zip` را اکسترکت و `Xenet.exe` را اجرا کنید (هم **System Proxy** و هم **TUN Mode** دارد).
 - **لینوکس:**
   ```bash
-  sudo apt install ./Xenet-1.4.5-linux-amd64.deb
+  sudo apt install ./Xenet-1.5.0-linux-amd64.deb
   ```
 
 </details>
 
 ---
+
+## تنظیمات اتصال و به‌روزرسانی
+
+- گزینهٔ Auto برای MTU در شروع اتصال بر اساس رابط شبکه اندازهٔ بسته را تخمین می‌زند. انتخاب دستی هم ممکن است. در دسکتاپ این گزینه فقط برای TUN کاربرد دارد.
+- انتخاب هوشمند حداکثر پنج درخواست DNS برای example.com از داخل تونل ارسال می‌کند. کش و روش انتقال DNS روی نتیجه اثر دارند. این آزمایش افت بسته‌های تماس را مستقیماً نمی‌سنجد.
+- برای تماس روی SSH پورت BadVPN UDPGW را از سرویس‌دهنده بگیرید. در دسکتاپ برای برنامه‌هایی که از پروکسی سیستم استفاده نمی‌کنند حالت TUN را انتخاب کنید.
+- از نسخهٔ ۱٫۵٫۰ برای دریافت نسخه‌های بعدی از Check for Updates در تنظیمات استفاده کنید. اندروید تأیید نصب می‌خواهد. نسخه‌های قابل حمل به پوشهٔ قابل نوشتن و نام اصلی فایل اجرایی نیاز دارند. بستهٔ دبیان در نصب‌کنندهٔ سیستم باز می‌شود.
 
 ## قابلیت‌ها
 
@@ -91,7 +98,7 @@
     </td>
     <td width="50%">
       <b>پیدا کردن بهترین کانفیگ</b><br/>
-      با تست واقعی پینگ و سرعت، سریع‌ترین سرور مناسب اینترنت شما را خودکار انتخاب و وصل می‌کند.
+      با دکمهٔ صاعقه، پینگ، سرعت، نوسان و تعداد درخواست‌های بی‌پاسخ DNS را برای انتخاب سرور می‌سنجد.
     </td>
   </tr>
   <tr>

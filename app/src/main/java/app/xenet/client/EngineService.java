@@ -37,7 +37,7 @@ public final class EngineService extends VpnService {
     if(hasVpn())throw new IOException("OTHER_VPN");if(target.isEmpty())throw new IOException("NO_PROFILE");
     runRealTestAll(job,target,store);
     job.check();
-    Profile best=pickBestByRealSpeed(target);
+    Profile best=pickBestByQuality(target);
     if(best==null)throw new IOException("NO_WORKING_SERVER");
     final String bestId=best.id;
     try{store.transaction(d->d.put("selected",bestId));}catch(Exception ignored){}
@@ -74,7 +74,8 @@ public final class EngineService extends VpnService {
   List<Net.Result> pendingSave=new ArrayList<>();
   try{
    for(Profile p:target){job.check();if(hasVpn())throw new IOException("OTHER_VPN");Net.Result result;
-    try{int http=port(),socks=port();while(socks==http)socks=port();startCore(p,http,socks);job.check();result=Net.measure(p,http,options.pingTimeout,tasks,job,timer);}
+    try{int http=port(),socks=port();while(socks==http)socks=port();startCore(p,http,socks);job.check();result=Net.measure(p,http,options.pingTimeout,tasks,job,timer);
+     if(SMART.equals(job.kind)&&result.ping>=0)ServerQuality.probe(result,socks,options.dns,job);}
     catch(InterruptedException e){throw e;}
     catch(Exception e){result=new Net.Result(p.id,REAL,-1,0,-1,Net.error(e),System.currentTimeMillis());}
     finally{stopCore();}
@@ -85,20 +86,17 @@ public final class EngineService extends VpnService {
    }
   }finally{flushResults(store,pendingSave);}
  }
- private Profile pickBestByRealSpeed(List<Profile> target){
-  Map<String,JSONObject> map=new HashMap<>();
+ private Profile pickBestByQuality(List<Profile> target){
+  Profile best=null;double high=Double.NEGATIVE_INFINITY;
   synchronized(results){
    for(Profile p:target){
     Net.Result r=results.get(p.id);
-    if(r!=null)try{map.put(p.id,r.json());}catch(Exception ignored){}
+    if(r==null||r.ping<0)continue;
+    double score=ServerQuality.score(r.ping,r.mbps,r.jitter,r.loss);
+    if(score>high){high=score;best=p;}
    }
   }
-  List<Profile> ranked=SpeedRanker.sort(target,map);
-  for(Profile p:ranked){
-   JSONObject r=map.get(p.id);
-   if(r!=null&&r.optString("error").isEmpty()&&(r.optDouble("mbps",-1)>=0||r.optLong("ping",-1)>=0))return p;
-  }
-  return null;
+  return best;
  }
  private void runVpnLoop(Tasks.Job job,Profile p)throws Exception {
   activeProfileId=p.id;activeProfileName=p.name;watchNetworks();startVpn(job,p);job.check();state="connected";publish();
@@ -314,9 +312,11 @@ public final class EngineService extends VpnService {
   CoreController c=core;core=null;if(c!=null)try{c.stopLoop();}catch(Exception ignored){}
   SshTunnel s=sshTunnel;sshTunnel=null;if(s!=null)try{s.close();}catch(Exception ignored){}
  }
+ private int tunnelMtu;
  private void startVpn(Tasks.Job job,Profile p)throws Exception {
   vpnHttp=port();vpnSocks=port();while(vpnSocks==vpnHttp)vpnSocks=port();
-  Builder b=new Builder().setSession("Xenet").setMtu(options.mtu).addAddress("172.19.0.2",30).addRoute("0.0.0.0",0).addDnsServer(options.dns).addDnsServer("1.1.1.1".equals(options.dns)?"8.8.8.8":"1.1.1.1");
+  tunnelMtu=options.autoMtu?AdaptiveMtu.detect((ConnectivityManager)getSystemService(CONNECTIVITY_SERVICE),"ssh".equals(p.protocol)):options.mtu;
+  Builder b=new Builder().setSession("Xenet").setMtu(tunnelMtu).addAddress("172.19.0.2",30).addRoute("0.0.0.0",0).addDnsServer(options.dns).addDnsServer("1.1.1.1".equals(options.dns)?"8.8.8.8":"1.1.1.1");
   if(options.ipv6){
    b.addAddress("fdfe:dcba:9876::2",126).addRoute("::",0);
   }
@@ -329,7 +329,7 @@ public final class EngineService extends VpnService {
  }
  private void launchTunnel(Tasks.Job job,int socks)throws Exception {
   String path=new File(getFilesDir(),"tunnel.sock").getAbsolutePath();new File(path).delete();
-  List<String> cmd=Arrays.asList(new File(getApplicationInfo().nativeLibraryDir,"libtun2socks.so").getAbsolutePath(),"--netif-ipaddr","172.19.0.1","--netif-netmask","255.255.255.252","--netif-ip6addr","fdfe:dcba:9876::1","--socks-server-addr","127.0.0.1:"+socks,"--tunmtu",Integer.toString(options.mtu),"--sock-path",path,"--enable-udprelay","--socks5-udp","--udprelay-max-connections","512","--loglevel","error");
+  List<String> cmd=Arrays.asList(new File(getApplicationInfo().nativeLibraryDir,"libtun2socks.so").getAbsolutePath(),"--netif-ipaddr","172.19.0.1","--netif-netmask","255.255.255.252","--netif-ip6addr","fdfe:dcba:9876::1","--socks-server-addr","127.0.0.1:"+socks,"--tunmtu",Integer.toString(tunnelMtu),"--sock-path",path,"--enable-udprelay","--socks5-udp","--udprelay-max-connections","512","--loglevel","error");
   tunnelProcess=new ProcessBuilder(cmd).directory(getFilesDir()).redirectErrorStream(true).start();final java.lang.Process proc=tunnelProcess;closer.execute(()->{try(InputStream in=proc.getInputStream()){byte[] buf=new byte[512];while(in.read(buf)!=-1){}}catch(Exception ignored){}});
   boolean sent=false;for(int retry=0;retry<30;retry++){job.check();try(LocalSocket socket=new LocalSocket()){socket.connect(new LocalSocketAddress(path,LocalSocketAddress.Namespace.FILESYSTEM));socket.setFileDescriptorsForSend(new java.io.FileDescriptor[]{tun.getFileDescriptor()});socket.getOutputStream().write(42);sent=true;break;}catch(IOException e){Thread.sleep(100);}}
   if(!sent)throw new IOException("TUN_NOT_READY");job.check();
@@ -363,7 +363,7 @@ public final class EngineService extends VpnService {
  }
  private void foreground(){NotificationManager nm=(NotificationManager)getSystemService(NOTIFICATION_SERVICE);if(Build.VERSION.SDK_INT>=26){NotificationChannel ch=new NotificationChannel("xenet_engine","Xenet",NotificationManager.IMPORTANCE_LOW);ch.setSound(null,null);nm.createNotificationChannel(ch);}Intent open=new Intent(this,MainActivity.class);int flags=PendingIntent.FLAG_UPDATE_CURRENT|(Build.VERSION.SDK_INT>=23?PendingIntent.FLAG_IMMUTABLE:0);
   PendingIntent content=PendingIntent.getActivity(this,1,open,flags),stop=PendingIntent.getService(this,2,new Intent(this,EngineService.class).setAction(STOP),flags),reconnect=PendingIntent.getService(this,3,new Intent(this,EngineService.class).setAction(RECONNECT),flags);
-  boolean connected=state.equals("connected")&&VPN.equals(kind);String label=state.equals("stopping")?"Stopping…":state.equals("waiting_network")?"Paused (No internet)":state.equals("reconnecting")?"Reconnecting…":state.equals("starting")?"Connecting…":connected?"Connected":DIAG.equals(kind)?"Checking VPN…":SMART.equals(kind)?"Finding fastest server ("+done+"/"+total+")":"Testing "+done+" / "+total;
+  boolean connected=state.equals("connected")&&VPN.equals(kind);String label=state.equals("stopping")?"Stopping…":state.equals("waiting_network")?"Paused (No internet)":state.equals("reconnecting")?"Reconnecting…":state.equals("starting")?"Connecting…":connected?"Connected":DIAG.equals(kind)?"Checking VPN…":SMART.equals(kind)?"Checking server quality ("+done+"/"+total+")":"Testing "+done+" / "+total;
   String description=state.equals("waiting_network")?"Waiting for internet to reconnect…":VPN.equals(kind)&&!activeProfileName.isEmpty()?activeProfileName:label;
   Notification.Builder builder=Build.VERSION.SDK_INT>=26?new Notification.Builder(this,"xenet_engine"):new Notification.Builder(this);
   builder.setSmallIcon(R.drawable.notice).setContentTitle("Xenet · "+label).setContentText(description).setContentIntent(content).setOngoing(true).setOnlyAlertOnce(true).setShowWhen(false).setUsesChronometer(false).addAction(R.drawable.ic_power,"Stop",stop).setVisibility(Notification.VISIBILITY_PRIVATE);

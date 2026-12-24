@@ -6,7 +6,6 @@ import (
 	"io"
 	"net/http"
 	"net/url"
-	"sort"
 	"time"
 
 	"app.xenet.desktop/internal/core"
@@ -98,6 +97,10 @@ func PingProfile(ctx context.Context, p model.Profile, opts model.ConnectionOpti
 
 // RealTestProfile measures real proxy latency followed by up to 2 MiB / 4s download speed.
 func RealTestProfile(ctx context.Context, p model.Profile, opts model.ConnectionOptions) model.TestResult {
+	return TestProfile(ctx, p, opts, false)
+}
+
+func TestProfile(ctx context.Context, p model.Profile, opts model.ConnectionOptions, smart bool) model.TestResult {
 	now := time.Now().UnixMilli()
 	inst, err := core.Start(p, opts, false, true)
 	if err != nil {
@@ -126,7 +129,7 @@ func RealTestProfile(ctx context.Context, p model.Profile, opts model.Connection
 	if dlErr != nil {
 		errCode = "SHORT_SAMPLE"
 	}
-	return model.TestResult{
+	result := model.TestResult{
 		ID:       p.ID,
 		Kind:     "real",
 		Ping:     pingMs,
@@ -135,6 +138,10 @@ func RealTestProfile(ctx context.Context, p model.Profile, opts model.Connection
 		Error:    errCode,
 		TestedAt: time.Now().UnixMilli(),
 	}
+	if smart && ctx.Err() == nil {
+		probeQuality(ctx, &result, inst.SocksPort, opts.DNS)
+	}
+	return result
 }
 
 func sampleDownload(ctx context.Context, httpPort int, endpoint string, maxBytes int64, maxDur time.Duration) (int64, float64, error) {
@@ -182,31 +189,18 @@ func sampleDownload(ctx context.Context, httpPort int, endpoint string, maxBytes
 
 // PickBest returns the fastest working profile from target based on real speed + latency.
 func PickBest(target []model.Profile, results map[string]model.TestResult) *model.Profile {
-	type scored struct {
-		p     model.Profile
-		score float64
-	}
-	var list []scored
-	for _, p := range target {
+	var best *model.Profile
+	var high float64
+	for i, p := range target {
 		r, ok := results[p.ID]
-		if !ok || r.Error != "" {
+		if !ok || r.Ping < 0 || (r.Error != "" && r.Error != "SHORT_SAMPLE") {
 			continue
 		}
-		if r.Mbps > 0 {
-			lat := float64(r.Ping)
-			if lat < 1 {
-				lat = 250
-			}
-			sc := r.Mbps / (1.0 + lat/250.0)
-			list = append(list, scored{p: p, score: sc + 1000.0})
-		} else if r.Ping > 0 {
-			list = append(list, scored{p: p, score: 1000.0 / float64(r.Ping)})
+		score := qualityScore(r)
+		if best == nil || score > high {
+			best = &target[i]
+			high = score
 		}
 	}
-	if len(list) == 0 {
-		return nil
-	}
-	sort.Slice(list, func(i, j int) bool { return list[i].score > list[j].score })
-	best := list[0].p
-	return &best
+	return best
 }

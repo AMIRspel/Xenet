@@ -16,7 +16,7 @@ public final class CoreConfig {
  public static String buildForLocalSocks(int sshSocksPort,int httpPort,int socksPort,ConnectionOptions options,boolean hasGeosite)throws Exception {
   JSONArray outs=Parser.arr(Parser.obj("protocol","socks","tag","proxy","settings",Parser.obj("servers",Parser.arr(Parser.obj("address","127.0.0.1","port",sshSocksPort)))));
   Profile local=new Profile("ssh-local","","SSH","127.0.0.1",sshSocksPort,"socks",outs.toString());
-  return build(local,httpPort,socksPort,options,hasGeosite,null);
+  return buildRuntime(local,httpPort,socksPort,options,hasGeosite,null,true);
  }
  /** Returns true if a legacy TLS config requested allowInsecure=true without pcs/vcn pinning. */
  public static boolean needsCertPin(Profile p){
@@ -65,6 +65,9 @@ public final class CoreConfig {
   for(int i=0;i<outbounds.length();i++){
    JSONObject ob=outbounds.optJSONObject(i);if(ob==null)continue;
    String proto=ob.optString("protocol","");
+   JSONObject mux=ob.optJSONObject("mux");
+   if(i==0&&mux!=null&&mux.optBoolean("enabled")&&!mux.has("xudpProxyUDP443")
+      &&("vless".equals(proto)||"vmess".equals(proto)||"trojan".equals(proto)))mux.put("xudpProxyUDP443","allow");
    JSONObject set=ob.optJSONObject("settings");
    if(set!=null&&("vless".equals(proto)||"vmess".equals(proto))){
     JSONArray vnext=set.optJSONArray("vnext");
@@ -77,6 +80,7 @@ public final class CoreConfig {
         JSONObject u=users.optJSONObject(k);if(u==null)continue;
         if("vless".equals(proto)){
          if(u.optString("encryption","").trim().isEmpty())u.put("encryption","none");
+         if(i==0&&"xtls-rprx-vision".equals(u.optString("flow")))u.put("flow","xtls-rprx-vision-udp443");
          if(u.has("flow")&&u.optString("flow","").trim().isEmpty())u.remove("flow");
         }else if("vmess".equals(proto)){
          if(u.optString("security","").trim().isEmpty())u.put("security","auto");
@@ -126,6 +130,9 @@ public final class CoreConfig {
   }
  }
  public static String build(Profile p,int httpPort,int socksPort,ConnectionOptions options,boolean hasGeosite,String certSha256)throws Exception {
+  return buildRuntime(p,httpPort,socksPort,options,hasGeosite,certSha256,false);
+ }
+ private static String buildRuntime(Profile p,int httpPort,int socksPort,ConnectionOptions options,boolean hasGeosite,String certSha256,boolean ssh)throws Exception {
   if(httpPort<1024||httpPort>65535||socksPort<1024||socksPort>65535||httpPort==socksPort)throw new IllegalArgumentException("BAD_PORT");
   JSONArray out=options.apply(new JSONArray(p.outbounds));
   normalizeOutbounds(out,certSha256);
@@ -141,6 +148,12 @@ public final class CoreConfig {
    if(options.tcpFastOpen&&!sock.has("tcpFastOpen"))sock.put("tcpFastOpen",true);
   }
   JSONArray rules=new JSONArray();
+  if(ssh){
+   // Resolve intercepted DNS via Xray's TCP resolvers over the SSH SOCKS outbound.
+   out.put(Parser.obj("tag","ssh-dns","protocol","dns","settings",new JSONObject()));
+   rules.put(Parser.obj("type","field","inboundTag",Parser.arr("ssh-resolver"),"outboundTag","proxy"));
+   rules.put(Parser.obj("type","field","inboundTag",Parser.arr("socks-local"),"network","udp","port","53","outboundTag","ssh-dns"));
+  }
   boolean needDirect=options.bypassLan||options.bypassIran;
   if(needDirect){
    out.put(Parser.obj("tag","direct","protocol","freedom","settings",Parser.obj("domainStrategy",options.ipv6?"UseIP":"UseIPv4")));
@@ -159,8 +172,9 @@ public final class CoreConfig {
   rules.put(Parser.obj("type","field","inboundTag",Parser.arr("http-local","socks-local"),"network","tcp,udp","outboundTag","proxy"));
   String fallbackDns="1.1.1.1".equals(options.dns)?"8.8.8.8":"1.1.1.1";
   JSONObject dnsCfg=Parser.obj("queryStrategy",options.ipv6?"UseIP":"UseIPv4","servers",Parser.arr(options.dns,fallbackDns));
+  if(ssh)dnsCfg.put("tag","ssh-resolver").put("servers",Parser.arr("tcp://"+options.dns,"tcp://"+fallbackDns));
   JSONObject sniffing=Parser.obj("enabled",options.sniffing,"destOverride",Parser.arr("http","tls","quic"),"routeOnly",true);
-  JSONObject policy=Parser.obj("levels",Parser.obj("0",Parser.obj("handshake",5,"connIdle",300,"uplinkOnly",1,"downlinkOnly",1,"bufferSize",32)));
+  JSONObject policy=Parser.obj("levels",Parser.obj("0",Parser.obj("handshake",10,"connIdle",300,"uplinkOnly",10,"downlinkOnly",30,"bufferSize",32)));
   JSONObject config=Parser.obj(
    "log",Parser.obj("loglevel","none"),
    "dns",dnsCfg,

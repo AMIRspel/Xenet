@@ -24,8 +24,9 @@ import (
 
 // App is the Wails-bound backend controller for Xenet Desktop.
 type App struct {
-	ctx   context.Context
-	store *store.Store
+	updates updateState
+	ctx     context.Context
+	store   *store.Store
 
 	mu              sync.Mutex
 	state           string
@@ -482,7 +483,7 @@ func (a *App) SaveOptions(opts model.ConnectionOptions) error {
 	if err != nil {
 		return err
 	}
-	netChanged := prev.Mode != opts.Mode || prev.BypassLan != opts.BypassLan || prev.BypassIran != opts.BypassIran || prev.Sniffing != opts.Sniffing || prev.DomainStrategy != opts.DomainStrategy || prev.TCPFastOpen != opts.TCPFastOpen || prev.Mux != opts.Mux || prev.Concurrency != opts.Concurrency || prev.Fragment != opts.Fragment || prev.FragmentSize != opts.FragmentSize || prev.FragmentDelay != opts.FragmentDelay || prev.MTU != opts.MTU || prev.KeepAlive != opts.KeepAlive || prev.DNS != opts.DNS
+	netChanged := prev.Mode != opts.Mode || prev.BypassLan != opts.BypassLan || prev.BypassIran != opts.BypassIran || prev.Sniffing != opts.Sniffing || prev.DomainStrategy != opts.DomainStrategy || prev.TCPFastOpen != opts.TCPFastOpen || prev.Mux != opts.Mux || prev.Concurrency != opts.Concurrency || prev.Fragment != opts.Fragment || prev.FragmentSize != opts.FragmentSize || prev.FragmentDelay != opts.FragmentDelay || prev.MTUMode != opts.MTUMode || prev.MTU != opts.MTU || prev.KeepAlive != opts.KeepAlive || prev.DNS != opts.DNS
 	a.mu.Lock()
 	wasConnected := a.state == "connected" && a.kind == "vpn"
 	previous := a.engine
@@ -753,7 +754,7 @@ func (a *App) StartRealTest(scope string) error {
 	return a.runRealOrSmart(scope, false)
 }
 
-// SmartConnect runs Real Test on all servers in scope and automatically connects to the fastest server.
+// SmartConnect runs Real Test on all servers in scope and ranks servers by stability, latency and speed.
 func (a *App) SmartConnect(scope string) error {
 	return a.runRealOrSmart(scope, true)
 }
@@ -791,7 +792,7 @@ func (a *App) runRealOrSmart(scope string, autoConnect bool) error {
 			if ctx.Err() != nil {
 				break
 			}
-			res := nettest.RealTestProfile(ctx, p, opts)
+			res := nettest.TestProfile(ctx, p, opts, autoConnect)
 			if ctx.Err() != nil {
 				break
 			}
@@ -844,7 +845,7 @@ func (a *App) runRealOrSmart(scope string, autoConnect bool) error {
 	return nil
 }
 
-const DesktopVersion = "1.4.5"
+const DesktopVersion = "1.5.0"
 
 // RunSpeedTest runs the dedicated Cloudflare Speed Test (Direct + VPN if connected).
 func (a *App) RunSpeedTest() model.SpeedReport {
@@ -873,7 +874,14 @@ func (a *App) CheckForUpdates() nettest.UpdateResult {
 	a.mu.Unlock()
 	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
 	defer cancel()
-	return nettest.CheckForUpdates(ctx, DesktopVersion, proxyPort)
+	r := nettest.CheckForUpdates(ctx, DesktopVersion, proxyPort)
+	a.updates.Lock()
+	defer a.updates.Unlock()
+	if r.LatestVersion != a.updates.result.LatestVersion || r.Asset.Digest != a.updates.result.Asset.Digest {
+		a.updates.data = nil
+	}
+	a.updates.result = r
+	return r
 }
 
 func (a *App) autoSubLoop() {

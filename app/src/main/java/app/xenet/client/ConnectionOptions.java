@@ -4,7 +4,7 @@ import org.json.*;import java.util.*;
 public final class ConnectionOptions {
  public final String mux,fragment,dns,appMode,fragmentSize,fragmentDelay,keepAlive,domainStrategy,pingUrl;
  public final int concurrency,mtu,retryCount,retryDelay,pingTimeout,subAutoUpdateHours;
- public final boolean reconnect,bypassLan,bypassIran,sniffing,ipv6,tcpFastOpen;
+ public final boolean autoMtu,reconnect,bypassLan,bypassIran,sniffing,ipv6,tcpFastOpen;
  public final Set<String> packages;
  public ConnectionOptions(JSONObject v)throws Exception {
   JSONObject o=v==null?new JSONObject():v;
@@ -16,6 +16,7 @@ public final class ConnectionOptions {
   appMode=o.optString("appMode","all");
   concurrency=o.optInt("concurrency",4);
   mtu=o.optInt("mtu",1400);
+  autoMtu=o.optBoolean("autoMtu",mtu==1400);
   reconnect=o.optBoolean("reconnect",true);
   bypassLan=o.optBoolean("bypassLan",false);
   bypassIran=o.optBoolean("bypassIran",false);
@@ -58,13 +59,13 @@ public final class ConnectionOptions {
   packages=Collections.unmodifiableSet(p);
  }
  public JSONObject json()throws Exception{
-  return Parser.obj("mux",mux,"fragment",fragment,"dns",dns,"appMode",appMode,"concurrency",concurrency,"mtu",mtu,"reconnect",reconnect,"bypassLan",bypassLan,"bypassIran",bypassIran,"sniffing",sniffing,"ipv6",ipv6,"tcpFastOpen",tcpFastOpen,"domainStrategy",domainStrategy,"pingUrl",pingUrl,"packages",new JSONArray(packages),"fragmentSize",fragmentSize,"fragmentDelay",fragmentDelay,"keepAlive",keepAlive,"retryCount",retryCount,"retryDelay",retryDelay,"pingTimeout",pingTimeout,"subAutoUpdateHours",subAutoUpdateHours);
+  return Parser.obj("mux",mux,"fragment",fragment,"dns",dns,"appMode",appMode,"concurrency",concurrency,"mtu",mtu,"autoMtu",autoMtu,"reconnect",reconnect,"bypassLan",bypassLan,"bypassIran",bypassIran,"sniffing",sniffing,"ipv6",ipv6,"tcpFastOpen",tcpFastOpen,"domainStrategy",domainStrategy,"pingUrl",pingUrl,"packages",new JSONArray(packages),"fragmentSize",fragmentSize,"fragmentDelay",fragmentDelay,"keepAlive",keepAlive,"retryCount",retryCount,"retryDelay",retryDelay,"pingTimeout",pingTimeout,"subAutoUpdateHours",subAutoUpdateHours);
  }
  public static ConnectionOptions defaults()throws Exception{return new ConnectionOptions(null);}
  public static boolean muxCompatible(JSONObject proxy){String p=proxy.optString("protocol");JSONObject stream=proxy.optJSONObject("streamSettings");String net=stream==null?"tcp":stream.optString("network","tcp");if(!Arrays.asList("vmess","vless","trojan").contains(p)||!Arrays.asList("tcp","raw","ws").contains(net))return false;return !proxy.toString().contains("xtls-rprx");}
  public static boolean fragmentCompatible(JSONObject proxy){JSONObject stream=proxy.optJSONObject("streamSettings");if(stream==null||!stream.optString("security").equals("tls"))return false;String n=stream.optString("network","tcp");JSONObject sock=stream.optJSONObject("sockopt"),chain=proxy.optJSONObject("proxySettings");return Arrays.asList("tcp","raw","ws").contains(n)&&(sock==null||sock.optString("dialerProxy").isEmpty())&&(chain==null||chain.optString("tag").isEmpty());}
  public static boolean tcpCompatible(JSONObject p){if(p.optString("protocol").equals("wireguard"))return false;JSONObject stream=p.optJSONObject("streamSettings");return stream==null||Arrays.asList("tcp","raw","ws","grpc","httpupgrade","xhttp","splithttp","h2","http").contains(stream.optString("network","tcp"));}
- public static JSONObject merge(JSONObject current,JSONObject patch)throws Exception{JSONObject updated=new ConnectionOptions(current).json();Iterator<String> keys=patch.keys();while(keys.hasNext()){String key=keys.next();updated.put(key,patch.get(key));}return new ConnectionOptions(updated).json();}
+ public static JSONObject merge(JSONObject current,JSONObject patch)throws Exception{JSONObject updated=new ConnectionOptions(current).json();if(patch.has("mtu")&&!patch.has("autoMtu"))updated.put("autoMtu",false);Iterator<String> keys=patch.keys();while(keys.hasNext()){String key=keys.next();updated.put(key,patch.get(key));}return new ConnectionOptions(updated).json();}
  /** Copy only; never modify imported config JSON. Existing provider chains are preserved. */
  public JSONArray apply(JSONArray original)throws Exception{JSONArray a=new JSONArray(original.toString());JSONObject p=a.getJSONObject(0);if(mux.equals("off"))p.put("mux",Parser.obj("enabled",false));else if(mux.equals("on")&&muxCompatible(p))p.put("mux",Parser.obj("enabled",true,"concurrency",concurrency,"xudpConcurrency",8,"xudpProxyUDP443","allow"));
   if(fragment.equals("tlshello")&&fragmentCompatible(p)){String tag="xenet-fragment";Set<String> tags=new HashSet<>();for(int i=0;i<a.length();i++)tags.add(a.getJSONObject(i).optString("tag"));while(tags.contains(tag))tag+="-1";JSONObject stream=p.getJSONObject("streamSettings"),sock=stream.optJSONObject("sockopt");if(sock==null){sock=new JSONObject();stream.put("sockopt",sock);}sock.put("dialerProxy",tag);a.put(Parser.obj("tag",tag,"protocol","freedom","settings",Parser.obj("fragment",Parser.obj("packets","tlshello","length",fragmentSize,"interval",fragmentDelay))));}if(keepAlive.equals("on")&&tcpCompatible(p)){JSONObject stream=p.optJSONObject("streamSettings");if(stream==null){stream=new JSONObject();p.put("streamSettings",stream);}JSONObject sock=stream.optJSONObject("sockopt");if(sock==null){sock=new JSONObject();stream.put("sockopt",sock);}sock.put("tcpKeepAliveIdle",45).put("tcpKeepAliveInterval",15);}return a;}

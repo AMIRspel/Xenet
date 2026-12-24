@@ -19,12 +19,14 @@ const (
 
 // UpdateResult holds the GitHub release update check outcome.
 type UpdateResult struct {
-	OK              bool   `json:"ok"`
-	UpdateAvailable bool   `json:"updateAvailable"`
-	CurrentVersion  string `json:"currentVersion"`
-	LatestVersion   string `json:"latestVersion"`
-	ReleaseURL      string `json:"releaseUrl"`
-	Error           string `json:"error"`
+	Notes           string       `json:"notes"`
+	Asset           ReleaseAsset `json:"asset"`
+	OK              bool         `json:"ok"`
+	UpdateAvailable bool         `json:"updateAvailable"`
+	CurrentVersion  string       `json:"currentVersion"`
+	LatestVersion   string       `json:"latestVersion"`
+	ReleaseURL      string       `json:"releaseUrl"`
+	Error           string       `json:"error"`
 }
 
 // Keep the selected route even when the proxy fails.
@@ -59,13 +61,16 @@ func CheckForUpdates(ctx context.Context, currentVersion string, proxyPort int) 
 		return UpdateResult{CurrentVersion: currentVersion, ReleaseURL: LatestReleaseURL, Error: "NETWORK"}
 	}
 	var payload struct {
-		TagName string `json:"tag_name"`
+		TagName string         `json:"tag_name"`
+		Body    string         `json:"body"`
+		Assets  []ReleaseAsset `json:"assets"`
 	}
 	if err := json.Unmarshal(b, &payload); err != nil || strings.TrimSpace(payload.TagName) == "" {
 		return UpdateResult{CurrentVersion: currentVersion, ReleaseURL: LatestReleaseURL, Error: "BAD_RESPONSE"}
 	}
 	return UpdateResult{
-		OK:              true,
+		OK:    true,
+		Notes: strings.TrimSpace(payload.Body), Asset: chooseAsset(payload.TagName, platformSuffix(), payload.Assets),
 		UpdateAvailable: IsNewerVersion(payload.TagName, currentVersion),
 		CurrentVersion:  currentVersion,
 		LatestVersion:   strings.TrimSpace(payload.TagName),

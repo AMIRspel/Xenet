@@ -24,12 +24,12 @@ import (
 type SSHTunnel struct {
 	LocalPort int
 
-	ln       net.Listener
-	mu       sync.Mutex
-	clients  []*ssh.Client
-	rr       uint64
-	closed   atomic.Bool
-	dialFunc func() (*ssh.Client, error)
+	ln          net.Listener
+	mu          sync.Mutex
+	clients     []*ssh.Client
+	rr          uint64
+	closed      atomic.Bool
+	gatewayPort int
 }
 
 // StartSSHTunnel connects to the SSH server (with optional 2nd parallel session) and starts a local SOCKS5 listener.
@@ -160,14 +160,19 @@ func StartSSHTunnel(p model.Profile, timeout time.Duration, dual bool) (*SSHTunn
 		return nil, err
 	}
 
+	gateway, _ := set["udpgwPort"].(float64)
+	if gateway < 1 || gateway > 65535 || gateway != float64(int(gateway)) {
+		gateway = 0
+	}
 	t := &SSHTunnel{
-		LocalPort: ln.Addr().(*net.TCPAddr).Port,
-		ln:        ln,
-		clients:   []*ssh.Client{primary},
-		dialFunc:  dialOne,
+		LocalPort:   ln.Addr().(*net.TCPAddr).Port,
+		ln:          ln,
+		clients:     []*ssh.Client{primary},
+		gatewayPort: int(gateway),
 	}
 
-	// Open second parallel SSH session asynchronously to double throughput.
+	go t.watchClient(primary)
+	// A second transport lets new channels survive loss of one session.
 	if dual {
 		go func() {
 			if t.closed.Load() {
@@ -179,6 +184,7 @@ func StartSSHTunnel(p model.Profile, timeout time.Duration, dual bool) (*SSHTunn
 					_ = c2.Close()
 				} else {
 					t.clients = append(t.clients, c2)
+					go t.watchClient(c2)
 				}
 				t.mu.Unlock()
 			}
@@ -190,18 +196,46 @@ func StartSSHTunnel(p model.Profile, timeout time.Duration, dual bool) (*SSHTunn
 	return t, nil
 }
 
+// Remove dead transports immediately instead of sending every other request to a stale session.
+func (t *SSHTunnel) watchClient(c *ssh.Client) {
+	_ = c.Wait()
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	for i, client := range t.clients {
+		if client == c {
+			t.clients = append(t.clients[:i], t.clients[i+1:]...)
+			return
+		}
+	}
+}
+
+func (t *SSHTunnel) connected() bool {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	return !t.closed.Load() && len(t.clients) > 0
+}
+
 func (t *SSHTunnel) keepAliveLoop() {
 	ticker := time.NewTicker(20 * time.Second)
 	defer ticker.Stop()
 	for range ticker.C {
-		if t.closed.Load() {
+		if !t.connected() {
 			return
 		}
 		t.mu.Lock()
 		list := append([]*ssh.Client(nil), t.clients...)
 		t.mu.Unlock()
 		for _, c := range list {
-			_, _, _ = c.SendRequest("keepalive@openssh.com", true, nil)
+			go func(client *ssh.Client) {
+				// A negative SSH response still confirms reachability. Only a transport
+				// error or a missing reply retires the session.
+				timer := time.AfterFunc(15*time.Second, func() { client.Close() })
+				_, _, err := client.SendRequest("keepalive@openssh.com", true, nil)
+				timer.Stop()
+				if err != nil {
+					client.Close()
+				}
+			}(c)
 		}
 	}
 }
@@ -246,7 +280,7 @@ func (t *SSHTunnel) handleSocks5(conn net.Conn) {
 	}
 
 	req := make([]byte, 4)
-	if _, err := io.ReadFull(conn, req); err != nil || req[0] != 5 || req[1] != 1 {
+	if _, err := io.ReadFull(conn, req); err != nil || req[0] != 5 || (req[1] != 1 && (req[1] != 3 || t.gatewayPort == 0)) {
 		_, _ = conn.Write([]byte{5, 7, 0, 1, 0, 0, 0, 0, 0, 0})
 		return
 	}
@@ -285,6 +319,9 @@ func (t *SSHTunnel) handleSocks5(conn net.Conn) {
 	}
 	port := binary.BigEndian.Uint16(pb)
 	target := net.JoinHostPort(host, fmt.Sprintf("%d", port))
+	if req[1] == 3 {
+		target = fmt.Sprintf("127.0.0.1:%d", t.gatewayPort)
+	}
 
 	client := t.pickClient()
 	if client == nil {
@@ -293,7 +330,25 @@ func (t *SSHTunnel) handleSocks5(conn net.Conn) {
 	}
 	remote, err := client.Dial("tcp", target)
 	if err != nil {
+		t.mu.Lock()
+		var alternate *ssh.Client
+		for _, c := range t.clients {
+			if c != client {
+				alternate = c
+				break
+			}
+		}
+		t.mu.Unlock()
+		if alternate != nil {
+			remote, err = alternate.Dial("tcp", target)
+		}
+	}
+	if err != nil {
 		_, _ = conn.Write([]byte{5, 4, 0, 1, 0, 0, 0, 0, 0, 0})
+		return
+	}
+	if req[1] == 3 {
+		serveGateway(conn, remote)
 		return
 	}
 	defer remote.Close()
@@ -309,6 +364,9 @@ func (t *SSHTunnel) handleSocks5(conn net.Conn) {
 		defer wg.Done()
 		buf := make([]byte, 64*1024)
 		_, _ = io.CopyBuffer(dst, src, buf)
+		if half, ok := dst.(interface{ CloseWrite() error }); ok {
+			_ = half.CloseWrite()
+		}
 	}
 	go copyBuf(remote, conn)
 	go copyBuf(conn, remote)

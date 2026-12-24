@@ -333,3 +333,20 @@ dialog::backdrop { background: rgba(0, 0, 0, .54); backdrop-filter: blur(5px); o
   .power-glyph { width: 28px; height: 28px; }
   .topbar { padding-top: 8px; }
 }
+
+#update-notes {
+  white-space: pre-wrap;
+  unicode-bidi: plaintext;
+  overflow-wrap: anywhere;
+  overflow-y: auto;
+  max-height: 32vh;
+  font-size: 14px;
+  line-height: 1.65;
+  margin: 10px 0 16px;
+  padding: 12px;
+  border: 1px solid currentColor;
+  border-radius: 12px;
+  user-select: text;
+}
+#update-progress { width: 100%; height: 8px; }
+#update-status { overflow-wrap: anywhere; }

@@ -301,8 +301,16 @@ func Parse(raw, group string) (model.Profile, error) {
 		if sni != "" {
 			sshSet["sni"] = sni
 		}
-		if ug, ok := v["udpgwPort"].(float64); ok && ug > 0 {
-			sshSet["udpgwPort"] = int(ug)
+		ug := strings.TrimSpace(str("udpgwPort"))
+		if raw, ok := v["udpgwPort"].(float64); ok {
+			ug = fmt.Sprint(raw)
+		}
+		if ug != "" && ug != "0" {
+			n, err := parsePort(ug)
+			if err != nil {
+				return model.Profile{}, err
+			}
+			sshSet["udpgwPort"] = n
 		}
 		outs = []map[string]any{{"protocol": "ssh", "tag": "proxy", "settings": sshSet}}
 	} else if strings.HasPrefix(strings.ToLower(raw), "vmess://") {
@@ -573,6 +581,13 @@ func Parse(raw, group string) (model.Profile, error) {
 			}
 			if sni := qval(q, "sni", ""); sni != "" {
 				sshSet["sni"] = sni
+			}
+			if ug := qval(q, "udpgwPort", ""); ug != "" && ug != "0" {
+				n, err := parsePort(ug)
+				if err != nil {
+					return model.Profile{}, err
+				}
+				sshSet["udpgwPort"] = n
 			}
 			ob = map[string]any{"protocol": "ssh", "tag": "proxy", "settings": sshSet}
 		default:

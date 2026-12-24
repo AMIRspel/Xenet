@@ -10,9 +10,11 @@ public final class SshTunnel implements Closeable {
  private final ServerSocket server;
  private final ExecutorService pool;
  private final AtomicBoolean closed=new AtomicBoolean();
+ private final int gatewayPort;
  public final int localPort;
 
- private SshTunnel(Session primary,ServerSocket server,int localPort){
+ private SshTunnel(Session primary,ServerSocket server,int localPort,int gatewayPort){
+  this.gatewayPort=gatewayPort;
   this.sessions.add(primary);
   this.server=server;this.localPort=localPort;
   this.pool=Executors.newCachedThreadPool(r->{Thread t=new Thread(r,"xenet-ssh");t.setDaemon(true);return t;});
@@ -43,15 +45,15 @@ public final class SshTunnel implements Closeable {
    try{primary.disconnect();}catch(Exception ignored){}
    throw e;
   }
-  SshTunnel tunnel=new SshTunnel(primary,server,server.getLocalPort());
+  SshTunnel tunnel=new SshTunnel(primary,server,server.getLocalPort(),s.optInt("udpgwPort",0));
   if(dualSession){
    // Open a 2nd parallel SSH session asynchronously to eliminate TCP head-of-line blocking and boost speed.
    tunnel.pool.execute(()->{
     if(tunnel.closed.get())return;
     try{
      Session secondary=openSession(keyDir,host,port,user,password,privateKey,passphrase,sni,connectTimeout);
-     if(tunnel.closed.get()){try{secondary.disconnect();}catch(Exception ignored){}return;}
      tunnel.sessions.add(secondary);
+     if(tunnel.closed.get()){tunnel.sessions.remove(secondary);secondary.disconnect();}
     }catch(Exception ignored){/* server may limit 1 session per user; primary session continues unaffected */}
    });
   }
@@ -120,15 +122,26 @@ public final class SshTunnel implements Closeable {
   return false;
  }
 
- private Session pickSession(){
-  int size=sessions.size();
-  if(size==0)return null;
-  int start=Math.abs(rr.getAndIncrement()%size);
-  for(int i=0;i<size;i++){
-   Session s=sessions.get((start+i)%size);
-   if(s.isConnected())return s;
+ private ChannelDirectTCPIP openChannel(String host,int port)throws Exception{
+  Session[] snapshot=sessions.toArray(new Session[0]);
+  if(snapshot.length==0)throw new IOException("SSH_CONNECT");
+  int start=Math.abs(rr.getAndIncrement()%snapshot.length);
+  for(int i=0;i<snapshot.length;i++){
+   Session session=snapshot[(start+i)%snapshot.length];
+   if(!session.isConnected())continue;
+   ChannelDirectTCPIP channel=null;
+   try{
+    channel=(ChannelDirectTCPIP)session.openChannel("direct-tcpip");
+    channel.setHost(host);
+    channel.setPort(port);
+    channel.setOrgIPAddress("127.0.0.1");
+    channel.setOrgPort(0);
+    return channel;
+   }catch(JSchException e){
+    if(channel!=null)channel.disconnect();
+   }
   }
-  return null;
+  throw new IOException("SSH_CONNECT");
  }
 
  private void acceptLoop(){
@@ -161,7 +174,8 @@ public final class SshTunnel implements Closeable {
    int cmd=in.readUnsignedByte();
    in.readUnsignedByte();
    int atyp=in.readUnsignedByte();
-   if(reqVer!=5||cmd!=1){
+   boolean udp=cmd==3&&gatewayPort>0&&gatewayPort<=65535;
+   if(reqVer!=5||(cmd!=1&&!udp)){
     out.write(new byte[]{0x05,0x07,0x00,0x01,0,0,0,0,0,0});
     out.flush();
     return;
@@ -185,16 +199,16 @@ public final class SshTunnel implements Closeable {
    int destPort=in.readUnsignedShort();
    client.setSoTimeout(0);
 
-   Session sess=pickSession();
-   if(sess==null)return;
-   channel=(ChannelDirectTCPIP)sess.openChannel("direct-tcpip");
-   channel.setHost(destHost);
-   channel.setPort(destPort);
-   channel.setOrgIPAddress("127.0.0.1");
-   channel.setOrgPort(0);
+   channel=openChannel(udp?"127.0.0.1":destHost,udp?gatewayPort:destPort);
    InputStream chIn=channel.getInputStream();
    OutputStream chOut=channel.getOutputStream();
-   channel.connect(8000);
+   try{channel.connect(8000);}catch(JSchException e){
+    out.write(new byte[]{5,4,0,1,0,0,0,0,0,0});return;
+   }
+   if(udp){
+    new UdpGateway().serve(client,chIn,chOut,pool,channel::disconnect);
+    return;
+   }
 
    out.write(new byte[]{0x05,0x00,0x00,0x01,0,0,0,0,0,0});
    out.flush();

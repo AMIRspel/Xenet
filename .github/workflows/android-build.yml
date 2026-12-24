@@ -106,22 +106,22 @@ jobs:
           body: |
             ## Xenet ${{ github.ref_name }}
 
-            ### به‌روزرسانی اندروید، ویندوز و لینوکس
-            - اصلاح دریافت اشتراک، حفاظت از لینک خصوصی و جلوگیری از بازگشت اشتراک حذف‌شده هنگام به‌روزرسانی
-            - بهبود نمایش وضعیت اتصال، دسترسی با صفحه‌کلید و بازیابی تنظیمات پروکسی دسکتاپ پس از قطع عادی
-            - در SSH کلید اولین اتصال ذخیره می‌شود. در صورت تغییر کلید، اتصال مسدود می‌شود. اعتبار گواهی SSH روی TLS هم بررسی می‌شود.
+            ### تغییرات اندروید، ویندوز و لینوکس
+            - انتخاب هوشمند سرور با دکمهٔ صاعقه، بر اساس پینگ، سرعت، نوسان و درصد درخواست‌های بی‌پاسخ DNS در تونل
+            - تنظیم خودکار MTU بر اساس رابط شبکه هنگام اتصال با امکان انتخاب دستی در تنظیمات اتصال. در دسکتاپ مخصوص حالت TUN است.
+            - بهبود DNS روی SSH و پشتیبانی از BadVPN UDPGW برای سرورهای سازگار. پورت را از ارائه‌دهنده بگیرید.
+            - بهبود انتقال UDP روی پورت ۴۴۳ در VLESS Vision و مدیریت قطع اتصال SSH
+            - مشاهدهٔ تغییرات، دانلود و شروع نصب نسخه‌های بعدی از تنظیمات برنامه با بررسی صحت فایل
 
-            **اندروید** اگر معماری دستگاه را نمی‌دانید، فایل universal.apk را بگیرید. نسخه‌های رسمی ۱٫۳ به بعد از به‌روزرسانی مستقیم پشتیبانی می‌کنند. در نسخه‌های ۱٫۱ و ۱٫۲ پیش از نصب مجدد از کانفیگ‌ها پشتیبان بگیرید.
-
-            **Windows** Exit Xenet, extract the full amd64 ZIP into a new folder and run Xenet.exe.
-            **Linux** Install the amd64 DEB or extract the portable tar.gz. Disconnect and quit the old client first.
+            برای نصب این نسخه از نسخه‌های قدیمی، فایل مناسب را در پایین همین صفحه بگیرید. در اندروید در صورت تردید فایل universal.apk را انتخاب کنید. پیش از نصب روی کامپیوتر، اتصال را قطع کنید و برنامه را ببندید.
 
             ### Changes
-            - Protect subscription URLs during redirects, reject truncated downloads, and preserve unreadable desktop stores.
-            - Restore prior proxy settings on normal disconnect and improve keyboard navigation and connection status.
-            - SSH trusts the first observed host key and blocks changes. Verify server identity on first use. SSH over TLS now requires a valid certificate.
-            - Android users on official v1.3 or later can update in place. Back up profiles before reinstalling v1.1 or v1.2 due to the signing key change.
+            - Smart Connect weighs latency, throughput, DNS response jitter and unanswered probes.
+            - Automatic MTU estimates a tunnel size from the network interface. Manual MTU remains available.
+            - SSH DNS over TCP, optional server-side BadVPN UDPGW and VLESS Vision UDP/443 support.
+            - Check release notes, download verified packages and start future updates from Settings.
 
+            Android users on official v1.3 or later can update in place. Back up profiles before reinstalling v1.1 or v1.2. Quit Xenet before extracting the full Windows ZIP or Linux tar.gz, or installing the DEB.
             Verify downloads using SHA256SUMS.txt for Android and DESKTOP-SHA256SUMS.txt for desktop.
           files: |
             dist/Xenet-*.apk

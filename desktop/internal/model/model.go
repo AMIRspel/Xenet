@@ -25,6 +25,9 @@ type Group struct {
 
 // TestResult holds persisted ping/speed test results for a profile.
 type TestResult struct {
+	Samples  int     `json:"samples,omitempty"`
+	Jitter   int     `json:"jitter"`
+	Loss     int     `json:"loss"`
 	ID       string  `json:"id"`
 	Kind     string  `json:"kind"` // "ping" or "real"
 	Ping     int64   `json:"ping"` // ms, -1 if failed
@@ -36,8 +39,9 @@ type TestResult struct {
 
 // ConnectionOptions holds user connection & behavior preferences.
 type ConnectionOptions struct {
-	Mode               string `json:"mode"`               // "proxy" or "tun"
-	DNS                string `json:"dns"`                // "1.1.1.1", "8.8.8.8", "9.9.9.9", "94.140.14.14", "77.88.8.8"
+	Mode               string `json:"mode"` // "proxy" or "tun"
+	DNS                string `json:"dns"`  // "1.1.1.1", "8.8.8.8", "9.9.9.9", "94.140.14.14", "77.88.8.8"
+	MTUMode            string `json:"mtuMode"`
 	MTU                int    `json:"mtu"`                // 1280..1500
 	Mux                string `json:"mux"`                // "config", "off", "on"
 	Concurrency        int    `json:"concurrency"`        // 1..16
@@ -99,20 +103,20 @@ type TunStatus struct {
 
 // AppSnapshot is pushed to the frontend whenever state changes.
 type AppSnapshot struct {
-	State           string                `json:"state"` // "idle", "starting", "connected", "testing", "stopping"
-	Kind            string                `json:"kind"`  // "vpn", "ping", "real", "smart"
-	Mode            string                `json:"mode"`  // "proxy", "tun"
-	ActiveID        string                `json:"activeId"`
-	ActiveName      string                `json:"activeName"`
-	Done            int                   `json:"done"`
-	Total           int                   `json:"total"`
-	Error           string                `json:"error"`
-	HTTPPort        int                   `json:"httpPort"`
-	SocksPort       int                   `json:"socksPort"`
-	ConnectedAt     int64                 `json:"connectedAt"`
-	Tun             TunStatus             `json:"tun"`
-	Data            StoreData             `json:"data"`
-	UpdatingGroupID string                `json:"updatingGroupId"`
+	State           string    `json:"state"` // "idle", "starting", "connected", "testing", "stopping"
+	Kind            string    `json:"kind"`  // "vpn", "ping", "real", "smart"
+	Mode            string    `json:"mode"`  // "proxy", "tun"
+	ActiveID        string    `json:"activeId"`
+	ActiveName      string    `json:"activeName"`
+	Done            int       `json:"done"`
+	Total           int       `json:"total"`
+	Error           string    `json:"error"`
+	HTTPPort        int       `json:"httpPort"`
+	SocksPort       int       `json:"socksPort"`
+	ConnectedAt     int64     `json:"connectedAt"`
+	Tun             TunStatus `json:"tun"`
+	Data            StoreData `json:"data"`
+	UpdatingGroupID string    `json:"updatingGroupId"`
 }
 
 // SpeedProbe holds a single direct or VPN Cloudflare speed test result.
@@ -141,11 +145,12 @@ type SpeedReport struct {
 
 // SSHInput is used by the Add/Edit SSH dialog.
 type SSHInput struct {
-	ID       string `json:"id"`
-	Name     string `json:"name"`
-	Host     string `json:"host"`
-	Port     int    `json:"port"`
-	User     string `json:"user"`
-	Password string `json:"password"`
-	SNI      string `json:"sni"`
+	UDPGWPort int    `json:"udpgwPort"`
+	ID        string `json:"id"`
+	Name      string `json:"name"`
+	Host      string `json:"host"`
+	Port      int    `json:"port"`
+	User      string `json:"user"`
+	Password  string `json:"password"`
+	SNI       string `json:"sni"`
 }

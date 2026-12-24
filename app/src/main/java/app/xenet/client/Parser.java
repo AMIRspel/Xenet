@@ -54,7 +54,8 @@ public final class Parser {
    if(!sshKey.isEmpty())sshSet.put("privateKey",sshKey);
    if(!sshPhrase.isEmpty())sshSet.put("passphrase",sshPhrase);
    if(!sni.isEmpty())sshSet.put("sni",sni);
-   if(v.has("udpgwPort"))sshSet.put("udpgwPort",v.optInt("udpgwPort",7300));
+   String gateway=npvsDecode(v.optString("udpgwPort","")).trim();
+   if(!gateway.isEmpty()&&!"0".equals(gateway))sshSet.put("udpgwPort",port(gateway));
    outbound=obj("protocol",protocol,"settings",sshSet);
    outs=arr(outbound);
   } else if(raw.startsWith("vmess://")){
@@ -75,7 +76,11 @@ public final class Parser {
     case "trojan":protocol="trojan";outbound=obj("protocol",protocol,"settings",obj("servers",arr(obj("address",host,"port",p,"password",Codec.decode(user)))));if(!q.containsKey("security"))q.put("security","tls");break;
     case "ss":protocol="shadowsocks";if(q.containsKey("plugin"))throw new IllegalArgumentException("SS_PLUGIN_UNSUPPORTED");String auth=Codec.decode(user);if(!auth.contains(":"))auth=Codec.b64(auth);int c=auth.indexOf(':');if(c<1)throw new IllegalArgumentException("BAD_SS_AUTH");outbound=obj("protocol",protocol,"settings",obj("servers",arr(obj("address",host,"port",p,"method",auth.substring(0,c),"password",auth.substring(c+1)))));break;
     case "socks":case "socks5":case "http":case "https":protocol=scheme.startsWith("socks")?"socks":"http";JSONObject server=obj("address",host,"port",p);if(!user.isEmpty()){String[] pair=Codec.decode(user).split(":",2);if(pair.length!=2)throw new IllegalArgumentException("BAD_PROXY_AUTH");server.put("users",arr(obj("user",pair[0],"pass",pair[1])));}outbound=obj("protocol",protocol,"settings",obj("servers",arr(server)));if(scheme.equals("https"))q.put("security","tls");break;
-    case "ssh":protocol="ssh";String sshAuth=Codec.decode(user);if(!sshAuth.contains(":")&&!q.containsKey("password")&&!q.containsKey("privateKey")){try{String dec=Codec.b64(sshAuth);if(dec.contains(":"))sshAuth=dec;}catch(Exception ignored){}}String sshUser=sshAuth,sshPass=val(q,"password","");int sc2=sshAuth.indexOf(':');if(sc2>=0){sshUser=sshAuth.substring(0,sc2);if(sshPass.isEmpty())sshPass=sshAuth.substring(sc2+1);}String sshKey=val(q,"privateKey","");if(sshUser.isEmpty()||(sshPass.isEmpty()&&sshKey.isEmpty()))throw new IllegalArgumentException("BAD_SSH_AUTH");JSONObject sshSet=obj("address",host,"port",p,"user",sshUser,"password",sshPass);if(!sshKey.isEmpty())sshSet.put("privateKey",sshKey);if(q.containsKey("passphrase"))sshSet.put("passphrase",q.get("passphrase"));outbound=obj("protocol",protocol,"settings",sshSet);break;
+    case "ssh":protocol="ssh";String sshAuth=Codec.decode(user);if(!sshAuth.contains(":")&&!q.containsKey("password")&&!q.containsKey("privateKey")){try{String dec=Codec.b64(sshAuth);if(dec.contains(":"))sshAuth=dec;}catch(Exception ignored){}}String sshUser=sshAuth,sshPass=val(q,"password","");int sc2=sshAuth.indexOf(':');if(sc2>=0){sshUser=sshAuth.substring(0,sc2);if(sshPass.isEmpty())sshPass=sshAuth.substring(sc2+1);}String sshKey=val(q,"privateKey","");if(sshUser.isEmpty()||(sshPass.isEmpty()&&sshKey.isEmpty()))throw new IllegalArgumentException("BAD_SSH_AUTH");JSONObject sshSet=obj("address",host,"port",p,"user",sshUser,"password",sshPass);if(!sshKey.isEmpty())sshSet.put("privateKey",sshKey);if(q.containsKey("passphrase"))sshSet.put("passphrase",q.get("passphrase"));
+     if(!val(q,"sni","").isEmpty())sshSet.put("sni",q.get("sni"));
+     String gateway=val(q,"udpgwPort","");
+     if(!gateway.isEmpty()&&!"0".equals(gateway))sshSet.put("udpgwPort",port(gateway));
+     outbound=obj("protocol",protocol,"settings",sshSet);break;
     default:throw new IllegalArgumentException("UNSUPPORTED_PROTOCOL");
    }
    if(!"ssh".equals(protocol))outbound.put("streamSettings",stream(q));

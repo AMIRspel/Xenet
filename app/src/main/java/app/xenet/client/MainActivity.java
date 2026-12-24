@@ -36,7 +36,7 @@ public final class MainActivity extends Activity {
   list=new ListView(this);list.setDivider(null);list.setSelector(android.R.color.transparent);list.setVerticalScrollBarEnabled(false);list.setHorizontalScrollBarEnabled(false);list.setOverScrollMode(View.OVER_SCROLL_NEVER);list.setPadding(dp(20),0,dp(20),dp(18));list.setClipToPadding(false);list.setOnScrollListener(new AbsListView.OnScrollListener(){public void onScrollStateChanged(AbsListView v,int s){scrollState=s;if(power!=null)power.setScrolling(s!=SCROLL_STATE_IDLE);if(s==SCROLL_STATE_IDLE&&pendingRebuild){pendingRebuild=false;rebuild(true);}}public void onScroll(AbsListView v,int first,int visible,int total){}});LinearLayout hero=col();FrameLayout f=new FrameLayout(this);power=new Power();f.addView(power,new FrameLayout.LayoutParams(dp(256),dp(256),Gravity.CENTER));add(hero,f,-1,270,0);status=text("",23,true,ink);status.setGravity(Gravity.CENTER);status.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);add(hero,status,-1,-2,0);helper=text("",14,false,muted);helper.setGravity(Gravity.CENTER);helper.setMaxLines(3);add(hero,helper,-1,-2,0);activeLabel=text("",15,true,ink);activeLabel.setGravity(Gravity.CENTER);activeLabel.setPadding(dp(8),dp(10),dp(8),0);activeLabel.setMaxLines(3);add(hero,activeLabel,-1,-2,0);gap(hero,26);sectionBlock=text("Your servers",16,true,ink);add(hero,sectionBlock,-1,-2,0);gap(hero,10);list.addHeaderView(hero,null,false);adapter=new Adapter();list.setAdapter(adapter);add(root,list,-1,0,1);
   LinearLayout dock=col();dock.setPadding(dp(20),dp(10),dp(20),dp(8));add(dock,button("Add Config",R.drawable.ic_server,true,this::addMenu),-1,56,0);gap(dock,8);LinearLayout contacts=row();String[] urls={"https://t.me/XenetVPN","https://t.me/XenetBot","https://t.me/XenetSup","https://github.com/AMIRspel/Xenet"},labels={"Channel","Bot","Support","GitHub"};int[] icons={R.drawable.ic_channel,R.drawable.ic_bot,R.drawable.ic_support,R.drawable.ic_github};for(int j=0;j<4;j++){final String targetUrl=urls[j];LinearLayout cell=row();cell.setGravity(Gravity.CENTER);cell.setContentDescription(labels[j]);add(cell,icon(icons[j],muted),16,16,0);add(cell,new View(this),4,1,0);TextView label=text(labels[j],12.5f,true,muted);label.setGravity(Gravity.CENTER);label.setMaxLines(1);add(cell,label,-2,-2,0);tap(cell,12,()->openUrl(targetUrl));add(contacts,cell,0,44,1);}add(dock,contacts,-1,44,0);add(root,dock,-1,-2,0);homeNotice=new InlineNotice(this,ink,card,line,face(false),true);screenFrame.addView(homeNotice,new FrameLayout.LayoutParams(-1,-2,Gravity.TOP|Gravity.CENTER_HORIZONTAL));rebuild(false);updateStatus();if(SubscriptionJob.running())subscriptionBanner(SubscriptionFeedback.running());
  }
- private void updateStatus(){if(status==null)return;String title="Ready to connect",hint=profiles.isEmpty()?"Add a config to get started.":"Select a server, then tap Connect.";switch(state){case "connected":title="You're connected";hint="Tap the button to disconnect.";break;case "waiting_network":title="Waiting for internet…";hint="Paused while offline — will reconnect automatically.";break;case "reconnecting":title="Reconnecting…";hint="Keeping the tunnel open while the network recovers.";break;case "starting":title=kind.equals(EngineService.VPN)?"Connecting…":kind.equals(EngineService.SMART)?"Testing for fastest server…":kind.equals(EngineService.DIAG)?"Checking VPN…":"Preparing test…";hint="Tap again to cancel.";break;case "testing":title=kind.equals(EngineService.SMART)?"Testing for fastest server…":kind.equals(EngineService.DIAG)?"Checking VPN…":"Testing your servers";hint=kind.equals(EngineService.DIAG)?"Verifying connection through your selected server":done+" of "+total+" checked · tap to stop";break;case "stopping":title="Stopping…";hint="Please wait a moment.";break;}
+ private void updateStatus(){if(status==null)return;String title="Ready to connect",hint=profiles.isEmpty()?"Add a config to get started.":"Select a server, then tap Connect.";switch(state){case "connected":title="You're connected";hint="Tap the button to disconnect.";break;case "waiting_network":title="Waiting for internet…";hint="Paused while offline — will reconnect automatically.";break;case "reconnecting":title="Reconnecting…";hint="Keeping the tunnel open while the network recovers.";break;case "starting":title=kind.equals(EngineService.VPN)?"Connecting…":kind.equals(EngineService.SMART)?"Checking server quality…":kind.equals(EngineService.DIAG)?"Checking VPN…":"Preparing test…";hint="Tap again to cancel.";break;case "testing":title=kind.equals(EngineService.SMART)?"Checking server quality…":kind.equals(EngineService.DIAG)?"Checking VPN…":"Testing your servers";hint=kind.equals(EngineService.DIAG)?"Verifying connection through your selected server":done+" of "+total+" checked · tap to stop";break;case "stopping":title="Stopping…";hint="Please wait a moment.";break;}
   if(state.equals("idle")&&!lastError.isEmpty()){title="Something needs attention";hint=message(lastError);}status.setText(title);helper.setText(hint);activeLabel.setVisibility((state.equals("connected")||state.equals("reconnecting"))&&!activeName.isEmpty()?View.VISIBLE:View.GONE);activeLabel.setText((state.equals("reconnecting")?"Reconnecting to: ":"Connected to: ")+activeName);sectionBlock.setVisibility(profiles.isEmpty()?View.GONE:View.VISIBLE);power.stateChanged();power.setContentDescription(busy()?"Stop connection or test":"Connect VPN");}
  private interface Edit {void apply(JSONObject d)throws Exception;}
  private void load(){io.execute(()->{try{JSONObject d=new Store(this).transaction(null);apply(d);}catch(Exception e){showError(e);}});}
@@ -192,6 +192,10 @@ public final class MainActivity extends Activity {
     double speed=r.optDouble("mbps",-1);
     long bytes=r.optLong("bytes",0);
     if(ping>=0)lines.append("Real ping: ").append(ping).append(" ms");
+    if(r.optInt("loss",-1)>=0){
+     lines.append("\nDNS probe loss: ").append(r.optInt("loss")).append("%");
+     if(r.optInt("jitter",-1)>=0)lines.append(" · Jitter: ").append(r.optInt("jitter")).append(" ms");
+    }
     if(speed>=0){if(lines.length()>0)lines.append("\n");lines.append(String.format(Locale.US,"Download speed: %.2f Mbps",speed));}
     if(bytes>0){if(lines.length()>0)lines.append("\n");lines.append("Sampled data: ").append(formatBytes(bytes));}
     String ago=formatTimeAgo(r.optLong("testedAt",0));
@@ -324,12 +328,17 @@ public final class MainActivity extends Activity {
    EditText user=field("Username",fUser,false);
    EditText pass=field("Password",fPass,false);pass.setInputType(InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_VARIATION_PASSWORD);
    EditText sni=field("SNI (optional, for SSH-SSL)",fSni,false);
+   int savedGateway=preserved==null?0:preserved.optInt("udpgwPort",0);
+   EditText gateway=field("UDP gateway port (optional)",savedGateway>0?String.valueOf(savedGateway):"",false);
+   gateway.setInputType(InputType.TYPE_CLASS_NUMBER);
    add(b,name,-1,-2,0);gap(b,10);
    add(b,host,-1,-2,0);gap(b,10);
    add(b,port,-1,-2,0);gap(b,10);
    add(b,user,-1,-2,0);gap(b,10);
    add(b,pass,-1,-2,0);gap(b,10);
-   add(b,sni,-1,-2,0);gap(b,16);
+   add(b,sni,-1,-2,0);gap(b,10);
+   add(b,gateway,-1,-2,0);gap(b,6);
+   add(b,text("For UDP calls, enter the BadVPN UDPGW port supplied by your SSH provider. Leave blank for TCP only.",13,false,muted),-1,-2,0);gap(b,16);
    add(b,button(existing==null?"Save SSH server":"Save changes",0,true,()->{
     String h=host.getText().toString().trim(),pt=port.getText().toString().trim(),u=user.getText().toString().trim(),pw=pass.getText().toString(),nm=name.getText().toString().trim(),sniVal=sni.getText().toString().trim();
     if(pt.isEmpty())pt="22";
@@ -339,10 +348,11 @@ public final class MainActivity extends Activity {
      if(h.isEmpty()||u.isEmpty()||(pw.isEmpty()&&existingKey.isEmpty())){notice("Fill in host, username, and password.");return;}
      JSONObject set=Parser.obj("address",h,"port",pNum,"user",u,"password",pw);
      if(!sniVal.isEmpty())set.put("sni",sniVal);
+     String gatewayText=gateway.getText().toString().trim();
+     if(!gatewayText.isEmpty())set.put("udpgwPort",Parser.port(gatewayText));
      if(preserved!=null){
       if(!existingKey.isEmpty())set.put("privateKey",existingKey);
       if(!preserved.optString("passphrase","").isEmpty())set.put("passphrase",preserved.optString("passphrase"));
-      if(preserved.has("udpgwPort"))set.put("udpgwPort",preserved.optInt("udpgwPort",7300));
      }
      JSONObject out=Parser.obj("protocol","ssh","tag","proxy","settings",set);
      String id=existing!=null?existing.id:UUID.randomUUID().toString();
@@ -416,6 +426,7 @@ public final class MainActivity extends Activity {
   final int proxy=state.equals("connected")?subscriptionProxyPort:0;
   io.execute(()->{
    UpdateChecker.Result res=UpdateChecker.check(cur,proxy);
+   boolean cached=res.updateAvailable&&UpdateChecker.cached(getApplicationContext(),res);
    main.post(()->{
     if(isDestroyed())return;
     if(!res.ok){
@@ -427,9 +438,47 @@ public final class MainActivity extends Activity {
      return;
     }
     sheet("Update Available",(b,d)->{
-     add(b,text("A new version of Xenet ("+res.latestVersion+") is available on GitHub. You are currently running v"+cur+".",15,false,muted),-1,-2,0);
-     gap(b,18);
-     add(b,button("Update on GitHub",R.drawable.ic_github,true,()->{d.dismiss();openUrl(res.releaseUrl);}),-1,-2,0);
+     add(b,text("v"+cur+"  →  "+res.latestVersion,18,true,ink),-1,-2,0);
+     gap(b,14);add(b,text("WHAT’S NEW",12,true,muted),-1,-2,0);gap(b,6);
+     TextView notes=text(res.notes.isEmpty()?"No release notes provided.":res.notes.replaceAll("(?m)^#{1,6} +",""),15,false,ink);
+     notes.setTextDirection(View.TEXT_DIRECTION_FIRST_STRONG);
+     ScrollView details=new ScrollView(this);details.addView(notes);details.setNestedScrollingEnabled(true);
+     add(b,details,-1,180,0);gap(b,12);
+     if(res.asset.isEmpty()){
+      add(b,text("Verified APK unavailable. Check back later.",14,false,muted),-1,-2,0);
+      add(b,button("View release",0,true,()->openUrl(res.releaseUrl)),-1,-2,0);
+     }else{
+      TextView status=text(String.format(Locale.US,"%.1f MB • Android",res.size/1e6),14,false,muted);
+      add(b,status,-1,-2,0);
+      ProgressBar bar=new ProgressBar(this,null,android.R.attr.progressBarStyleHorizontal);
+      add(b,bar,-1,16,0);gap(b,8);
+      View install=button("Install update",0,true,()->{
+       try{
+        status.setText(UpdateProvider.install(this)?getString(R.string.update_confirm):getString(R.string.update_allow));
+       }catch(Exception e){status.setText(getString(R.string.update_installer));}
+      });
+      install.setVisibility(View.GONE);
+      View[] download=new View[1];
+      download[0]=button("Download update",0,true,()->{
+       download[0].setVisibility(View.GONE);bar.setProgress(0);status.setText(getString(R.string.update_starting));
+       int port=state.equals("connected")?subscriptionProxyPort:0;
+       io.execute(()->{
+        try{
+         UpdateChecker.download(getApplicationContext(),res,port,n->main.post(()->{
+          bar.setProgress(n);status.setText(n==100?getString(R.string.update_checking):getString(R.string.update_percent,n));
+         }));
+         main.post(()->{if(d.isShowing()){status.setText(getString(R.string.update_verified));install.setVisibility(View.VISIBLE);}});
+        }catch(Exception e){
+         main.post(()->{if(d.isShowing()){status.setText(getString(R.string.update_failed));download[0].setVisibility(View.VISIBLE);}});
+        }
+       });
+      });
+      if(cached){
+       download[0].setVisibility(View.GONE);install.setVisibility(View.VISIBLE);
+       status.setText(getString(R.string.update_verified));bar.setProgress(100);
+      }
+      add(b,download[0],-1,-2,0);add(b,install,-1,-2,0);
+     }
      gap(b,10);
      add(b,button("Later",0,false,d::dismiss),-1,-2,0);
     });
@@ -510,7 +559,7 @@ public final class MainActivity extends Activity {
   try{o=new ConnectionOptions(data==null?null:data.optJSONObject("options"));}catch(Exception e){try{o=ConnectionOptions.defaults();}catch(Exception ignored){return;}}
   final int autoHours=o.subAutoUpdateHours;
   final String routeSub=(o.bypassLan?"LAN Direct":"All IPs")+" · "+(o.bypassIran?"Iran Direct":"Iran VPN")+" · Sniffing "+(o.sniffing?"On":"Off")+" · "+o.domainStrategy;
-  final String netSub="DNS "+o.dns+" · MTU "+o.mtu+" · IPv6 "+(o.ipv6?"On":"Off")+(o.tcpFastOpen?" · TFO":"");
+  final String netSub="DNS "+o.dns+" · MTU "+(o.autoMtu?"Auto":o.mtu)+" · IPv6 "+(o.ipv6?"On":"Off")+(o.tcpFastOpen?" · TFO":"");
   final String muxSub="Mux "+(o.mux.equals("on")?"On ("+o.concurrency+")":o.mux.equals("off")?"Off":"Config")+" · Fragment "+(o.fragment.equals("tlshello")?"On ("+o.fragmentSize+")":"Config");
   final String recSub="Auto-reconnect "+(o.reconnect?"On":"Off")+" · "+o.retryCount+" retries · "+(o.pingTimeout/1000)+"s ("+o.pingUrl+")";
   sheet("Connection settings",(b,d)->{
@@ -579,14 +628,14 @@ public final class MainActivity extends Activity {
    add(b,button("Save routing settings",0,true,()->{try{saveConnectionPatch(Parser.obj("bypassLan",lan.isChecked(),"bypassIran",iran.isChecked(),"sniffing",sniff.isChecked(),"domainStrategy",strats[strat.getSelectedItemPosition()]),d);}catch(Exception e){showError(e);}}),-1,-2,0);
   }else if(section==0){
    String[] servers={"1.1.1.1","8.8.8.8","9.9.9.9","94.140.14.14","77.88.8.8"};
-   int[] mtus={1280,1360,1400,1500};
-   int mtuIdx=o.mtu==1280?0:o.mtu==1360?1:o.mtu==1500?3:2;
+   int[] mtus={1400,1280,1360,1400,1500};
+   int mtuIdx=o.autoMtu?0:o.mtu==1280?1:o.mtu==1360?2:o.mtu==1500?4:3;
    LinearLayout g1=settingGroup(b);
    Spinner dns=optionPicker(g1,"Tunnel DNS",new String[]{"Cloudflare · 1.1.1.1","Google · 8.8.8.8","Quad9 · 9.9.9.9","AdGuard · 94.140.14.14","Yandex · 77.88.8.8"},index(servers,o.dns));
    gap(g1,8);add(g1,text("DNS server used for apps inside the VPN tunnel.",13,false,muted),-1,-2,0);
    gap(b,12);
    LinearLayout g2=settingGroup(b);
-   Spinner mtu=optionPicker(g2,"Packet size (MTU)",new String[]{"1280 · best for mobile","1360 · balanced","1400 · default","1500 · standard"},mtuIdx);
+   Spinner mtu=optionPicker(g2,"Packet size (MTU)",new String[]{"Auto · adapt to network","1280 · mobile","1360 · balanced","1400 · fixed","1500 · standard"},mtuIdx);
    gap(g2,12);
    Switch ipv6=styledSwitch("IPv6 Routing",o.ipv6);
    add(g2,ipv6,-1,-2,0);
@@ -598,7 +647,7 @@ public final class MainActivity extends Activity {
    Switch tfo=styledSwitch("TCP Fast Open",o.tcpFastOpen);
    add(g3,tfo,-1,-2,0);
    gap(b,18);
-   add(b,button("Save network settings",0,true,()->{try{saveConnectionPatch(Parser.obj("dns",servers[dns.getSelectedItemPosition()],"mtu",mtus[mtu.getSelectedItemPosition()],"ipv6",ipv6.isChecked(),"keepAlive",keep.getSelectedItemPosition()==1?"on":"config","tcpFastOpen",tfo.isChecked()),d);}catch(Exception e){showError(e);}}),-1,-2,0);
+   add(b,button("Save network settings",0,true,()->{try{saveConnectionPatch(Parser.obj("dns",servers[dns.getSelectedItemPosition()],"autoMtu",mtu.getSelectedItemPosition()==0,"mtu",mtus[mtu.getSelectedItemPosition()],"ipv6",ipv6.isChecked(),"keepAlive",keep.getSelectedItemPosition()==1?"on":"config","tcpFastOpen",tfo.isChecked()),d);}catch(Exception e){showError(e);}}),-1,-2,0);
   }else if(section==1){
    LinearLayout g1=settingGroup(b);
    Spinner mux=optionPicker(g1,"Mux",new String[]{"Use config settings","Off","On · compatible profiles"},o.mux.equals("on")?2:o.mux.equals("off")?1:0);

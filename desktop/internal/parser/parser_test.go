@@ -3,6 +3,7 @@ package parser
 import (
 	"encoding/base64"
 	"encoding/json"
+	"strings"
 	"testing"
 )
 
@@ -76,5 +77,14 @@ func TestMultiLineBatchSkipsUnsupported(t *testing.T) {
 	}
 	if len(rows) != 1 || rows[0].Name != "Keep" {
 		t.Fatalf("unexpected rows: %+v", rows)
+	}
+}
+
+func TestSSHGatewayImport(t *testing.T) {
+	for _, uri := range []string{"ssh://test:password@example.org:22?udpgwPort=7301", "npvt-ssh://" + base64.StdEncoding.EncodeToString([]byte(`{"sshHost":"example.org","sshUsername":"test","sshPassword":"password","udpgwPort":7301}`))} {
+		ps, err := Batch(uri, "")
+		if err != nil || len(ps) != 1 || !strings.Contains(ps[0].Outbounds, `"udpgwPort":7301`) {
+			t.Fatal("gateway import", err)
+		}
 	}
 }

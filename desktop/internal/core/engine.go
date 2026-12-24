@@ -110,6 +110,9 @@ func resolveCertPin(p model.Profile, timeout time.Duration) string {
 
 // Start launches an Xray (and optional SSH) instance for the given profile.
 func Start(p model.Profile, opts model.ConnectionOptions, enableTUN bool, dualSSH bool) (*Instance, error) {
+	if enableTUN && (opts.MTUMode == "auto" || (opts.MTUMode == "" && opts.MTU == 1400)) {
+		opts.MTU = adaptiveMTU(routeMTU(opts.DNS), p.Protocol == "ssh")
+	}
 	xrayBin, assetDir, err := FindXrayBinary()
 	if err != nil {
 		return nil, err
@@ -236,9 +239,9 @@ func Start(p model.Profile, opts model.ConnectionOptions, enableTUN bool, dualSS
 	return nil, errors.New("CORE_START")
 }
 
-// Alive returns true if the Xray process is still running.
+// Alive requires both Xray and, for SSH profiles, a connected transport.
 func (i *Instance) Alive() bool {
-	if i == nil {
+	if i == nil || (i.ssh != nil && !i.ssh.connected()) {
 		return false
 	}
 	select {

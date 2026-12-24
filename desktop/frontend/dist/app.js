@@ -117,6 +117,10 @@
 
   function qualityLabel(res) {
     if (!res) return null;
+    if (res.samples) {
+      const jitter = res.jitter >= 0 ? ' · ±' + res.jitter + ' ms' : '';
+      return {text: res.ping + ' ms' + jitter + ' · DNS loss ' + res.loss + '%', cls: res.loss ? 'bad' : 'good'};
+    }
     if (res.error) return { text: res.error, cls: 'bad' };
     if (res.mbps > 0) {
       const tag = res.mbps >= 15 ? 'Fast' : res.mbps >= 5 ? 'Good' : res.mbps >= 1.5 ? 'Fair' : 'Slow';
@@ -171,7 +175,7 @@
       title = "You're connected";
       sub = snap.mode === 'tun' ? 'Full-device TUN VPN active · click to disconnect.' : `System Proxy active (:${snap.httpPort}) · click to disconnect.`;
     } else if (state === 'starting') {
-      title = kind === 'smart' ? 'Finding fastest server…' : 'Connecting…';
+      title = kind === 'smart' ? 'Checking server quality…' : 'Connecting…';
       sub = 'Click again to cancel.';
     } else if (state === 'testing') {
       title = kind === 'smart' ? 'Smart Auto-Connect…' : 'Testing your servers';
@@ -207,7 +211,7 @@
     $('badge-tun').textContent = tun && tun.ready ? 'READY' : 'GRANT';
     $('sub-tun-status').textContent = (tun && tun.detail) || '';
     $('opt-dns').value = opts.dns || '1.1.1.1';
-    $('opt-mtu').value = String(opts.mtu || 1400);
+    $('opt-mtu').value = opts.mtuMode === 'auto' || (!opts.mtuMode && opts.mtu === 1400) ? 'auto' : String(opts.mtu || 1400);
     $('opt-strategy').value = opts.domainStrategy || 'AsIs';
     $('opt-mux').value = opts.mux || 'config';
     $('opt-fragment').value = opts.fragment || 'config';
@@ -296,7 +300,7 @@
       const bolt = document.createElement('button');
       bolt.type = 'button';
       bolt.className = 'tool-ic bolt';
-      bolt.title = 'Smart Auto-Connect to fastest server';
+      bolt.title = 'Smart Auto-Connect by stability and speed';
       bolt.innerHTML = ICONS.bolt;
       bolt.addEventListener('click', () => callSafe(() => api().SmartConnect(sec.id)));
       rowTools.appendChild(bolt);
@@ -474,13 +478,14 @@
   }
 
   function openEditSSH(p) {
-    let user = '', pass = '', sni = '';
+    let user = '', pass = '', sni = '', gateway = '';
     try {
       const outs = JSON.parse(p.outbounds);
       const set = outs[0].settings || {};
       user = set.user || '';
       pass = set.password || '';
       sni = set.sni || '';
+      gateway = set.udpgwPort || '';
     } catch (_) {}
     $('ssh-error').textContent = '';
     $('dlg-ssh-title').textContent = p ? 'Edit SSH Server' : 'Add SSH Server';
@@ -491,6 +496,7 @@
     $('ssh-user').value = user;
     $('ssh-pass').value = pass;
     $('ssh-sni').value = sni;
+    $('ssh-udp').value = gateway;
     $('dlg-ssh').showModal();
   }
 
@@ -720,12 +726,13 @@
   }
 
   $('btn-save-ssh').addEventListener('click', async () => {
-    if (!$('ssh-port').reportValidity()) return;
+    if (!$('ssh-port').reportValidity() || !$('ssh-udp').reportValidity()) return;
     const payload = {
       id: $('ssh-id').value,
       name: $('ssh-name').value.trim(),
       host: $('ssh-host').value.trim(),
       port: $('ssh-port').valueAsNumber || 22,
+      udpgwPort: $('ssh-udp').valueAsNumber || 0,
       user: $('ssh-user').value.trim(),
       password: $('ssh-pass').value,
       sni: $('ssh-sni').value.trim(),
@@ -776,7 +783,7 @@
 
   $('opt-mtu').addEventListener('change', () => {
     if (!snap) return;
-    callSafe(() => api().SaveOptions({ ...snap.data.options, mtu: parseInt($('opt-mtu').value, 10) || 1400 }));
+    callSafe(() => api().SaveOptions({ ...snap.data.options, mtuMode: $('opt-mtu').value === 'auto' ? 'auto' : 'manual', mtu: parseInt($('opt-mtu').value, 10) || 1400 }));
   });
 
   $('opt-strategy').addEventListener('change', () => {
@@ -863,9 +870,17 @@
     } catch (_) {}
   });
 
-  let latestReleaseUrl = 'https://github.com/AMIRspel/Xenet/releases/latest';
+  let release, ready = false, updating = false;
+  const updateBtn = $('btn-open-update'), updateStatus = $('update-status');
+  const progress = $('update-progress');
+  window.runtime?.EventsOn?.('update-progress', n => {
+    progress.value = n;
+    updateStatus.textContent = n === 100 ? 'Verifying download…' : 'Downloading • ' + n + '%';
+  });
 
   $('btn-check-update').addEventListener('click', async () => {
+    if (updating) { $('dlg-settings').close(); $('dlg-update').showModal(); return; }
+    $('btn-check-update').disabled = true;
     $('badge-update').textContent = '…';
     $('sub-update-status').textContent = 'Checking GitHub Releases…';
     try {
@@ -882,21 +897,49 @@
         showToast(`Xenet v${res.currentVersion} is already up to date.`);
         return;
       }
-      latestReleaseUrl = res.releaseUrl || latestReleaseUrl;
+      ready = ready && release?.latestVersion === res.latestVersion && release.asset.digest === res.asset.digest;
+      release = res;
+      progress.hidden = true;
+      $('update-notes').textContent = (res.notes || 'No release notes provided.').replace(/^#{1,6} +/gm, '');
+      updateBtn.textContent = ready ? 'Install update' : res.asset.name ? 'Download update' : 'View release';
+      updateStatus.textContent = ready ? 'Verified • Installing will interrupt your VPN.' : res.asset.name ?
+        (res.asset.size / 1e6).toFixed(1) + ' MB • ' + res.asset.name.split('-').slice(2).join('-') : 'Verified package not available yet.';
       $('badge-update').textContent = res.latestVersion;
       $('sub-update-status').textContent = `New version ${res.latestVersion} available!`;
       $('dlg-settings').close();
-      $('dlg-update-copy').textContent = `A new version of Xenet (${res.latestVersion}) is available on GitHub. You are currently running v${res.currentVersion}.`;
+      $('dlg-update-copy').textContent = 'v' + res.currentVersion + '  →  ' + res.latestVersion;
       $('dlg-update').showModal();
     } catch (e) {
       $('badge-update').textContent = 'CHECK';
       showToast(String(e));
-    }
+    } finally { $('btn-check-update').disabled = false; }
   });
 
-  $('btn-open-update').addEventListener('click', () => {
-    $('dlg-update').close();
-    callSafe(() => api().OpenExternal(latestReleaseUrl));
+  updateBtn.addEventListener('click', async () => {
+    if (!release || updating) return;
+    if (!release.asset.name) return callSafe(() => api().OpenExternal(release.releaseUrl));
+    updating = updateBtn.disabled = true;
+    try {
+      if (!ready) {
+        progress.hidden = false;
+        progress.value = 0;
+        updateStatus.textContent = 'Starting download…';
+        await api().DownloadUpdate(release.latestVersion);
+        ready = true;
+        updateStatus.textContent = 'Verified • Installing will interrupt your VPN.';
+        updateBtn.textContent = release.asset.name.endsWith('.deb') ? 'Open installer' : 'Install and restart';
+      } else {
+        updateStatus.textContent = 'Preparing installation…';
+        await api().InstallUpdate(release.latestVersion);
+        updateStatus.textContent = release.asset.name.endsWith('.deb') ? 'Confirm installation, then restart Xenet.' : 'Restarting Xenet…';
+      }
+    } catch (e) {
+      updateStatus.textContent = String(e);
+      updateBtn.textContent = ready ? 'Retry installation' : 'Retry download';
+    } finally {
+      updating = updateBtn.disabled = false;
+      progress.hidden = true;
+    }
   });
 
   document.querySelectorAll('.contact-link').forEach((btn) => {
