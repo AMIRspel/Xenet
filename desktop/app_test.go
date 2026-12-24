@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"testing"
+	"time"
 
 	"app.xenet.desktop/internal/model"
 )
@@ -73,5 +74,29 @@ func TestDeleteDuringRefresh(t *testing.T) {
 	}
 	if len(a.store.Load().Groups) != 0 {
 		t.Fatal("deleted group restored")
+	}
+}
+
+func TestClearLearnedSession(t *testing.T) {
+	a := isolatedApp(t)
+	p := model.Profile{ID: "first", Outbounds: "test"}
+	_, err := a.store.Update(func(d *model.StoreData) error { d.Profiles = []model.Profile{p}; return nil })
+	if err != nil {
+		t.Fatal(err)
+	}
+	sample := sessionSample{server: model.ServerKey(p), network: "wifi", start: time.Now()}
+	a.sample = sample
+	a.finishSession("session")
+	if len(a.store.Load().History) != 1 || len(a.GetSnapshot().Data.History) != 0 {
+		t.Fatal("session persistence or privacy")
+	}
+	a.sample = sample
+	if err = a.ClearLearningHistory(); err != nil {
+		t.Fatal(err)
+	}
+	a.finishSession("drop")
+	d := a.store.Load()
+	if len(d.History) != 0 || len(d.Profiles) != 1 {
+		t.Fatal("cleared history reappeared or profile lost")
 	}
 }

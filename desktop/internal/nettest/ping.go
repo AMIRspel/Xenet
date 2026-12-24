@@ -189,6 +189,9 @@ func sampleDownload(ctx context.Context, httpPort int, endpoint string, maxBytes
 
 // PickBest returns the fastest working profile from target based on real speed + latency.
 func PickBest(target []model.Profile, results map[string]model.TestResult) *model.Profile {
+	return HistoryPlan{}.Best(target, results)
+}
+func (plan HistoryPlan) Best(target []model.Profile, results map[string]model.TestResult) *model.Profile {
 	var best *model.Profile
 	var high float64
 	for i, p := range target {
@@ -196,7 +199,7 @@ func PickBest(target []model.Profile, results map[string]model.TestResult) *mode
 		if !ok || r.Ping < 0 || (r.Error != "" && r.Error != "SHORT_SAMPLE") {
 			continue
 		}
-		score := qualityScore(r)
+		score := qualityScore(r) + plan.Bias[p.ID]
 		if best == nil || score > high {
 			best = &target[i]
 			high = score

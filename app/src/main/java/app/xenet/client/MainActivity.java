@@ -614,6 +614,7 @@ public final class MainActivity extends Activity {
  private void connectionSettings(){
   ConnectionOptions o;
   try{o=new ConnectionOptions(data==null?null:data.optJSONObject("options"));}catch(Exception e){try{o=ConnectionOptions.defaults();}catch(Exception ignored){return;}}
+  final ConnectionOptions smartOptions=o;
   final int autoHours=o.subAutoUpdateHours;
   final String routeSub=(o.bypassLan?"LAN Direct":"All IPs")+" · "+(o.bypassIran?"Iran Direct":"Iran VPN")+" · Sniffing "+(o.sniffing?"On":"Off")+" · "+o.domainStrategy;
   final String netSub="DNS "+o.dns+" · MTU "+(o.autoMtu?"Auto":o.mtu)+" · IPv6 "+(o.ipv6?"On":"Off")+(o.tcpFastOpen?" · TFO":"");
@@ -631,6 +632,8 @@ public final class MainActivity extends Activity {
    gap(b,16);
    add(b,text("CONNECTION & ROUTING",12,true,muted),-1,-2,0);
    gap(b,10);
+   add(b,settingsCard(R.drawable.ic_speed,"Smart Connection",smartOptions.disableLearning?"Learning off":"7 days · "+(smartOptions.sharedHistory?"All networks":"Per network"),null,false,()->{d.dismiss();smartPreferences(smartOptions);}),-1,-2,0);
+   gap(b,10);
    add(b,settingsCard(R.drawable.ic_grid,"Routing & Bypass",routeSub,null,false,()->{d.dismiss();editConnectionSection(3);}),-1,-2,0);
    gap(b,10);
    add(b,settingsCard(R.drawable.ic_globe,"Network & DNS",netSub,null,false,()->{d.dismiss();editConnectionSection(0);}),-1,-2,0);
@@ -640,6 +643,24 @@ public final class MainActivity extends Activity {
    add(b,settingsCard(R.drawable.ic_speed,"Recovery & Ping",recSub,null,false,()->{d.dismiss();editConnectionSection(2);}),-1,-2,0);
    gap(b,18);
    add(b,button("Restore connection defaults",0,false,()->{if(!canEdit())return;d.dismiss();edit(x->{ConnectionOptions current=new ConnectionOptions(x.optJSONObject("options"));x.put("options",ConnectionOptions.defaults().json().put("appMode",current.appMode).put("packages",new JSONArray(current.packages)));},FeedbackPolicy.Event.DEFAULTS_RESTORED);}),-1,-2,0);
+  });
+ }
+ private void smartPreferences(ConnectionOptions o){
+  sheet("Smart Connection",(b,d)->{
+   LinearLayout g=settingGroup(b);
+   Switch learn=styledSwitch("Learn from connections",!o.disableLearning);
+   Switch network=styledSwitch("Rank by network",!o.sharedHistory);
+   network.setEnabled(learn.isChecked());
+   learn.setOnCheckedChangeListener((v,on)->network.setEnabled(on));
+   add(g,learn,-1,-2,0);gap(g,12);add(g,network,-1,-2,0);
+   gap(b,12);add(b,text("Smart Connect uses up to 7 days of local connection and test results. Recent results count more. Network type is used when a network ID is unavailable.",14,false,muted),-1,-2,0);
+   gap(b,18);add(b,button("Save settings",0,true,()->{
+    try{saveConnectionPatch(Parser.obj("disableLearning",!learn.isChecked(),"sharedHistory",!network.isChecked()),d);}catch(Exception e){notice("Could not save settings.");}
+   }),-1,-2,0);
+   gap(b,10);add(b,button("Clear learning history",0,false,()->{
+    if(!canEdit())return;
+    d.dismiss();confirm("Clear learning history?","Remove saved ranking history for all networks. Profiles and subscriptions will stay intact.","Clear history",()->edit(x->x.remove("history"),FeedbackPolicy.Event.HISTORY_CLEARED));
+   }),-1,-2,0);
   });
  }
  private void editSubAutoUpdate(int currentHours){

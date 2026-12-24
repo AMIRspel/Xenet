@@ -7,6 +7,7 @@ import (
 	"os"
 	"path/filepath"
 	"sync"
+	"time"
 
 	"app.xenet.desktop/internal/model"
 )
@@ -76,10 +77,12 @@ func (s *Store) loadUnlocked() (model.StoreData, error) {
 	if d.Options.Theme == "" {
 		d.Options.Theme = "system"
 	}
+	d.PruneHistory(time.Now().UnixMilli())
 	return d, nil
 }
 
 func (s *Store) saveUnlocked(d model.StoreData) error {
+	d.PruneHistory(time.Now().UnixMilli())
 	if d.Profiles == nil {
 		d.Profiles = []model.Profile{}
 	}

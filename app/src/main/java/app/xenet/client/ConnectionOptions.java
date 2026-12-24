@@ -4,7 +4,7 @@ import org.json.*;import java.util.*;
 public final class ConnectionOptions {
  public final String mux,fragment,dns,appMode,fragmentSize,fragmentDelay,keepAlive,domainStrategy,pingUrl;
  public final int concurrency,mtu,retryCount,retryDelay,pingTimeout,subAutoUpdateHours;
- public final boolean autoMtu,reconnect,bypassLan,bypassIran,sniffing,ipv6,tcpFastOpen;
+ public final boolean disableLearning,sharedHistory,autoMtu,reconnect,bypassLan,bypassIran,sniffing,ipv6,tcpFastOpen;
  public final Set<String> packages;
  public ConnectionOptions(JSONObject v)throws Exception {
   JSONObject o=v==null?new JSONObject():v;
@@ -16,6 +16,7 @@ public final class ConnectionOptions {
   appMode=o.optString("appMode","all");
   concurrency=o.optInt("concurrency",4);
   mtu=o.optInt("mtu",1400);
+  disableLearning=o.optBoolean("disableLearning",false);sharedHistory=o.optBoolean("sharedHistory",false);
   autoMtu=o.optBoolean("autoMtu",mtu==1400);
   reconnect=o.optBoolean("reconnect",true);
   bypassLan=o.optBoolean("bypassLan",false);
@@ -59,7 +60,7 @@ public final class ConnectionOptions {
   packages=Collections.unmodifiableSet(p);
  }
  public JSONObject json()throws Exception{
-  return Parser.obj("mux",mux,"fragment",fragment,"dns",dns,"appMode",appMode,"concurrency",concurrency,"mtu",mtu,"autoMtu",autoMtu,"reconnect",reconnect,"bypassLan",bypassLan,"bypassIran",bypassIran,"sniffing",sniffing,"ipv6",ipv6,"tcpFastOpen",tcpFastOpen,"domainStrategy",domainStrategy,"pingUrl",pingUrl,"packages",new JSONArray(packages),"fragmentSize",fragmentSize,"fragmentDelay",fragmentDelay,"keepAlive",keepAlive,"retryCount",retryCount,"retryDelay",retryDelay,"pingTimeout",pingTimeout,"subAutoUpdateHours",subAutoUpdateHours);
+  return Parser.obj("mux",mux,"fragment",fragment,"dns",dns,"appMode",appMode,"concurrency",concurrency,"mtu",mtu,"autoMtu",autoMtu,"disableLearning",disableLearning,"sharedHistory",sharedHistory,"reconnect",reconnect,"bypassLan",bypassLan,"bypassIran",bypassIran,"sniffing",sniffing,"ipv6",ipv6,"tcpFastOpen",tcpFastOpen,"domainStrategy",domainStrategy,"pingUrl",pingUrl,"packages",new JSONArray(packages),"fragmentSize",fragmentSize,"fragmentDelay",fragmentDelay,"keepAlive",keepAlive,"retryCount",retryCount,"retryDelay",retryDelay,"pingTimeout",pingTimeout,"subAutoUpdateHours",subAutoUpdateHours);
  }
  public static ConnectionOptions defaults()throws Exception{return new ConnectionOptions(null);}
  public static boolean muxCompatible(JSONObject proxy){String p=proxy.optString("protocol");JSONObject stream=proxy.optJSONObject("streamSettings");String net=stream==null?"tcp":stream.optString("network","tcp");if(!Arrays.asList("vmess","vless","trojan").contains(p)||!Arrays.asList("tcp","raw","ws").contains(net))return false;return !proxy.toString().contains("xtls-rprx");}

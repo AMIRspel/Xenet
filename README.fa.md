@@ -33,22 +33,22 @@
 
 <div dir="rtl">
 
-## دانلود مستقیم (`v1.5.1`)
+## دانلود مستقیم (`v1.6.0`)
 
 ### اندروید (۷.۰ به بالا)
 
 <p>
-  <a href="https://github.com/AMIRspel/Xenet/releases/download/v1.5.1/Xenet-1.5.1-universal.apk">
+  <a href="https://github.com/AMIRspel/Xenet/releases/download/v1.6.0/Xenet-1.6.0-universal.apk">
     <img src="https://img.shields.io/badge/%D8%AF%D8%A7%D9%86%D9%84%D9%88%D8%AF_APK-%D9%87%D9%85%D9%87_%DA%AF%D9%88%D8%B4%DB%8C%E2%80%8C%D9%87%D8%A7_(%D9%BE%DB%8C%D8%B4%D9%86%D9%87%D8%A7%D8%AF%DB%8C)-181c22?style=for-the-badge&logo=android&logoColor=white" alt="دانلود نسخه اندروید" />
   </a>
 </p>
 
-- نسخه‌های دیگر: [ARM64 (۶۴ بیتی)](https://github.com/AMIRspel/Xenet/releases/download/v1.5.1/Xenet-1.5.1-arm64-v8a.apk) · [ARMv7 (۳۲ بیتی)](https://github.com/AMIRspel/Xenet/releases/download/v1.5.1/Xenet-1.5.1-armeabi-v7a.apk)
+- نسخه‌های دیگر: [ARM64 (۶۴ بیتی)](https://github.com/AMIRspel/Xenet/releases/download/v1.6.0/Xenet-1.6.0-arm64-v8a.apk) · [ARMv7 (۳۲ بیتی)](https://github.com/AMIRspel/Xenet/releases/download/v1.6.0/Xenet-1.6.0-armeabi-v7a.apk)
 
 ### ویندوز (۱۰ و ۱۱ · ۶۴ بیتی)
 
 <p>
-  <a href="https://github.com/AMIRspel/Xenet/releases/download/v1.5.1/Xenet-1.5.1-windows-amd64.zip">
+  <a href="https://github.com/AMIRspel/Xenet/releases/download/v1.6.0/Xenet-1.6.0-windows-amd64.zip">
     <img src="https://img.shields.io/badge/%D8%AF%D8%A7%D9%86%D9%84%D9%88%D8%AF_ZIP-%D9%88%DB%8C%D9%86%D8%AF%D9%88%D8%B2_64_%D8%A8%DB%8C%D8%AA%DB%8C-181c22?style=for-the-badge&logo=windows&logoColor=white" alt="دانلود نسخه ویندوز" />
   </a>
 </p>
@@ -56,25 +56,25 @@
 ### لینوکس (۶۴ بیتی)
 
 <p>
-  <a href="https://github.com/AMIRspel/Xenet/releases/download/v1.5.1/Xenet-1.5.1-linux-amd64.deb">
+  <a href="https://github.com/AMIRspel/Xenet/releases/download/v1.6.0/Xenet-1.6.0-linux-amd64.deb">
     <img src="https://img.shields.io/badge/%D8%AF%D8%A7%D9%86%D9%84%D9%88%D8%AF_.DEB-%D8%A7%D9%88%D8%A8%D9%88%D9%86%D8%AA%D9%88_%2F_%D8%AF%D8%A8%DB%8C%D8%A7%D9%86-181c22?style=for-the-badge&logo=ubuntu&logoColor=white" alt="دانلود پکیج لینوکس DEB" />
   </a>
   &nbsp;
-  <a href="https://github.com/AMIRspel/Xenet/releases/download/v1.5.1/Xenet-1.5.1-linux-amd64.tar.gz">
+  <a href="https://github.com/AMIRspel/Xenet/releases/download/v1.6.0/Xenet-1.6.0-linux-amd64.tar.gz">
     <img src="https://img.shields.io/badge/%D8%AF%D8%A7%D9%86%D9%84%D9%88%D8%AF_.TAR.GZ-%D9%86%D8%B3%D8%AE%D9%87_%D9%BE%D8%B1%D8%AA%D8%A7%D8%A8%D9%84-2b313a?style=for-the-badge&logo=linux&logoColor=white" alt="دانلود نسخه پرتابل لینوکس" />
   </a>
 </p>
 
-> بررسی اصالت فایل‌ها: [SHA256 اندروید](https://github.com/AMIRspel/Xenet/releases/download/v1.5.1/SHA256SUMS.txt) · [SHA256 دسکتاپ](https://github.com/AMIRspel/Xenet/releases/download/v1.5.1/DESKTOP-SHA256SUMS.txt) · [همه نسخه‌ها](https://github.com/AMIRspel/Xenet/releases)
+> بررسی اصالت فایل‌ها: [SHA256 اندروید](https://github.com/AMIRspel/Xenet/releases/download/v1.6.0/SHA256SUMS.txt) · [SHA256 دسکتاپ](https://github.com/AMIRspel/Xenet/releases/download/v1.6.0/DESKTOP-SHA256SUMS.txt) · [همه نسخه‌ها](https://github.com/AMIRspel/Xenet/releases)
 
 <details>
 <summary><b>راهنمای کوتاه نصب</b></summary>
 
-- **اندروید:** فایل `Xenet-1.5.1-universal.apk` را باز و نصب کنید. نسخه‌های رسمی از ۱٫۳ به بعد به‌صورت مستقیم به‌روز می‌شوند. در نسخه‌های ۱٫۱ و ۱٫۲ به دلیل تغییر امضا، پیش از نصب مجدد از کانفیگ‌ها پشتیبان بگیرید.
-- **ویندوز:** فایل `Xenet-1.5.1-windows-amd64.zip` را اکسترکت و `Xenet.exe` را اجرا کنید (هم **System Proxy** و هم **TUN Mode** دارد).
+- **اندروید:** فایل `Xenet-1.6.0-universal.apk` را باز و نصب کنید. نسخه‌های رسمی از ۱٫۳ به بعد به‌صورت مستقیم به‌روز می‌شوند. در نسخه‌های ۱٫۱ و ۱٫۲ به دلیل تغییر امضا، پیش از نصب مجدد از کانفیگ‌ها پشتیبان بگیرید.
+- **ویندوز:** فایل `Xenet-1.6.0-windows-amd64.zip` را اکسترکت و `Xenet.exe` را اجرا کنید (هم **System Proxy** و هم **TUN Mode** دارد).
 - **لینوکس:**
   ```bash
-  sudo apt install ./Xenet-1.5.1-linux-amd64.deb
+  sudo apt install ./Xenet-1.6.0-linux-amd64.deb
   ```
 
 </details>
@@ -82,6 +82,14 @@
 ---
 
 ## تنظیمات اتصال و به‌روزرسانی
+
+### انتخاب هوشمند سرور
+
+برای انتخاب هوشمند، دکمهٔ صاعقهٔ گروه را بزنید. برنامه به‌طور پیش‌فرض حداکثر ۱۲۰۰ نتیجهٔ تست و اتصال از هفت روز اخیر را در رتبه‌بندی استفاده می‌کند و به نتیجه‌های تازه‌تر وزن بیشتری می‌دهد. اگر دو گزینهٔ با سابقهٔ مثبت در ۲۴ ساعت گذشته وجود داشته باشند، ابتدا آن دو و یک گزینهٔ تازه یا کمتر آزمایش‌شده بررسی می‌شوند. اگر کیفیت فعلی کافی نباشد، بقیهٔ سرورها هم تست می‌شوند.
+
+در بخش Smart Connection تنظیمات (در اندروید زیر Connection Settings) می‌توانید یادگیری را خاموش کنید، رتبه‌بندی مشترک برای همهٔ شبکه‌ها را انتخاب کنید یا تاریخچه را پاک کنید. بسته به امکانات سیستم، تشخیص شبکه با اپراتور، شناسهٔ شبکه، رابط یا نوع اتصال انجام می‌شود. در نتیجه ممکن است چند شبکه تاریخچهٔ مشترکی داشته باشند. تاریخچه شامل شناسه‌های هش‌شده و معیارهای اتصال است و روی دستگاه می‌ماند. سابقهٔ مرور وب ثبت نمی‌شود.
+
+### به‌روزرسانی و تنظیمات
 
 هنگام ورود، برنامه نسخهٔ جدید را از گیت‌هاب بررسی می‌کند. اگر نشان ↑ Update را دیدید، آن را بزنید و از Open Settings به Check for Updates بروید. دانلود خودکار نیست.
 

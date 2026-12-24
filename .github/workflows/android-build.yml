@@ -106,18 +106,19 @@ jobs:
           body: |
             ## Xenet ${{ github.ref_name }}
 
-            ### تغییرات اندروید، ویندوز و لینوکس
-            - هنگام ورود به برنامه، وجود نسخهٔ جدید در پس‌زمینه بررسی می‌شود.
-            - اگر نسخهٔ تازه‌ای موجود باشد، نشان سبز ↑ Update در بالای صفحه ظاهر می‌شود.
-            - با لمس نشان و انتخاب Open Settings، گزینهٔ Check for Updates در تنظیمات برجسته می‌شود. دانلود و نصب به انتخاب شماست.
+            ### انتخاب هوشمند در اندروید، ویندوز و لینوکس
+            - دکمهٔ صاعقه حالا سابقهٔ هفت روز اخیر را همراه با تست زنده بررسی می‌کند. نتیجه‌های تازه‌تر وزن بیشتری دارند.
+            - انتخاب بر اساس شبکه به‌طور پیش‌فرض فعال است. اگر سیستم شناسهٔ دقیق ندهد، از نوع اتصال یا رابط شبکه استفاده می‌شود.
+            - با سابقهٔ کافی، ابتدا سه گزینه بررسی می‌شوند. اگر کیفیت کافی نباشد، تست به سایر سرورهای گروه گسترش می‌یابد.
+            - در Smart Connection می‌توانید یادگیری یا رتبه‌بندی جداگانه را خاموش و تاریخچهٔ محلی را پاک کنید. در اندروید این بخش در Connection Settings است.
 
-            برای دریافت این نسخه از ۱٫۵٫۰، در تنظیمات Check for Updates را بزنید. نشان خودکار از نسخهٔ ۱٫۵٫۱ برای انتشارهای بعدی نمایش داده می‌شود.
+            ### Smart Connection
+            - Smart Connect now combines live checks with up to seven days of local connection history, weighted toward recent results.
+            - Rank by network when possible. Network type or adapter is used if a precise identifier is unavailable.
+            - Test three candidates first when enough history exists, then expand the test if necessary.
+            - Control learning, network separation and history deletion in Settings. Existing profiles are preserved.
 
-            ### Changes
-            - Xenet checks for updates quietly when you open the app. A small green Update badge appears only when a newer release is available.
-            - Select the badge and choose Open Settings to find Check for Updates. Downloads and installation remain manual.
-
-            From 1.5.0, use Settings → Check for Updates to get this release. For manual installation, choose the universal APK, the full Windows ZIP, or the Linux DEB or tar.gz. Quit the desktop client before replacing files.
+            Use Settings → Check for Updates, or install the universal APK, full Windows ZIP, Linux DEB or portable tar.gz. Quit the desktop client before manually replacing files.
             Verify downloads using SHA256SUMS.txt for Android and DESKTOP-SHA256SUMS.txt for desktop.
           files: |
             dist/Xenet-*.apk

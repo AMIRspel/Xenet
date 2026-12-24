@@ -24,6 +24,7 @@ import (
 
 // App is the Wails-bound backend controller for Xenet Desktop.
 type App struct {
+	sample  sessionSample
 	updates updateState
 	ctx     context.Context
 	store   *store.Store
@@ -155,6 +156,7 @@ func (a *App) GetSnapshot() model.AppSnapshot {
 	a.mu.Unlock()
 
 	data := a.store.Load()
+	data.History = nil
 	mode := data.Options.Mode
 	if state == "connected" {
 		mode = "proxy"
@@ -476,6 +478,9 @@ func (a *App) SaveOptions(opts model.ConnectionOptions) error {
 	}
 	prev := a.store.Load().Options
 	_, err := a.store.Update(func(d *model.StoreData) error {
+		if d.Options.DisableLearning != opts.DisableLearning || d.Options.SharedHistory != opts.SharedHistory {
+			d.HistoryEpoch++
+		}
 		d.Options = opts
 		return nil
 	})
@@ -563,12 +568,19 @@ func (a *App) connectProfile(p model.Profile, opts model.ConnectionOptions) erro
 	a.mu.Unlock()
 	a.emit()
 
+	if !opts.DisableLearning {
+		a.sample = sessionSample{server: model.ServerKey(p), network: networkKey(opts), epoch: a.store.Load().HistoryEpoch, start: time.Now()}
+	}
 	inst, err := core.Start(p, opts, enableTUN, true)
+	if err != nil {
+		a.finishSession("failure")
+	}
 	var restore func() error
 	if err == nil && !enableTUN {
 		restore, err = sysnet.SetSystemProxy(inst.HTTPPort, inst.SocksPort)
 		if err != nil {
 			inst.Stop()
+			a.sample = sessionSample{}
 			err = errors.New("PROXY_SETUP_FAILED")
 		}
 	}
@@ -585,6 +597,7 @@ func (a *App) connectProfile(p model.Profile, opts model.ConnectionOptions) erro
 	}
 
 	a.mu.Lock()
+	a.sample.start = time.Now()
 	a.engine = inst
 	a.restoreProxy = restore
 	a.activeTun = enableTUN
@@ -604,6 +617,7 @@ func (a *App) connectProfile(p model.Profile, opts model.ConnectionOptions) erro
 		isCurrent := a.engine == watched
 		a.mu.Unlock()
 		if isCurrent {
+			a.finishSession("drop")
 			_ = a.disconnectLocked()
 		}
 	}(inst)
@@ -637,6 +651,7 @@ func (a *App) disconnectLocked() error {
 		restoreErr = errors.New("PROXY_RESTORE_FAILED")
 	}
 	if eng != nil {
+		a.finishSession("session")
 		eng.Stop()
 	}
 
@@ -754,7 +769,7 @@ func (a *App) StartRealTest(scope string) error {
 	return a.runRealOrSmart(scope, false)
 }
 
-// SmartConnect runs Real Test on all servers in scope and ranks servers by stability, latency and speed.
+// SmartConnect runs live tests on promising servers in scope and ranks servers by stability, latency and speed.
 func (a *App) SmartConnect(scope string) error {
 	return a.runRealOrSmart(scope, true)
 }
@@ -770,6 +785,12 @@ func (a *App) runRealOrSmart(scope string, autoConnect bool) error {
 		return err
 	}
 
+	data := a.store.Load()
+	network := networkKey(opts)
+	plan := nettest.HistoryPlan{First: len(target)}
+	if autoConnect && network != "" {
+		plan = nettest.MakePlan(target, data, network, time.Now().UnixMilli())
+	}
 	kind := "real"
 	if autoConnect {
 		kind = "smart"
@@ -780,7 +801,7 @@ func (a *App) runRealOrSmart(scope string, autoConnect bool) error {
 	a.state = "testing"
 	a.kind = kind
 	a.done = 0
-	a.total = len(target)
+	a.total = plan.First
 	a.lastErr = ""
 	a.taskCancel = cancel
 	a.mu.Unlock()
@@ -788,7 +809,18 @@ func (a *App) runRealOrSmart(scope string, autoConnect bool) error {
 
 	go func() {
 		results := map[string]model.TestResult{}
-		for _, p := range target {
+		for index, p := range target {
+			if index == plan.First {
+				if plan.Enough(results) {
+					break
+				}
+				a.mu.Lock()
+				if ctx.Err() == nil {
+					a.total = len(target)
+				}
+				a.mu.Unlock()
+				a.emit()
+			}
 			if ctx.Err() != nil {
 				break
 			}
@@ -799,6 +831,17 @@ func (a *App) runRealOrSmart(scope string, autoConnect bool) error {
 			results[p.ID] = res
 			_, _ = a.store.Update(func(d *model.StoreData) error {
 				d.Results[p.ID] = res
+				if network != "" && !d.Options.DisableLearning && data.HistoryEpoch == d.HistoryEpoch {
+					event := "test"
+					if res.Ping < 0 {
+						event = "failure"
+					}
+					loss := res.Loss
+					if res.Samples == 0 {
+						loss = 50
+					}
+					d.History = append(d.History, model.Observation{At: time.Now().UnixMilli(), Network: network, Server: model.ServerKey(p), Event: event, Ping: res.Ping, Mbps: res.Mbps, Jitter: res.Jitter, Loss: loss})
+				}
 				return nil
 			})
 			a.mu.Lock()
@@ -816,7 +859,7 @@ func (a *App) runRealOrSmart(scope string, autoConnect bool) error {
 		}
 
 		if autoConnect {
-			best := nettest.PickBest(target, results)
+			best := plan.Best(target, results)
 			if best == nil {
 				a.mu.Lock()
 				a.state = "idle"
@@ -845,7 +888,7 @@ func (a *App) runRealOrSmart(scope string, autoConnect bool) error {
 	return nil
 }
 
-const DesktopVersion = "1.5.1"
+const DesktopVersion = "1.6.0"
 
 // RunSpeedTest runs the dedicated Cloudflare Speed Test (Direct + VPN if connected).
 func (a *App) RunSpeedTest() model.SpeedReport {

@@ -39,6 +39,8 @@ type TestResult struct {
 
 // ConnectionOptions holds user connection & behavior preferences.
 type ConnectionOptions struct {
+	DisableLearning    bool   `json:"disableLearning"`
+	SharedHistory      bool   `json:"sharedHistory"`
 	Mode               string `json:"mode"` // "proxy" or "tun"
 	DNS                string `json:"dns"`  // "1.1.1.1", "8.8.8.8", "9.9.9.9", "94.140.14.14", "77.88.8.8"
 	MTUMode            string `json:"mtuMode"`
@@ -86,11 +88,13 @@ func DefaultOptions() ConnectionOptions {
 
 // StoreData is the persisted JSON root document.
 type StoreData struct {
-	Profiles []Profile             `json:"profiles"`
-	Groups   []Group               `json:"groups"`
-	Selected string                `json:"selected"`
-	Results  map[string]TestResult `json:"results"`
-	Options  ConnectionOptions     `json:"options"`
+	History      []Observation         `json:"history,omitempty"`
+	HistoryEpoch uint64                `json:"historyEpoch,omitempty"`
+	Profiles     []Profile             `json:"profiles"`
+	Groups       []Group               `json:"groups"`
+	Selected     string                `json:"selected"`
+	Results      map[string]TestResult `json:"results"`
+	Options      ConnectionOptions     `json:"options"`
 }
 
 // TunStatus describes whether the OS has granted TUN mode privileges.

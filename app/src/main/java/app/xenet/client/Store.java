@@ -20,7 +20,7 @@ public final class Store {
  }
  private void save(JSONObject data)throws Exception {Cipher c=Cipher.getInstance("AES/GCM/NoPadding");c.init(Cipher.ENCRYPT_MODE,key());byte[] iv=c.getIV();if(iv.length!=12)throw new IOException("KEY_IV");byte[] cipher=c.doFinal(data.toString().getBytes("UTF-8"));FileOutputStream out=null;try{out=atomic.startWrite();out.write(iv);out.write(cipher);atomic.finishWrite(out);}catch(Exception e){if(out!=null)atomic.failWrite(out);throw e;}}
  public interface Change {void apply(JSONObject d)throws Exception;}
- public JSONObject transaction(Change change)throws Exception {synchronized(Store.class){try(RandomAccessFile f=new RandomAccessFile(lock,"rw");FileLock l=f.getChannel().lock()){JSONObject d=load();if(change!=null){change.apply(d);validate(d);save(d);}return d;}}}
+ public JSONObject transaction(Change change)throws Exception {synchronized(Store.class){try(RandomAccessFile f=new RandomAccessFile(lock,"rw");FileLock l=f.getChannel().lock()){JSONObject d=load();if(change==null)ConnectionHistory.prune(d,System.currentTimeMillis());if(change!=null){change.apply(d);validate(d);save(d);}return d;}}}
  static void validate(JSONObject d)throws Exception {
   new ConnectionOptions(d.optJSONObject("options"));
   JSONArray a=d.getJSONArray("profiles");
@@ -41,6 +41,8 @@ public final class Store {
    while(it.hasNext()){String k=it.next();if(!validIds.contains(k)||res.optJSONObject(k)==null)stale.add(k);}
    for(String k:stale)res.remove(k);
   }
+  ConnectionHistory.prune(d,System.currentTimeMillis());
+  if(d.has("history")&&d.toString().getBytes("UTF-8").length>4*1024*1024-28)d.remove("history");
   if(d.toString().getBytes("UTF-8").length>4*1024*1024-28)throw new IllegalArgumentException("STORE_TOO_LARGE");
  }
  public static void append(JSONObject d,List<Profile> rows)throws Exception {JSONArray a=d.getJSONArray("profiles");if(a.length()+rows.size()>LIMIT)throw new IllegalArgumentException("LIMIT_100");for(Profile p:rows)a.put(p.json());}

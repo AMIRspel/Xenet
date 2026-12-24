@@ -14,14 +14,14 @@ func adaptiveMTU(link int, ssh bool) int {
 }
 
 // UDP connect selects a route locally. No packet is sent to the resolver.
-func routeMTU(dns string) int {
+func RouteInterface(dns string) net.Interface {
 	ip := net.ParseIP(dns)
 	if ip == nil {
-		return 0
+		return net.Interface{}
 	}
 	c, err := net.DialUDP("udp", nil, &net.UDPAddr{IP: ip, Port: 53})
 	if err != nil {
-		return 0
+		return net.Interface{}
 	}
 	defer c.Close()
 	local := c.LocalAddr().(*net.UDPAddr).IP
@@ -33,9 +33,11 @@ func routeMTU(dns string) int {
 		addresses, _ := iface.Addrs()
 		for _, addr := range addresses {
 			if n, ok := addr.(*net.IPNet); ok && n.IP.Equal(local) {
-				return iface.MTU
+				return iface
 			}
 		}
 	}
-	return 0
+	return net.Interface{}
 }
+
+func routeMTU(dns string) int { return RouteInterface(dns).MTU }

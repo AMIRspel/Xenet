@@ -35,7 +35,7 @@ public final class EngineService extends VpnService {
     runVpnLoop(job,p);
    } else if(SMART.equals(job.kind)){
     if(hasVpn())throw new IOException("OTHER_VPN");if(target.isEmpty())throw new IOException("NO_PROFILE");
-    runRealTestAll(job,target,store);
+    runRealTestAll(job,target,store,data);
     job.check();
     Profile best=pickBestByQuality(target);
     if(best==null)throw new IOException("NO_WORKING_SERVER");
@@ -62,29 +62,37 @@ public final class EngineService extends VpnService {
     runParallelPing(job,target,store);
    } else {
     if(hasVpn())throw new IOException("OTHER_VPN");if(target.isEmpty())throw new IOException("NO_PROFILE");
-    runRealTestAll(job,target,store);
+    runRealTestAll(job,target,store,data);
    }
   } catch(InterruptedException e){error="CANCELLED";}catch(Throwable e){error=e instanceof LinkageError?"CORE_UNAVAILABLE":Net.error(e);}
   finally {state="stopping";publish();cleanup();main.post(()->{tasks.finish(job);kind="";state="idle";publish();stopForeground(true);stopSelf();});}
  }
- private void runRealTestAll(Tasks.Job job,List<Profile> target,Store store)throws Exception {
-  state="testing";done=0;total=target.size();publish();
-  List<String> targetIds=new ArrayList<>(target.size());for(Profile p:target)targetIds.add(p.id);
-  try{store.transaction(d->Store.clearResults(d,targetIds));}catch(Exception ignored){}
-  List<Net.Result> pendingSave=new ArrayList<>();
-  try{
-   for(Profile p:target){job.check();if(hasVpn())throw new IOException("OTHER_VPN");Net.Result result;
+ private ConnectionHistory plan;
+ private void runRealTestAll(Tasks.Job job,List<Profile> target,Store store,JSONObject data)throws Exception {
+  String network=NetworkIdentity.read(this,options);
+  plan=new ConnectionHistory(target,data,SMART.equals(job.kind)?network:"",options.sharedHistory,System.currentTimeMillis());
+  state="testing";done=0;total=plan.first;publish();
+   for(Profile p:target){
+    job.check();
+    if(done==plan.first){
+     synchronized(results){if(ConnectionHistory.enough(results.values()))break;}
+     total=target.size();publish();
+    }
+    if(hasVpn())throw new IOException("OTHER_VPN");Net.Result result;
     try{int http=port(),socks=port();while(socks==http)socks=port();startCore(p,http,socks);job.check();result=Net.measure(p,http,options.pingTimeout,tasks,job,timer);
      if(SMART.equals(job.kind)&&result.ping>=0)ServerQuality.probe(result,socks,options.dns,job);}
     catch(InterruptedException e){throw e;}
     catch(Exception e){result=new Net.Result(p.id,REAL,-1,0,-1,Net.error(e),System.currentTimeMillis());}
     finally{stopCore();}
     job.check();synchronized(results){results.put(p.id,result);}
-    pendingSave.add(result);
-    if(pendingSave.size()>=2){flushResults(store,pendingSave);}
+    Net.Result measured=result;
+    boolean learn=!network.isEmpty()&&network.equals(NetworkIdentity.read(this,options));
+    try{store.transaction(d->{
+     Store.saveResult(d,measured);
+     if(learn)ConnectionHistory.append(d,network,ConnectionHistory.server(p),measured.ping<0?"failure":"test",0,measured);
+    });}catch(Exception ignored){}
     done++;publish();
    }
-  }finally{flushResults(store,pendingSave);}
  }
  private Profile pickBestByQuality(List<Profile> target){
   Profile best=null;double high=Double.NEGATIVE_INFINITY;
@@ -92,14 +100,33 @@ public final class EngineService extends VpnService {
    for(Profile p:target){
     Net.Result r=results.get(p.id);
     if(r==null||r.ping<0)continue;
-    double score=ServerQuality.score(r.ping,r.mbps,r.jitter,r.loss);
+    double score=ServerQuality.score(r.ping,r.mbps,r.jitter,r.loss)+plan.bias.getOrDefault(p.id,0.0);
     if(score>high){high=score;best=p;}
    }
   }
   return best;
  }
+ private String sessionNetwork="";
+ private long sessionStart;
+ private void finishSession(Profile p,String event){
+  String key=sessionNetwork;sessionNetwork="";
+  if(key.isEmpty())return;
+  long seconds=sessionStart==0?0:Math.max(0,SystemClock.elapsedRealtime()-sessionStart)/1000;
+  try{new Store(this).transaction(d->ConnectionHistory.append(d,key,ConnectionHistory.server(p),event,seconds,null));}catch(Exception ignored){}
+ }
  private void runVpnLoop(Tasks.Job job,Profile p)throws Exception {
-  activeProfileId=p.id;activeProfileName=p.name;watchNetworks();startVpn(job,p);job.check();state="connected";publish();
+  sessionNetwork=NetworkIdentity.read(this,options);sessionStart=0;
+  try{watchVpn(job,p);}
+  catch(Exception e){
+   if(sessionStart==0){
+    if(job.cancelled.get()||e instanceof InterruptedException||"VPN_PERMISSION".equals(e.getMessage())||!physicalNetwork())sessionNetwork="";
+    else finishSession(p,"failure");
+   }
+   throw e;
+  }finally{finishSession(p,"session");}
+ }
+ private void watchVpn(Tasks.Job job,Profile p)throws Exception {
+  activeProfileId=p.id;activeProfileName=p.name;watchNetworks();startVpn(job,p);job.check();sessionStart=SystemClock.elapsedRealtime();state="connected";publish();
   long seen=networkVersion,stable=SystemClock.elapsedRealtime();int attempts=0,offlineTicks=0;
   while(!job.cancelled.get()){
    job.check();
@@ -111,7 +138,7 @@ public final class EngineService extends VpnService {
    boolean changed=networkVersion!=seen&&RetryPolicy.settled(now,lastNetworkChange);
    if(offline&&options.reconnect){
     // Internet genuinely dropped for 2s+ (e.g. phone call or signal loss): cleanly pause until internet returns.
-    offlineTicks=0;
+    finishSession(p,"session");offlineTicks=0;
     stopNativeOnly();
     state="waiting_network";publish();
     while(!physicalNetwork()){pause(job,800);}
@@ -131,10 +158,11 @@ public final class EngineService extends VpnService {
      catch(InterruptedException stop){throw stop;}
      catch(Exception retry){if(attempts>=maxRetries)throw new IOException("RECONNECT_FAILED");}
     }
-    job.check();seen=networkVersion;stable=SystemClock.elapsedRealtime();state="connected";publish();
+    job.check();seen=networkVersion;stable=SystemClock.elapsedRealtime();sessionStart=stable;sessionNetwork=NetworkIdentity.read(this,options);state="connected";publish();
     continue;
    }
    if(manual||failed||(options.reconnect&&changed)){
+    finishSession(p,failed&&!manual&&!changed&&offlineTicks==0?"drop":"session");
     if(!options.reconnect&&!manual)throw new IOException("TUN_EXIT");
     state="reconnecting";publish();
     if(manual||now-stable>60000)attempts=0;
@@ -150,7 +178,7 @@ public final class EngineService extends VpnService {
      catch(InterruptedException stop){throw stop;}
      catch(Exception retry){if(attempts>=options.retryCount)throw new IOException("RECONNECT_FAILED");}
     }
-    job.check();seen=networkVersion;stable=SystemClock.elapsedRealtime();state="connected";publish();
+    job.check();seen=networkVersion;stable=SystemClock.elapsedRealtime();sessionStart=stable;sessionNetwork=NetworkIdentity.read(this,options);state="connected";publish();
    }
    pause(job,500);
   }

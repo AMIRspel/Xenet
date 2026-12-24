@@ -211,6 +211,14 @@
     $('badge-tun').textContent = tun && tun.ready ? 'READY' : 'GRANT';
     $('sub-tun-status').textContent = (tun && tun.detail) || '';
     $('opt-dns').value = opts.dns || '1.1.1.1';
+    for (const [id, enabled] of [['learn-history', !opts.disableLearning], ['rank-network', !opts.sharedHistory]]) {
+      const row = $(id);
+      row.setAttribute('aria-checked', String(enabled));
+      row.classList.toggle('on', enabled);
+      row.querySelector('.badge').textContent = enabled ? 'ON' : 'OFF';
+    }
+    $('rank-network').disabled = !!opts.disableLearning;
+
     $('opt-mtu').value = opts.mtuMode === 'auto' || (!opts.mtuMode && opts.mtu === 1400) ? 'auto' : String(opts.mtu || 1400);
     $('opt-strategy').value = opts.domainStrategy || 'AsIs';
     $('opt-mux').value = opts.mux || 'config';
@@ -754,6 +762,22 @@
       applyTheme(opts.theme);
       callSafe(() => api().SaveOptions(opts));
     });
+  });
+
+  for (const [id, key] of [['learn-history', 'disableLearning'], ['rank-network', 'sharedHistory']]) {
+    $(id).addEventListener('click', () => {
+      if (!snap) return;
+      const opts = snap.data.options;
+      callSafe(() => api().SaveOptions({ ...opts, [key]: !opts[key] }));
+    });
+  }
+  $('clear-history').addEventListener('click', () => {
+    openConfirm('Clear learning history?', 'Remove saved rankings for all networks. Profiles and subscriptions will stay intact.', 'Clear history',
+      () => callSafe(async () => {
+        await api().ClearLearningHistory();
+        $('dlg-settings').close();
+        showToast('Learning history cleared.');
+      }));
   });
 
   $('btn-toggle-lan').addEventListener('click', () => {
