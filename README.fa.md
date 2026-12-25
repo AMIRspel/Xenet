@@ -1,157 +1,111 @@
 <div align="center">
 
-<img src="docs/banner.svg" alt="Xenet" width="100%" />
+<img src="design/readme/cover-fa.png" width="100%" alt="Xenet · کلاینت متن‌باز SSH و V2Ray برای اندروید، ویندوز و لینوکس">
 
-<br/>
+[وب‌سایت](https://amirspel.github.io/Xenet/) · **[English](README.md)** · [تغییرات نسخه](https://github.com/AMIRspel/Xenet/releases/latest) · [پشتیبانی](https://t.me/XenetSup)
 
-[![آخرین نسخه](https://img.shields.io/github/v/release/AMIRspel/Xenet?style=flat-square&label=%D9%86%D8%B3%D8%AE%D9%87&color=1f242c)](https://github.com/AMIRspel/Xenet/releases/latest)
-[![تعداد دانلود](https://img.shields.io/github/downloads/AMIRspel/Xenet/total?style=flat-square&label=Downloads&color=2b313a)](https://github.com/AMIRspel/Xenet/releases)
-[![ستاره‌ها](https://img.shields.io/github/stars/AMIRspel/Xenet?style=flat-square&label=Stars&color=2b313a)](https://github.com/AMIRspel/Xenet/stargazers)
-[![بیلد اندروید](https://img.shields.io/github/actions/workflow/status/AMIRspel/Xenet/android-build.yml?style=flat-square&label=Android&logo=android&logoColor=white)](https://github.com/AMIRspel/Xenet/actions/workflows/android-build.yml)
-[![بیلد دسکتاپ](https://img.shields.io/github/actions/workflow/status/AMIRspel/Xenet/desktop-build.yml?style=flat-square&label=Desktop&logo=go&logoColor=white)](https://github.com/AMIRspel/Xenet/actions/workflows/desktop-build.yml)
-[![لایسنس](https://img.shields.io/badge/License-GPL--3.0-2b313a?style=flat-square)](LICENSE)
+### دانلود Xenet · v1.7.1
 
-<br/>
+<a href="https://github.com/AMIRspel/Xenet/releases/download/v1.7.1/Xenet-1.7.1-universal.apk"><img src="design/readme/android.svg" width="156" alt="دانلود Android · Universal APK"></a> <a href="https://github.com/AMIRspel/Xenet/releases/download/v1.7.1/Xenet-1.7.1-windows-amd64.zip"><img src="design/readme/windows.svg" width="156" alt="دانلود Windows · ZIP"></a> <a href="https://github.com/AMIRspel/Xenet/releases/download/v1.7.1/Xenet-1.7.1-linux-amd64.deb"><img src="design/readme/debian.svg" width="156" alt="دانلود Linux · DEB"></a> <a href="https://github.com/AMIRspel/Xenet/releases/download/v1.7.1/Xenet-1.7.1-linux-amd64.tar.gz"><img src="design/readme/portable.svg" width="156" alt="دانلود Linux · TAR.GZ"></a>
 
-<a href="https://amirspel.github.io/Xenet/">
-  <img src="https://img.shields.io/badge/%D8%B5%D9%81%D8%AD%D9%87_%D8%AF%D8%A7%D9%86%D9%84%D9%88%D8%AF_%D8%B3%D8%A7%DB%8C%D8%AA-amirspel.github.io/Xenet-111317?style=for-the-badge&logo=googlechrome&logoColor=white" alt="باز کردن صفحه دانلود سایت" />
-</a>
-
-<br/><br/>
-
-[**English**](README.md) · [**سایت دانلود**](https://amirspel.github.io/Xenet/) · [**کانال تلگرام**](https://t.me/XenetVPN) · [**ربات**](https://t.me/XenetBot) · [**پشتیبانی**](https://t.me/XenetSup)
+<sub>اندروید ۷ به بالا · ویندوز ۱۰ و ۱۱ · لینوکس ۶۴ بیتی</sub>
 
 </div>
-
----
-
-<div align="center">
-  <img src="docs/preview.svg" alt="پیش‌نمایش نسخه موبایل و دسکتاپ Xenet" width="100%" />
-</div>
-
----
 
 <div dir="rtl">
 
-## دانلود مستقیم (`v1.7.1`)
-
-### اندروید (۷.۰ به بالا)
-
-<p>
-  <a href="https://github.com/AMIRspel/Xenet/releases/download/v1.7.1/Xenet-1.7.1-universal.apk">
-    <img src="https://img.shields.io/badge/%D8%AF%D8%A7%D9%86%D9%84%D9%88%D8%AF_APK-%D9%87%D9%85%D9%87_%DA%AF%D9%88%D8%B4%DB%8C%E2%80%8C%D9%87%D8%A7_(%D9%BE%DB%8C%D8%B4%D9%86%D9%87%D8%A7%D8%AF%DB%8C)-181c22?style=for-the-badge&logo=android&logoColor=white" alt="دانلود نسخه اندروید" />
-  </a>
-</p>
-
-- نسخه‌های دیگر: [ARM64 (۶۴ بیتی)](https://github.com/AMIRspel/Xenet/releases/download/v1.7.1/Xenet-1.7.1-arm64-v8a.apk) · [ARMv7 (۳۲ بیتی)](https://github.com/AMIRspel/Xenet/releases/download/v1.7.1/Xenet-1.7.1-armeabi-v7a.apk)
-
-### ویندوز (۱۰ و ۱۱ · ۶۴ بیتی)
-
-<p>
-  <a href="https://github.com/AMIRspel/Xenet/releases/download/v1.7.1/Xenet-1.7.1-windows-amd64.zip">
-    <img src="https://img.shields.io/badge/%D8%AF%D8%A7%D9%86%D9%84%D9%88%D8%AF_ZIP-%D9%88%DB%8C%D9%86%D8%AF%D9%88%D8%B2_64_%D8%A8%DB%8C%D8%AA%DB%8C-181c22?style=for-the-badge&logo=windows&logoColor=white" alt="دانلود نسخه ویندوز" />
-  </a>
-</p>
-
-### لینوکس (۶۴ بیتی)
-
-<p>
-  <a href="https://github.com/AMIRspel/Xenet/releases/download/v1.7.1/Xenet-1.7.1-linux-amd64.deb">
-    <img src="https://img.shields.io/badge/%D8%AF%D8%A7%D9%86%D9%84%D9%88%D8%AF_.DEB-%D8%A7%D9%88%D8%A8%D9%88%D9%86%D8%AA%D9%88_%2F_%D8%AF%D8%A8%DB%8C%D8%A7%D9%86-181c22?style=for-the-badge&logo=ubuntu&logoColor=white" alt="دانلود پکیج لینوکس DEB" />
-  </a>
-  &nbsp;
-  <a href="https://github.com/AMIRspel/Xenet/releases/download/v1.7.1/Xenet-1.7.1-linux-amd64.tar.gz">
-    <img src="https://img.shields.io/badge/%D8%AF%D8%A7%D9%86%D9%84%D9%88%D8%AF_.TAR.GZ-%D9%86%D8%B3%D8%AE%D9%87_%D9%BE%D8%B1%D8%AA%D8%A7%D8%A8%D9%84-2b313a?style=for-the-badge&logo=linux&logoColor=white" alt="دانلود نسخه پرتابل لینوکس" />
-  </a>
-</p>
-
-> بررسی اصالت فایل‌ها: [SHA256 اندروید](https://github.com/AMIRspel/Xenet/releases/download/v1.7.1/SHA256SUMS.txt) · [SHA256 دسکتاپ](https://github.com/AMIRspel/Xenet/releases/download/v1.7.1/DESKTOP-SHA256SUMS.txt) · [همه نسخه‌ها](https://github.com/AMIRspel/Xenet/releases)
-
 <details>
-<summary><b>راهنمای کوتاه نصب</b></summary>
+<summary><b>کدام فایل را دانلود کنم؟</b></summary>
 
-- **اندروید:** فایل `Xenet-1.7.1-universal.apk` را باز و نصب کنید. نسخه‌های رسمی از ۱٫۳ به بعد به‌صورت مستقیم به‌روز می‌شوند. در نسخه‌های ۱٫۱ و ۱٫۲ به دلیل تغییر امضا، پیش از نصب مجدد از کانفیگ‌ها پشتیبان بگیرید.
-- **ویندوز:** فایل `Xenet-1.7.1-windows-amd64.zip` را اکسترکت و `Xenet.exe` را اجرا کنید (هم **System Proxy** و هم **TUN Mode** دارد).
-- **لینوکس:**
-  ```bash
-  sudo apt install ./Xenet-1.7.1-linux-amd64.deb
-  ```
+- **اندروید** — اگر مدل پردازنده را نمی‌دانید، نسخهٔ Universal را بگیرید. برای دانلود کم‌حجم‌تر، نسخهٔ مناسب دستگاه را انتخاب کنید. [ARM64](https://github.com/AMIRspel/Xenet/releases/download/v1.7.1/Xenet-1.7.1-arm64-v8a.apk) · [ARMv7](https://github.com/AMIRspel/Xenet/releases/download/v1.7.1/Xenet-1.7.1-armeabi-v7a.apk) · [x86](https://github.com/AMIRspel/Xenet/releases/download/v1.7.1/Xenet-1.7.1-x86.apk) · [x86_64](https://github.com/AMIRspel/Xenet/releases/download/v1.7.1/Xenet-1.7.1-x86_64.apk)
+  اگر از نسخهٔ ۱٫۱ یا ۱٫۲ ارتقا می‌دهید، به دلیل تغییر کلید امضا ابتدا از کانفیگ‌ها پشتیبان بگیرید.
+- **ویندوز** — کل فایل ZIP را در پوشه‌ای که اجازهٔ نوشتن در آن دارید استخراج کنید. فایل‌ها را کنار هم نگه دارید و `Xenet.exe` را اجرا کنید.
+- **لینوکس** — در دبیان یا اوبونتو فایل DEB را باز کنید. برای نسخهٔ قابل‌حمل، TAR.GZ را استخراج کنید و در همان پوشه `./Xenet` را اجرا کنید.
+
+**SHA-256**　[اندروید](https://github.com/AMIRspel/Xenet/releases/download/v1.7.1/SHA256SUMS.txt) · [ویندوز و لینوکس](https://github.com/AMIRspel/Xenet/releases/download/v1.7.1/DESKTOP-SHA256SUMS.txt)
 
 </details>
 
----
+## اولین اتصال
 
-## تنظیمات اتصال و به‌روزرسانی
+برای شروع به لینک سرور، حساب SSH یا لینک اشتراک سرویس‌دهنده‌تان نیاز دارید. همراه برنامه حساب VPN ارائه نمی‌شود.
 
-هنگام ورود، برنامه نسخهٔ جدید را از گیت‌هاب بررسی می‌کند. اگر نشان ↑ Update را دیدید، آن را بزنید و از Open Settings به Check for Updates بروید. دانلود خودکار نیست.
+۱. **افزودن کانفیگ** — گزینهٔ **Add Config** را بزنید و لینک را بچسبانید یا اطلاعات SSH را وارد کنید. در دسکتاپ، میان‌بر `Ctrl+V` در صفحهٔ اصلی هم لینک را وارد می‌کند.
 
-- حالت خودکار MTU از اندازهٔ رابط شبکه شروع می‌کند و هنگام بازیابی پس از چند بررسی ناموفق، اتصال را با ۱۲۸۰ بایت امتحان می‌کند. اندازهٔ دستی ثابت می‌ماند. این تنظیم در حالت پروکسی سیستم دسکتاپ کاربرد ندارد.
-- هنگام اتصال، برنامه تقریباً هر دقیقه از داخل تونل یک درخواست کوچک HTTPS به مقصد پینگ انتخاب‌شده (گوگل یا کلادفلر) می‌فرستد. اگر پاسخی نگیرد، مقصد دوم را هم امتحان می‌کند و پیش از بازیابی اتصال فاصلهٔ بررسی‌ها را کاهش می‌دهد. نتیجهٔ این بررسی‌ها ذخیره نمی‌شود.
-- در حالت Mux سازگار، ترافیک UDP در VLESS، VMess و Trojan از مسیر جداگانه‌ای روی همان سرور عبور می‌کند. شبکه و سرور باید از UDP پشتیبانی کنند.
-- برای تماس روی SSH پورت BadVPN UDPGW را از سرویس‌دهنده بگیرید. در دسکتاپ برای برنامه‌هایی که از پروکسی سیستم استفاده نمی‌کنند حالت TUN را انتخاب کنید.
-- از نسخهٔ ۱٫۵٫۰ برای دریافت نسخه‌های بعدی از Check for Updates در تنظیمات استفاده کنید. اندروید تأیید نصب می‌خواهد. نسخه‌های قابل حمل به پوشهٔ قابل نوشتن و نام اصلی فایل اجرایی نیاز دارند. بستهٔ دبیان در نصب‌کنندهٔ سیستم باز می‌شود.
+۲. **انتخاب سرور** — یک سرور را انتخاب کنید و **Connect** را بزنید. اگر بین چند کانفیگ مردد هستید، **⚡** کنار گروه را بزنید تا برنامه همه را آزمایش کند و به بهترین گزینه وصل شود.
 
-## قابلیت‌ها
+۳. **اجازهٔ اتصال** — در اندروید درخواست VPN را تأیید کنید. در دسکتاپ، **Proxy** برای برنامه‌هایی است که از پروکسی سیستم استفاده می‌کنند. برای اتصال کل دستگاه **TUN** را انتخاب کنید.
 
-<table>
-  <tr>
-    <td width="50%">
-      <b>پشتیبانی از همه کانفیگ‌های V2Ray و SSH</b><br/>
-      هم کانفیگ‌های جدید (<code>VLESS Encryption</code>، <code>XHTTP</code>، <code>Reality</code>) و هم کانفیگ‌های قدیمی، به‌علاوه <code>SSH</code> و لینک‌های <code>npvt-ssh://</code>.
-    </td>
-    <td width="50%">
-      <b>پیدا کردن بهترین کانفیگ</b><br/>
-      دکمهٔ صاعقه پینگ و سرعت دانلود هر کانفیگ گروه را از داخل تونل می‌سنجد و به بهترین سرور وصل می‌شود.
-    </td>
-  </tr>
-  <tr>
-    <td>
-      <b>افزودن با یک کلیک و QR از گالری</b><br/>
-      کانفیگ و لینک ساب را از کلیپ‌بورد خودکار تشخیص می‌دهد و بدون پرسیدن اسم اضافه می‌کند؛ اسکن QR با دوربین و گالری هم دارد.
-    </td>
-    <td>
-      <b>آپدیت خودکار سابسکریپشن</b><br/>
-      لینک‌های اشتراک را سر زمان مشخص آپدیت می‌کند و حجم و روزهای باقی‌مانده را زیر هر ساب نشان می‌دهد.
-    </td>
-  </tr>
-  <tr>
-    <td>
-      <b>تست سرعت کلادفلر</b><br/>
-      بررسی واقعی پینگ، جیتر، سرعت دانلود/آپلود و مقایسه وضعیت اینترنت با VPN و بدون VPN داخل خود برنامه.
-    </td>
-    <td>
-      <b>سبک، سریع و بدون تبلیغ</b><br/>
-      دارای تفکیک برنامه‌ها (App Routing) و کاشی سریع در اندروید و آیکون کنار ساعت (System Tray) و TUN Mode در دسکتاپ.
-    </td>
-  </tr>
-</table>
+## کدام تست مناسب من است؟
 
----
+| هدف | دکمه | نتیجه |
+| ---: | :---: | ---: |
+| بررسی تأخیر | **Real Ping** | زمان پاسخ درخواست از داخل تونل را می‌سنجد. |
+| مقایسهٔ سرعت | **Real Test** | پینگ و سرعت دانلود تک‌تک کانفیگ‌های گروه را می‌سنجد. |
+| اتصال خودکار | **⚡** | با مقایسهٔ سرعت و پینگ همین تست، بهترین گزینه را انتخاب و وصل می‌کند. |
 
-## پروتکل‌ها
+در **Real Test** و **⚡** برای هر سرور مقداری داده دانلود می‌شود. اگر حجم اینترنتتان محدود است، ابتدا **Real Ping** را امتحان کنید.
+
+**پروتکل‌ها و لینک‌ها**　`VLESS`　`VMess`　`Trojan`　`Shadowsocks`　`SSH`　`npvt-ssh://`
+
+**گزینه‌های اتصال**　`REALITY`　`XHTTP`　`HTTPUpgrade`　`VLESS Encryption`
+
+## راهنما و به‌روزرسانی
+
+<details>
+<summary><b>سایت‌ها باز می‌شوند، اما تماس برقرار نمی‌شود. چه کنم؟</b></summary>
+
+در ویندوز و لینوکس اگر پیام‌رسان از پروکسی سیستم استفاده نمی‌کند، حالت **TUN** را امتحان کنید. سرور باید از UDP پشتیبانی کند. برای تماس روی SSH، پورت **BadVPN UDPGW** را از سرویس‌دهنده بگیرید و در تنظیمات همان کانفیگ وارد کنید. حساب SSH معمولی به‌تنهایی فقط TCP را منتقل می‌کند.
+
+</details>
+
+<details>
+<summary><b>برنامه در پس‌زمینه چه چیزی را بررسی می‌کند؟</b></summary>
+
+هنگام اتصال، برنامه تقریباً هر دقیقه یک درخواست کوچک HTTPS از داخل تونل به مقصد انتخابی گوگل یا کلادفلر می‌فرستد. اگر پاسخی نگیرد، مقصد دوم را امتحان می‌کند. پس از چند تلاش ناموفق ممکن است اتصال را از نو برقرار کند. در حالت خودکار، برنامه می‌تواند MTU را با اندازهٔ ۱۲۸۰ بایت امتحان کند. مقدار دستی تغییر نمی‌کند.
+
+نتیجهٔ بررسی‌های پس‌زمینه فقط در حافظه می‌ماند. آخرین نتیجهٔ تست دستی کنار هر کانفیگ قابل مشاهده است.
+
+</details>
+
+<details>
+<summary><b>چطور برنامه را به‌روز کنم؟</b></summary>
+
+در **Settings** گزینهٔ **Check for Updates** را بزنید، تغییرات نسخه را بخوانید و دانلود را شروع کنید. هنگام باز کردن برنامه، فایل آپدیت خودکار دانلود نمی‌شود. در اندروید نصب را تأیید کنید. در نسخهٔ قابل‌حمل دسکتاپ، نام فایل اجرایی را تغییر ندهید و برنامه را در پوشه‌ای با دسترسی نوشتن نگه دارید.
+
+</details>
+
+<details>
+<summary><b>ساخت برنامه از روی کد منبع</b></summary>
+
+**اندروید** · با JDK 21 و Android SDK 35
+
+```bash
+bash scripts/prepare-android.sh
+./gradlew :app:testReleaseUnitTest :app:lintRelease :app:assembleDebug
+```
+
+**دسکتاپ** · با Go 1.22 و Wails 2.9.2
+
+```bash
+cd desktop
+go test ./...
+# Linux
+wails build -tags webkit2_41 -clean -o Xenet
+# Windows
+wails build -clean -o Xenet.exe
+```
+
+برای افزودن Xray و فایل‌های دادهٔ آن و همچنین Wintun در ویندوز، [مراحل بسته‌بندی دسکتاپ](.github/workflows/desktop-build.yml) را ببینید.
+
+</details>
 
 </div>
 
-<div align="center">
-
-![VLESS](https://img.shields.io/badge/VLESS-181c22?style=flat-square)
-![XHTTP](https://img.shields.io/badge/XHTTP-181c22?style=flat-square)
-![Reality](https://img.shields.io/badge/REALITY-181c22?style=flat-square)
-![VMess](https://img.shields.io/badge/VMess-181c22?style=flat-square)
-![Trojan](https://img.shields.io/badge/Trojan-181c22?style=flat-square)
-![Shadowsocks](https://img.shields.io/badge/Shadowsocks-181c22?style=flat-square)
-![HTTPUpgrade](https://img.shields.io/badge/HTTPUpgrade-181c22?style=flat-square)
-![SSH](https://img.shields.io/badge/Turbo_SSH-181c22?style=flat-square)
-![NPVT](https://img.shields.io/badge/npvt--ssh://-181c22?style=flat-square)
-
-</div>
-
 ---
 
 <div align="center">
 
-[**سایت دانلود**](https://amirspel.github.io/Xenet/) · [**کانال تلگرام**](https://t.me/XenetVPN) · [**ربات**](https://t.me/XenetBot) · [**پشتیبانی**](https://t.me/XenetSup) · [**گزارش باگ**](https://github.com/AMIRspel/Xenet/issues)
-
-<sub>لایسنس <a href="LICENSE">GPL-3.0</a> · اگر از Xenet راضی بودید به پروژه ستاره بدهید.</sub>
+[کانال تلگرام](https://t.me/XenetVPN) · [ربات](https://t.me/XenetBot) · [گزارش مشکل](https://github.com/AMIRspel/Xenet/issues) · [GPL-3.0](LICENSE)
 
 </div>

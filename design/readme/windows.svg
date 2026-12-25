@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="222" height="86" viewBox="0 0 222 86">
+  <title>Windows — x64  ·  ZIP</title>
+  <rect x="1" y="1" width="220" height="84" rx="17" fill="#111a21" stroke="#30434d"/>
+  <g transform="translate(16 26)" color="#84d7ff" fill="#84d7ff"><path d="M3 5.5 14 4v11H3Zm13-1.8L30 2v13H16ZM3 17h11v11L3 26.5Zm13 0h14v13l-14-1.8Z"/></g>
+  <g font-family="Arial, sans-serif">
+    <text x="60" y="38" font-weight="700" font-size="22" fill="#f3f8fa">Windows</text>
+    <text x="60" y="61" font-size="16" fill="#84d7ff">x64  ·  ZIP</text>
+  </g>
+  <path d="M194 31v17m-7-7 7 7 7-7m-15 14h16" fill="none" stroke="#bbccd3" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="222" height="86" viewBox="0 0 222 86">
+  <title>Linux — x64  ·  TAR.GZ</title>
+  <rect x="1" y="1" width="220" height="84" rx="17" fill="#111a21" stroke="#30434d"/>
+  <g transform="translate(16 26)" color="#ffd28b" fill="#ffd28b"><g fill="none" stroke="currentColor" stroke-width="2.3" stroke-linejoin="round"><rect x="3" y="4" width="26" height="6" rx="1"/><path d="M5 10v17h22V10m-15 6h8"/></g></g>
+  <g font-family="Arial, sans-serif">
+    <text x="60" y="38" font-weight="700" font-size="22" fill="#f3f8fa">Linux</text>
+    <text x="60" y="61" font-size="16" fill="#ffd28b">x64  ·  TAR.GZ</text>
+  </g>
+  <path d="M194 31v17m-7-7 7 7 7-7m-15 14h16" fill="none" stroke="#bbccd3" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

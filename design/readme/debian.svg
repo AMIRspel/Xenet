@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="222" height="86" viewBox="0 0 222 86">
+  <title>Linux — x64  ·  DEB</title>
+  <rect x="1" y="1" width="220" height="84" rx="17" fill="#111a21" stroke="#30434d"/>
+  <g transform="translate(16 26)" color="#ffabab" fill="#ffabab"><g fill="none" stroke="currentColor" stroke-width="2.3" stroke-linejoin="round"><path d="m16 2 13 7v14l-13 7-13-7V9Zm0 28V16L3 9m13 7 13-7M9.5 5.5l13 7v6"/></g></g>
+  <g font-family="Arial, sans-serif">
+    <text x="60" y="38" font-weight="700" font-size="22" fill="#f3f8fa">Linux</text>
+    <text x="60" y="61" font-size="16" fill="#ffabab">x64  ·  DEB</text>
+  </g>
+  <path d="M194 31v17m-7-7 7 7 7-7m-15 14h16" fill="none" stroke="#bbccd3" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

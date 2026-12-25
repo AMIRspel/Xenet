@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="222" height="86" viewBox="0 0 222 86">
+  <title>Android — Universal APK</title>
+  <rect x="1" y="1" width="220" height="84" rx="17" fill="#111a21" stroke="#30434d"/>
+  <g transform="translate(16 26)" color="#80f4bb" fill="#80f4bb"><path d="M2 23a14 14 0 0 1 28 0Z"/><path d="M9 12 5 5m18 7 4-7" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/><g fill="#102027"><circle cx="10" cy="18" r="1.5"/><circle cx="22" cy="18" r="1.5"/></g></g>
+  <g font-family="Arial, sans-serif">
+    <text x="60" y="38" font-weight="700" font-size="22" fill="#f3f8fa">Android</text>
+    <text x="60" y="61" font-size="16" fill="#80f4bb">Universal APK</text>
+  </g>
+  <path d="M194 31v17m-7-7 7 7 7-7m-15 14h16" fill="none" stroke="#bbccd3" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>
