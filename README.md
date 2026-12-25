@@ -1,8 +1,8 @@
 <div align="center">
 
-<img src="design/readme/cover.png" width="100%" alt="Xenet · Open-source SSH and V2Ray client for Android, Windows and Linux">
+<img src="design/readme/xenet.png" width="100%" alt="Xenet · Open-source SSH and V2Ray client for Android, Windows and Linux">
 
-[Website](https://amirspel.github.io/Xenet/) · **[فارسی](README.fa.md)** · [Release notes](https://github.com/AMIRspel/Xenet/releases/latest) · [Support](https://t.me/XenetSup)
+[Website](https://amirspel.github.io/Xenet/) · [Release notes](https://github.com/AMIRspel/Xenet/releases/latest) · [Support](https://t.me/XenetSup)
 
 ### Download Xenet · v1.7.1
 
