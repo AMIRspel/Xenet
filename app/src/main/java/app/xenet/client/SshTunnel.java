@@ -262,6 +262,7 @@ public final class SshTunnel implements Closeable {
 
  // Small streams cost one slot. A sustained transfer temporarily carries extra weight.
  private final ArrayBlockingQueue<byte[]> buffers=new ArrayBlockingQueue<>(4);
+ void trimBuffers(){buffers.clear();}
  private void relay(InputStream in,OutputStream out,AtomicInteger weight)throws IOException {
   byte[] small=new byte[8192],buf=small;
   int n,total=0,burst=0;

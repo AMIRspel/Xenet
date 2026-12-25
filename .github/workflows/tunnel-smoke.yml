@@ -26,6 +26,7 @@ jobs:
           set -euo pipefail
           sudo chown "$(id -un)" /dev/kvm
           image="system-images;android-30;default;x86_64"
+          export PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/platform-tools:$PATH"
           sdkmanager "emulator" "$image"
           echo no | avdmanager create avd --force -n xenet -k "$image"
           "$ANDROID_HOME/emulator/emulator" -avd xenet -no-window -no-audio -no-snapshot -no-boot-anim -gpu swiftshader_indirect > /tmp/emu.log 2>&1 &
