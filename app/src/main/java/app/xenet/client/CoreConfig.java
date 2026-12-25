@@ -1,5 +1,6 @@
 package app.xenet.client;
 import org.json.*;
+import java.util.Arrays;
 public final class CoreConfig {
  private static final String[] LAN_IPS={"127.0.0.0/8","10.0.0.0/8","172.16.0.0/12","192.168.0.0/16","169.254.0.0/16","224.0.0.0/4","::1/128","fc00::/7","fe80::/10","ff00::/8"};
 
@@ -149,9 +150,16 @@ public final class CoreConfig {
    JSONObject sock=stream.optJSONObject("sockopt");
    if(sock==null){sock=new JSONObject();stream.put("sockopt",sock);}
    if(!sock.has("tcpNoDelay"))sock.put("tcpNoDelay",true);
+   if(!sock.has("tcpKeepAliveIdle")&&!sock.has("tcpKeepAliveInterval"))sock.put("tcpKeepAliveIdle",45).put("tcpKeepAliveInterval",15);
    if(options.tcpFastOpen&&!sock.has("tcpFastOpen"))sock.put("tcpFastOpen",true);
   }
   JSONArray rules=new JSONArray();
+  String fallbackDns="1.1.1.1".equals(options.dns)?"8.8.8.8":"1.1.1.1";
+  if(!ssh){
+   out.put(Parser.obj("tag","xenet-dns","protocol","dns","settings",new JSONObject()));
+   rules.put(Parser.obj("type","field","inboundTag",Parser.arr("xenet-resolver"),"outboundTag","proxy"));
+   rules.put(Parser.obj("type","field","inboundTag",Parser.arr("socks-local"),"ip",Parser.arr(options.dns,fallbackDns),"network","udp","port","53","outboundTag","xenet-dns"));
+  }
   if(ssh){
    // Resolve intercepted DNS via Xray's TCP resolvers over the SSH SOCKS outbound.
    out.put(Parser.obj("tag","ssh-dns","protocol","dns","settings",new JSONObject()));
@@ -173,12 +181,20 @@ public final class CoreConfig {
     if(hasGeosite)rules.put(Parser.obj("type","field","ip",Parser.arr("geoip:ir"),"outboundTag","direct"));
    }
   }
+  // Keep real-time UDP off multiplexed TCP streams carrying bulk downloads.
+  JSONObject mux=primary.optJSONObject("mux");
+  if(mux!=null&&mux.optBoolean("enabled")&&"allow".equals(mux.optString("xudpProxyUDP443"))
+     &&Arrays.asList("vless","vmess","trojan").contains(primary.optString("protocol"))){
+   JSONObject media=new JSONObject(primary.toString());
+   media.remove("mux");
+   out.put(media.put("tag","xenet-media"));
+   rules.put(Parser.obj("type","field","inboundTag",Parser.arr("socks-local"),"network","udp","outboundTag","xenet-media"));
+  }
   rules.put(Parser.obj("type","field","inboundTag",Parser.arr("http-local","socks-local"),"network","tcp,udp","outboundTag","proxy"));
-  String fallbackDns="1.1.1.1".equals(options.dns)?"8.8.8.8":"1.1.1.1";
-  JSONObject dnsCfg=Parser.obj("queryStrategy",options.ipv6?"UseIP":"UseIPv4","servers",Parser.arr(options.dns,fallbackDns));
-  if(ssh)dnsCfg.put("tag","ssh-resolver").put("servers",Parser.arr("tcp://"+options.dns,"tcp://"+fallbackDns));
+  JSONObject dnsCfg=Parser.obj("queryStrategy",options.ipv6?"UseIP":"UseIPv4","tag",ssh?"ssh-resolver":"xenet-resolver",
+    "servers",Parser.arr("tcp://"+options.dns,"tcp://"+fallbackDns));
   JSONObject sniffing=Parser.obj("enabled",options.sniffing,"destOverride",Parser.arr("http","tls","quic"),"routeOnly",true);
-  JSONObject policy=Parser.obj("levels",Parser.obj("0",Parser.obj("handshake",10,"connIdle",300,"uplinkOnly",10,"downlinkOnly",30,"bufferSize",128)));
+  JSONObject policy=Parser.obj("levels",Parser.obj("0",Parser.obj("handshake",10,"connIdle",300,"uplinkOnly",10,"downlinkOnly",30,"bufferSize",options.mtu<=1340?64:128)));
   JSONObject config=Parser.obj(
    "log",Parser.obj("loglevel","none"),
    "dns",dnsCfg,

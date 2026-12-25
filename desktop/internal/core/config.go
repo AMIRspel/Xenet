@@ -139,6 +139,10 @@ func buildRuntime(p model.Profile, params BuildParams, ssh bool) (string, error)
 		if _, has := sock["tcpNoDelay"]; !has {
 			sock["tcpNoDelay"] = true
 		}
+		if sock["tcpKeepAliveIdle"] == nil && sock["tcpKeepAliveInterval"] == nil {
+			sock["tcpKeepAliveIdle"] = 45
+			sock["tcpKeepAliveInterval"] = 15
+		}
 		if params.Options.TCPFastOpen {
 			if _, has := sock["tcpFastOpen"]; !has {
 				sock["tcpFastOpen"] = true
@@ -150,6 +154,20 @@ func buildRuntime(p model.Profile, params BuildParams, ssh bool) (string, error)
 	outs = append(outs, map[string]any{"tag": "direct", "protocol": "freedom", "settings": map[string]any{"domainStrategy": "UseIPv4"}})
 
 	var rules []any
+	primaryDNS := params.Options.DNS
+	if primaryDNS == "" {
+		primaryDNS = "1.1.1.1"
+	}
+	fallbackDNS := "8.8.8.8"
+	if primaryDNS == "8.8.8.8" {
+		fallbackDNS = "1.1.1.1"
+	}
+
+	if !ssh {
+		outs = append(outs, map[string]any{"tag": "xenet-dns", "protocol": "dns", "settings": map[string]any{}})
+		rules = append(rules, map[string]any{"type": "field", "inboundTag": []string{"xenet-resolver"}, "outboundTag": "proxy"},
+			map[string]any{"type": "field", "inboundTag": []string{"socks-local", "tun-in"}, "ip": []string{primaryDNS, fallbackDNS}, "network": "udp", "port": "53", "outboundTag": "xenet-dns"})
+	}
 	if ssh {
 		outs = append(outs, map[string]any{"tag": "ssh-dns", "protocol": "dns", "settings": map[string]any{}})
 		rules = append(rules, map[string]any{"type": "field", "inboundTag": []string{"ssh-resolver"}, "outboundTag": "proxy"},
@@ -212,10 +230,7 @@ func buildRuntime(p model.Profile, params BuildParams, ssh bool) (string, error)
 		if mtu < 1280 || mtu > 1500 {
 			mtu = 1400
 		}
-		dnsList := []string{params.Options.DNS}
-		if len(dnsList) == 0 || dnsList[0] == "" {
-			dnsList = []string{"1.1.1.1"}
-		}
+		dnsList := []string{primaryDNS, fallbackDNS}
 		inbounds = append(inbounds, map[string]any{
 			"tag":      "tun-in",
 			"protocol": "tun",
@@ -232,6 +247,21 @@ func buildRuntime(p model.Profile, params BuildParams, ssh bool) (string, error)
 		inboundTags = append(inboundTags, "tun-in")
 	}
 
+	// Keep real-time UDP off multiplexed TCP streams carrying bulk downloads.
+	if mux, ok := outs[0]["mux"].(map[string]any); ok && mux["enabled"] == true && mux["xudpProxyUDP443"] == "allow" {
+		switch outs[0]["protocol"] {
+		case "vless", "vmess", "trojan":
+			media := map[string]any{}
+			for k, v := range outs[0] {
+				if k != "mux" {
+					media[k] = v
+				}
+			}
+			media["tag"] = "xenet-media"
+			outs = append(outs, media)
+			rules = append(rules, map[string]any{"type": "field", "inboundTag": inboundTags, "network": "udp", "outboundTag": "xenet-media"})
+		}
+	}
 	rules = append(rules, map[string]any{
 		"type":        "field",
 		"inboundTag":  inboundTags,
@@ -244,19 +274,14 @@ func buildRuntime(p model.Profile, params BuildParams, ssh bool) (string, error)
 		domainStrategy = "AsIs"
 	}
 
-	primaryDNS := params.Options.DNS
-	if primaryDNS == "" {
-		primaryDNS = "1.1.1.1"
-	}
-	fallbackDNS := "8.8.8.8"
-	if primaryDNS == "8.8.8.8" {
-		fallbackDNS = "1.1.1.1"
-	}
-
-	dns := map[string]any{"queryStrategy": "UseIPv4", "servers": []string{primaryDNS, fallbackDNS}}
+	dns := map[string]any{"queryStrategy": "UseIPv4", "tag": "xenet-resolver", "servers": []string{"tcp://" + primaryDNS, "tcp://" + fallbackDNS}}
 	if ssh {
 		dns["tag"] = "ssh-resolver"
 		dns["servers"] = []string{"tcp://" + primaryDNS, "tcp://" + fallbackDNS}
+	}
+	bufferKiB := 128
+	if params.Options.MTU >= 1280 && params.Options.MTU <= 1340 {
+		bufferKiB = 64
 	}
 	cfg := map[string]any{
 		"log": map[string]any{"loglevel": "warning"},
@@ -268,7 +293,7 @@ func buildRuntime(p model.Profile, params BuildParams, ssh bool) (string, error)
 					"connIdle":     300,
 					"uplinkOnly":   10,
 					"downlinkOnly": 30,
-					"bufferSize":   128,
+					"bufferSize":   bufferKiB,
 				},
 			},
 		},

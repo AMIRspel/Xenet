@@ -31,22 +31,22 @@
 
 ---
 
-## Direct Download (`v1.6.1`)
+## Direct Download (`v1.7.0`)
 
 ### Android (7.0+)
 
 <p>
-  <a href="https://github.com/AMIRspel/Xenet/releases/download/v1.6.1/Xenet-1.6.1-universal.apk">
+  <a href="https://github.com/AMIRspel/Xenet/releases/download/v1.7.0/Xenet-1.7.0-universal.apk">
     <img src="https://img.shields.io/badge/Download_APK-Universal_(All_Devices)-181c22?style=for-the-badge&logo=android&logoColor=white" alt="Download Android APK" />
   </a>
 </p>
 
-- Other builds: [ARM64 (64-bit)](https://github.com/AMIRspel/Xenet/releases/download/v1.6.1/Xenet-1.6.1-arm64-v8a.apk) · [ARMv7 (32-bit)](https://github.com/AMIRspel/Xenet/releases/download/v1.6.1/Xenet-1.6.1-armeabi-v7a.apk)
+- Other builds: [ARM64 (64-bit)](https://github.com/AMIRspel/Xenet/releases/download/v1.7.0/Xenet-1.7.0-arm64-v8a.apk) · [ARMv7 (32-bit)](https://github.com/AMIRspel/Xenet/releases/download/v1.7.0/Xenet-1.7.0-armeabi-v7a.apk)
 
 ### Windows (10 / 11 · 64-bit)
 
 <p>
-  <a href="https://github.com/AMIRspel/Xenet/releases/download/v1.6.1/Xenet-1.6.1-windows-amd64.zip">
+  <a href="https://github.com/AMIRspel/Xenet/releases/download/v1.7.0/Xenet-1.7.0-windows-amd64.zip">
     <img src="https://img.shields.io/badge/Download_ZIP-Windows_64--bit-181c22?style=for-the-badge&logo=windows&logoColor=white" alt="Download Windows ZIP" />
   </a>
 </p>
@@ -54,25 +54,25 @@
 ### Linux (64-bit)
 
 <p>
-  <a href="https://github.com/AMIRspel/Xenet/releases/download/v1.6.1/Xenet-1.6.1-linux-amd64.deb">
+  <a href="https://github.com/AMIRspel/Xenet/releases/download/v1.7.0/Xenet-1.7.0-linux-amd64.deb">
     <img src="https://img.shields.io/badge/Download_.DEB-Ubuntu_%2F_Debian-181c22?style=for-the-badge&logo=ubuntu&logoColor=white" alt="Download Linux DEB" />
   </a>
   &nbsp;
-  <a href="https://github.com/AMIRspel/Xenet/releases/download/v1.6.1/Xenet-1.6.1-linux-amd64.tar.gz">
+  <a href="https://github.com/AMIRspel/Xenet/releases/download/v1.7.0/Xenet-1.7.0-linux-amd64.tar.gz">
     <img src="https://img.shields.io/badge/Download_.TAR.GZ-Portable-2b313a?style=for-the-badge&logo=linux&logoColor=white" alt="Download Linux TAR.GZ" />
   </a>
 </p>
 
-> Checksums: [Android SHA256](https://github.com/AMIRspel/Xenet/releases/download/v1.6.1/SHA256SUMS.txt) · [Desktop SHA256](https://github.com/AMIRspel/Xenet/releases/download/v1.6.1/DESKTOP-SHA256SUMS.txt) · [All Releases](https://github.com/AMIRspel/Xenet/releases)
+> Checksums: [Android SHA256](https://github.com/AMIRspel/Xenet/releases/download/v1.7.0/SHA256SUMS.txt) · [Desktop SHA256](https://github.com/AMIRspel/Xenet/releases/download/v1.7.0/DESKTOP-SHA256SUMS.txt) · [All Releases](https://github.com/AMIRspel/Xenet/releases)
 
 <details>
 <summary><b>Install Notes</b></summary>
 
-- **Android:** Open `Xenet-1.6.1-universal.apk` to update an official installation from v1.3 or later. For v1.1 or v1.2, back up your configs before reinstalling because the signing key changed.
-- **Windows:** Extract `Xenet-1.6.1-windows-amd64.zip` and run `Xenet.exe`. Works in both **System Proxy** and **TUN Mode**.
+- **Android:** Open `Xenet-1.7.0-universal.apk` to update an official installation from v1.3 or later. For v1.1 or v1.2, back up your configs before reinstalling because the signing key changed.
+- **Windows:** Extract `Xenet-1.7.0-windows-amd64.zip` and run `Xenet.exe`. Works in both **System Proxy** and **TUN Mode**.
 - **Linux:**
   ```bash
-  sudo apt install ./Xenet-1.6.1-linux-amd64.deb
+  sudo apt install ./Xenet-1.7.0-linux-amd64.deb
   ```
 
 </details>
@@ -84,6 +84,8 @@
 Xenet checks GitHub Releases on entry. If a newer version is available, select ↑ Update → Open Settings → Check for Updates. No package is downloaded automatically.
 
 - Auto MTU estimates a packet size at tunnel startup from the active interface. Select a fixed size in connection settings if needed. Desktop system proxy mode has no TUN MTU.
+- While connected, Xenet sends a small HTTPS check through the tunnel about once per minute to the selected ping endpoint (Google or Cloudflare). If it fails, Xenet tries the other provider and checks more frequently before attempting recovery. These checks are never saved.
+- With compatible multiplexing, VLESS, VMess and Trojan use a separate path through the same server for UDP. Your server and network must allow UDP.
 - For SSH calls, enter your provider’s BadVPN UDPGW port. Ordinary SSH supports TCP only. On desktop choose TUN for apps that ignore the system proxy.
 - From v1.5.0, use Settings → Check for Updates for future releases. Android requires system confirmation. Portable desktop updates require a writable folder and the original executable name. Debian packages open in the system installer.
 

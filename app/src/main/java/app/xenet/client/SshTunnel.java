@@ -6,6 +6,7 @@ public final class SshTunnel implements Closeable {
  private static final String FAST_CIPHERS="aes128-gcm@openssh.com,chacha20-poly1305@openssh.com,aes128-ctr,aes256-gcm@openssh.com,aes256-ctr";
  private static final String FAST_KEX="curve25519-sha256,curve25519-sha256@libssh.org,ecdh-sha2-nistp256,diffie-hellman-group14-sha256";
  private final List<Session> sessions=new CopyOnWriteArrayList<>();
+ private final ConcurrentMap<Session,AtomicInteger> loads=new ConcurrentHashMap<>();
  private final AtomicInteger rr=new AtomicInteger();
  private final ServerSocket server;
  private final ExecutorService pool;
@@ -126,10 +127,12 @@ public final class SshTunnel implements Closeable {
  }
 
  private static final class OpenChannel {
+  final AtomicInteger weight;
   final ChannelDirectTCPIP channel;
   final InputStream input;
   final OutputStream output;
-  OpenChannel(ChannelDirectTCPIP c)throws IOException{
+  OpenChannel(ChannelDirectTCPIP c,AtomicInteger load)throws IOException{
+   weight=load;
    channel=c;input=c.getInputStream();output=c.getOutputStream();
   }
  }
@@ -137,9 +140,13 @@ public final class SshTunnel implements Closeable {
   Session[] snapshot=sessions.toArray(new Session[0]);
   if(snapshot.length==0)throw new IOException("SSH_CONNECT");
   int start=Math.abs(rr.getAndIncrement()%snapshot.length);
+  for(Session session:snapshot)loads.putIfAbsent(session,new AtomicInteger());
+  if(snapshot.length==2&&loads.get(snapshot[start]).get()>loads.get(snapshot[1-start]).get())start=1-start;
   for(int i=0;i<snapshot.length;i++){
    Session session=snapshot[(start+i)%snapshot.length];
    if(!session.isConnected())continue;
+   AtomicInteger weight=loads.get(session);
+   weight.incrementAndGet();
    ChannelDirectTCPIP channel=null;
    try{
     channel=(ChannelDirectTCPIP)session.openChannel("direct-tcpip");
@@ -147,10 +154,11 @@ public final class SshTunnel implements Closeable {
     channel.setPort(port);
     channel.setOrgIPAddress("127.0.0.1");
     channel.setOrgPort(0);
-    OpenChannel opened=new OpenChannel(channel);
+    OpenChannel opened=new OpenChannel(channel,weight);
     channel.connect(snapshot.length>1?6500:8000);
     return opened;
-   }catch(JSchException|IOException e){
+   }catch(JSchException|IOException|RuntimeException e){
+    weight.decrementAndGet();
     if(channel!=null)channel.disconnect();
    }
   }
@@ -171,6 +179,7 @@ public final class SshTunnel implements Closeable {
  }
 
  private void handleSocks5(Socket client){
+  AtomicInteger reservation=null;
   ChannelDirectTCPIP channel=null;
   try{
    client.setSoTimeout(15000);
@@ -217,6 +226,7 @@ public final class SshTunnel implements Closeable {
    OpenChannel opened;
    try{opened=openChannel(udp?"127.0.0.1":destHost,udp?gatewayPort:destPort);}
    catch(Exception failure){out.write(new byte[]{5,4,0,1,0,0,0,0,0,0});return;}
+   reservation=opened.weight;
    channel=opened.channel;
    InputStream chIn=opened.input;
    OutputStream chOut=opened.output;
@@ -230,10 +240,10 @@ public final class SshTunnel implements Closeable {
 
    final ChannelDirectTCPIP activeCh=channel;
    Future<?> up=pool.submit(()->{
-    try{relay(in,chOut);}catch(Exception ignored){}
+    try{relay(in,chOut,opened.weight);}catch(Exception ignored){}
     finally{try{chOut.close();}catch(Exception ignored){}}
    });
-   try{relay(chIn,out);}catch(Exception ignored){}
+   try{relay(chIn,out,opened.weight);}catch(Exception ignored){}
    finally{
     try{client.shutdownOutput();}catch(Exception ignored){}
     up.cancel(true);
@@ -241,19 +251,28 @@ public final class SshTunnel implements Closeable {
    }
   }catch(Exception ignored){
   }finally{
+   if(reservation!=null)reservation.decrementAndGet();
    if(channel!=null)try{channel.disconnect();}catch(Exception ignored){}
    try{client.close();}catch(Exception ignored){}
   }
  }
 
- private static void relay(InputStream in,OutputStream out)throws IOException {
-  byte[] buf=new byte[65536];
-  int n;
-  while((n=in.read(buf))!=-1){
-   out.write(buf,0,n);
-   if(in.available()==0)out.flush();
-  }
-  out.flush();
+ // Small streams cost one slot. A sustained transfer temporarily carries extra weight.
+ private static void relay(InputStream in,OutputStream out,AtomicInteger weight)throws IOException {
+  byte[] buf=new byte[8192];
+  int n,total=0;
+  boolean bulk=false;
+  try{
+   while((n=in.read(buf))!=-1){
+    out.write(buf,0,n);
+    if(in.available()==0)out.flush();
+    if(!bulk&&(total+=n)>=262144){
+     bulk=true;
+     if(weight.addAndGet(4)<=16)buf=new byte[65536];
+    }
+   }
+   out.flush();
+  }finally{if(bulk)weight.addAndGet(-4);}
  }
 
  @Override public void close(){

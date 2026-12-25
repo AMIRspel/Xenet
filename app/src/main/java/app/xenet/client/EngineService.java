@@ -100,6 +100,9 @@ public final class EngineService extends VpnService {
  private void runVpnLoop(Tasks.Job job,Profile p)throws Exception {
   activeProfileId=p.id;activeProfileName=p.name;watchNetworks();startVpn(job,p);job.check();state="connected";publish();
   long seen=networkVersion,stable=SystemClock.elapsedRealtime();int attempts=0,offlineTicks=0;
+  TunnelHealth health=new TunnelHealth();
+  health.reset(stable);
+  try{
   while(!job.cancelled.get()){
    job.check();
    boolean manual=reconnectGate.take();
@@ -108,6 +111,8 @@ public final class EngineService extends VpnService {
    boolean failed=tunnelProcess==null||!alive(tunnelProcess)||core==null||!core.getIsRunning()||(sshTunnel!=null&&!sshTunnel.isConnected());
    long now=SystemClock.elapsedRealtime();
    boolean changed=networkVersion!=seen&&RetryPolicy.settled(now,lastNetworkChange);
+   if(options.reconnect&&!offline&&!changed&&!failed&&!manual)
+    failed=health.check(now,closer,vpnHttp,options.pingUrl);
    if(offline&&options.reconnect){
     // Internet genuinely dropped for 2s+ (e.g. phone call or signal loss): cleanly pause until internet returns.
     offlineTicks=0;
@@ -130,7 +135,7 @@ public final class EngineService extends VpnService {
      catch(InterruptedException stop){throw stop;}
      catch(Exception retry){if(attempts>=maxRetries)throw new IOException("RECONNECT_FAILED");}
     }
-    job.check();seen=networkVersion;stable=SystemClock.elapsedRealtime();state="connected";publish();
+    job.check();seen=networkVersion;stable=SystemClock.elapsedRealtime();health.reset(stable);state="connected";publish();
     continue;
    }
    if(manual||failed||(options.reconnect&&changed)){
@@ -149,13 +154,18 @@ public final class EngineService extends VpnService {
      catch(InterruptedException stop){throw stop;}
      catch(Exception retry){if(attempts>=options.retryCount)throw new IOException("RECONNECT_FAILED");}
     }
-    job.check();seen=networkVersion;stable=SystemClock.elapsedRealtime();state="connected";publish();
+    job.check();seen=networkVersion;stable=SystemClock.elapsedRealtime();health.reset(stable);state="connected";publish();
    }
    pause(job,500);
   }
+  }finally{health.reset(0);}
  }
  private void reconnectNative(Tasks.Job job,Profile p)throws Exception {
   stopNativeOnly();
+  if(options.autoMtu&&AdaptiveMtu.detect((ConnectivityManager)getSystemService(CONNECTIVITY_SERVICE),"ssh".equals(p.protocol))!=tunnelMtu){
+   startVpn(job,p);
+   return;
+  }
   vpnHttp=port();vpnSocks=port();while(vpnSocks==vpnHttp)vpnSocks=port();
   startCore(p,vpnHttp,vpnSocks);
   job.check();
@@ -284,15 +294,18 @@ public final class EngineService extends VpnService {
   ensureEngineReady();
   boolean hasGeosite=options.bypassIran&&new File(getFilesDir(),"geosite.dat").isFile()&&new File(getFilesDir(),"geoip.dat").isFile();
   SshTunnel ssh=null;
+  ConnectionOptions runtimeOptions=options;
+  if(tun!=null&&options.autoMtu&&tunnelMtu!=options.mtu)
+   runtimeOptions=new ConnectionOptions(options.json().put("mtu",tunnelMtu));
   String configJson;
+  try{
   if("ssh".equals(p.protocol)){
    ssh=SshTunnel.start(new File(getFilesDir(),"ssh-hosts"),p,0,Math.max(options.pingTimeout,8000),dualSsh);
-   configJson=CoreConfig.buildForLocalSocks(ssh.localPort,http,socks,options,hasGeosite);
+   configJson=CoreConfig.buildForLocalSocks(ssh.localPort,http,socks,runtimeOptions,hasGeosite);
   }else{
    String certSha256=resolveCertPin(p);
-   configJson=CoreConfig.build(p,http,socks,options,hasGeosite,certSha256);
+   configJson=CoreConfig.build(p,http,socks,runtimeOptions,hasGeosite,certSha256);
   }
-  try{
    CoreController c=Libv2ray.newCoreController(new CoreCallbackHandler(){public long startup(){return 0;}public long shutdown(){return 0;}public long onEmitStatus(long l,String s){return 0;}});
    c.startLoop(configJson,0);
    if(!c.getIsRunning())throw new IOException("CORE_START");
@@ -314,8 +327,8 @@ public final class EngineService extends VpnService {
  private int tunnelMtu;
  private void startVpn(Tasks.Job job,Profile p)throws Exception {
   vpnHttp=port();vpnSocks=port();while(vpnSocks==vpnHttp)vpnSocks=port();
-  tunnelMtu=options.autoMtu?AdaptiveMtu.detect((ConnectivityManager)getSystemService(CONNECTIVITY_SERVICE),"ssh".equals(p.protocol)):options.mtu;
-  Builder b=new Builder().setSession("Xenet").setMtu(tunnelMtu).addAddress("172.19.0.2",30).addRoute("0.0.0.0",0).addDnsServer(options.dns).addDnsServer("1.1.1.1".equals(options.dns)?"8.8.8.8":"1.1.1.1");
+  int newMtu=options.autoMtu?AdaptiveMtu.detect((ConnectivityManager)getSystemService(CONNECTIVITY_SERVICE),"ssh".equals(p.protocol)):options.mtu;
+  Builder b=new Builder().setSession("Xenet").setMtu(newMtu).addAddress("172.19.0.2",30).addRoute("0.0.0.0",0).addDnsServer(options.dns).addDnsServer("1.1.1.1".equals(options.dns)?"8.8.8.8":"1.1.1.1");
   if(options.ipv6){
    b.addAddress("fdfe:dcba:9876::2",126).addRoute("::",0);
   }
@@ -324,7 +337,12 @@ public final class EngineService extends VpnService {
   Set<String> installed=new HashSet<>();installed.add(getPackageName());for(String name:options.packages)try{getPackageManager().getApplicationInfo(name,0);installed.add(name);}catch(android.content.pm.PackageManager.NameNotFoundException ignored){}
   AppRoutePolicy route=AppRoutePolicy.resolve(options,getPackageName(),installed);
   for(String name:route.apps){try{if(route.allow)b.addAllowedApplication(name);else b.addDisallowedApplication(name);}catch(android.content.pm.PackageManager.NameNotFoundException ignored){}}
-  tun=b.establish();if(tun==null)throw new IOException("VPN_PERMISSION");job.check();startCore(p,vpnHttp,vpnSocks);job.check();launchTunnel(job,vpnSocks);
+  ParcelFileDescriptor replacement=b.establish();
+  if(replacement==null)throw new IOException("VPN_PERMISSION");
+  ParcelFileDescriptor previous=tun;
+  tun=replacement;tunnelMtu=newMtu;
+  if(previous!=null)previous.close();
+  job.check();startCore(p,vpnHttp,vpnSocks);job.check();launchTunnel(job,vpnSocks);
  }
  private void launchTunnel(Tasks.Job job,int socks)throws Exception {
   String path=new File(getFilesDir(),"tunnel.sock").getAbsolutePath();new File(path).delete();

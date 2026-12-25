@@ -11,7 +11,18 @@ final class AdaptiveMtu {
  }
  static int detect(ConnectivityManager cm,boolean ssh){
   try{
-   LinkProperties lp=cm.getLinkProperties(cm.getActiveNetwork());
+   Network active=cm.getActiveNetwork();
+   NetworkCapabilities caps=cm.getNetworkCapabilities(active);
+   if(caps==null||caps.hasTransport(NetworkCapabilities.TRANSPORT_VPN)){
+    active=null;
+    for(Network n:cm.getAllNetworks()){
+     NetworkCapabilities c=cm.getNetworkCapabilities(n);
+     if(c==null||!c.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)||c.hasTransport(NetworkCapabilities.TRANSPORT_VPN))continue;
+     active=n;
+     if(c.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED))break;
+    }
+   }
+   LinkProperties lp=active==null?null:cm.getLinkProperties(active);
    if(lp!=null){
     int mtu=android.os.Build.VERSION.SDK_INT>=29?lp.getMtu():0;
     if(mtu<=0&&lp.getInterfaceName()!=null)mtu=NetworkInterface.getByName(lp.getInterfaceName()).getMTU();

@@ -30,6 +30,7 @@ type SSHTunnel struct {
 	mu          sync.Mutex
 	clients     []*ssh.Client
 	rr          uint64
+	loads       map[*ssh.Client]*atomic.Int32
 	closed      atomic.Bool
 	gatewayPort int
 }
@@ -252,17 +253,70 @@ func (t *SSHTunnel) acceptLoop() {
 	}
 }
 
-func (t *SSHTunnel) pickClient() *ssh.Client {
+func (t *SSHTunnel) reserve(exclude *ssh.Client) (*ssh.Client, *atomic.Int32) {
 	t.mu.Lock()
 	defer t.mu.Unlock()
-	if len(t.clients) == 0 {
-		return nil
+	if t.loads == nil {
+		t.loads = make(map[*ssh.Client]*atomic.Int32)
 	}
-	idx := atomic.AddUint64(&t.rr, 1) % uint64(len(t.clients))
-	return t.clients[idx]
+	var client *ssh.Client
+	var load *atomic.Int32
+	t.rr++
+	for i := range t.clients {
+		c := t.clients[(int(t.rr%uint64(len(t.clients)))+i)%len(t.clients)]
+		if c == exclude {
+			continue
+		}
+		if t.loads[c] == nil {
+			t.loads[c] = new(atomic.Int32)
+		}
+		if load == nil || t.loads[c].Load() < load.Load() {
+			client, load = c, t.loads[c]
+		}
+	}
+	if load != nil {
+		load.Add(1)
+	}
+	return client, load
 }
 
 var relayBuffers = sync.Pool{New: func() any { b := make([]byte, 64*1024); return &b }}
+
+func relay(dst io.Writer, src io.Reader, load *atomic.Int32) error {
+	buf := make([]byte, 8192)
+	total := 0
+	bulk := false
+	for {
+		n, err := src.Read(buf)
+		if n > 0 {
+			written, e := dst.Write(buf[:n])
+			if e != nil {
+				return e
+			}
+			if written != n {
+				return io.ErrShortWrite
+			}
+			if !bulk {
+				total += n
+				if total >= 262144 {
+					bulk = true
+					defer load.Add(-4)
+					if load.Add(4) <= 16 {
+						large := relayBuffers.Get().(*[]byte)
+						defer relayBuffers.Put(large)
+						buf = *large
+					}
+				}
+			}
+		}
+		if err == io.EOF {
+			return nil
+		}
+		if err != nil {
+			return err
+		}
+	}
+}
 
 func (t *SSHTunnel) handleSocks5(conn net.Conn) {
 	defer conn.Close()
@@ -331,7 +385,7 @@ func (t *SSHTunnel) handleSocks5(conn net.Conn) {
 		target = fmt.Sprintf("127.0.0.1:%d", t.gatewayPort)
 	}
 
-	client := t.pickClient()
+	client, load := t.reserve(nil)
 	if client == nil {
 		_, _ = conn.Write([]byte{5, 1, 0, 1, 0, 0, 0, 0, 0, 0})
 		return
@@ -343,24 +397,22 @@ func (t *SSHTunnel) handleSocks5(conn net.Conn) {
 	remote, err := client.DialContext(first, "tcp", target)
 	release()
 	if err != nil {
-		t.mu.Lock()
-		var alternate *ssh.Client
-		for _, c := range t.clients {
-			if c != client {
-				alternate = c
-				break
-			}
-		}
-		t.mu.Unlock()
+		load.Add(-1)
+		alternate, other := t.reserve(client)
+		load = other
 		if alternate != nil {
 			remote, err = alternate.DialContext(ctx, "tcp", target)
 		}
 	}
 	if err != nil {
+		if load != nil {
+			load.Add(-1)
+		}
 		_, _ = conn.Write([]byte{5, 4, 0, 1, 0, 0, 0, 0, 0, 0})
 		return
 	}
 	cancel()
+	defer load.Add(-1)
 	if req[1] == 3 {
 		serveGateway(conn, remote)
 		return
@@ -376,9 +428,7 @@ func (t *SSHTunnel) handleSocks5(conn net.Conn) {
 	wg.Add(2)
 	copyBuf := func(dst io.Writer, src io.Reader) {
 		defer wg.Done()
-		buf := relayBuffers.Get().(*[]byte)
-		defer relayBuffers.Put(buf)
-		if _, err := io.CopyBuffer(dst, src, *buf); err != nil {
+		if err := relay(dst, src, load); err != nil {
 			// A reset must wake the opposite copy. Normal EOF still permits a reply.
 			_ = conn.Close()
 			_ = remote.Close()

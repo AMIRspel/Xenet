@@ -82,3 +82,35 @@ func TestLegacyAllowInsecureStrippedAndPinned(t *testing.T) {
 		t.Fatalf("expected pinned cert, got %v", tls["pinnedPeerCertSha256"])
 	}
 }
+
+func TestMediaAndDNSRouting(t *testing.T) {
+	for _, proto := range []string{"vmess", "vless", "trojan"} {
+		opts := model.DefaultOptions()
+		opts.Mux = "on"
+		opts.MTU = 1280
+		p := model.Profile{Protocol: proto, Outbounds: `[{"protocol":"` + proto + `","settings":{}}]`}
+		raw, err := Build(p, BuildParams{Options: opts, HTTPPort: 12345, SocksPort: 12346})
+		if err != nil {
+			t.Fatal(err)
+		}
+		var cfg struct {
+			Outbounds []map[string]any
+			DNS       struct{ Servers []string }
+			Routing   struct{ Rules []map[string]any }
+			Policy    struct {
+				Levels map[string]struct{ BufferSize int }
+			}
+		}
+		if err = json.Unmarshal([]byte(raw), &cfg); err != nil {
+			t.Fatal(err)
+		}
+		last := cfg.Outbounds[len(cfg.Outbounds)-1]
+		if last["tag"] != "xenet-media" || last["mux"] != nil || cfg.Outbounds[0]["mux"] == nil || last["protocol"] != proto {
+			t.Fatal(raw)
+		}
+		rules := cfg.Routing.Rules
+		if rules[len(rules)-2]["network"] != "udp" || rules[0]["outboundTag"] != "proxy" || rules[1]["outboundTag"] != "xenet-dns" || len(cfg.DNS.Servers) != 2 || cfg.Policy.Levels["0"].BufferSize != 64 {
+			t.Fatal(raw)
+		}
+	}
+}

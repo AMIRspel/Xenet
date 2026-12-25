@@ -87,3 +87,20 @@ func TestSSHReplyAfterHalfClose(t *testing.T) {
 		t.Fatalf("received %d bytes: %v", len(got), err)
 	}
 }
+
+func TestSessionLoadAndFallback(t *testing.T) {
+	a, b := new(ssh.Client), new(ssh.Client)
+	tunnel := SSHTunnel{clients: []*ssh.Client{a, b}}
+	chosen, weight := tunnel.reserve(nil)
+	weight.Add(4)
+	for range 4 {
+		other, count := tunnel.reserve(nil)
+		if other == chosen {
+			t.Fatal("sent short stream to busy session")
+		}
+		count.Add(-1)
+	}
+	if fallback, _ := tunnel.reserve(chosen); fallback == chosen || fallback == nil {
+		t.Fatal("invalid fallback")
+	}
+}

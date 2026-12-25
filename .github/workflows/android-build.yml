@@ -104,12 +104,19 @@ jobs:
         with:
           name: Xenet ${{ github.ref_name }}
           body: |
-            ### What's changed
+            ### Connection recovery
 
-            - The lightning bolt now checks latency and download speed through every profile in the group, just like Real Test. It skips the extra DNS checks and connects using the current results.
-            - Smart Connection and its settings have been removed. On first launch, Xenet deletes the old learning history and keeps your profiles, subscriptions and latest test results.
-            - SSH retries failed channel opens on the second session when available. Desktop connections also have a timeout for unresponsive channels.
-            - VLESS now supports profiles that specify the server address and port directly in the outbound settings. Xray also has more buffer space for busy connections.
+            Xenet now checks the tunnel in the background. If both check sites fail three times in a row, Xenet tries to restore the connection. It waits for a successful check before triggering another repair for the same outage. Health checks run through the proxy and aren't saved.
+
+            Windows and Linux now retry a stopped tunnel and check connectivity after a network change. Android recalculates Auto MTU when reconnecting. Manual MTU settings stay in place.
+
+            ### Calls and downloads
+
+            - SSH sends new requests to the less busy session when two sessions are available. Short transfers start with smaller buffers, and sustained transfers can use larger ones.
+            - VLESS, VMess and Trojan keep UDP traffic off shared TCP streams when compatible multiplexing is enabled. Explicit UDP restrictions still apply.
+            - Xenet routes DNS requests for the configured resolvers through the tunnel and can use a second resolver if the first fails.
+
+            For calls on Windows and Linux, use TUN mode if the app ignores the system proxy. Your server must support UDP. SSH calls require a working BadVPN UDP gateway.
 
             ### Installation
 

@@ -86,6 +86,8 @@ func serveGateway(control net.Conn, stream net.Conn) {
 		return
 	}
 	defer udp.Close()
+	_ = udp.SetReadBuffer(262144)
+	_ = udp.SetWriteBuffer(262144)
 	port := udp.LocalAddr().(*net.UDPAddr).Port
 	if _, err = control.Write([]byte{5, 0, 0, 1, 127, 0, 0, 1, byte(port >> 8), byte(port)}); err != nil {
 		return

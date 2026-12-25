@@ -215,3 +215,26 @@ func PickBest(target []model.Profile, results map[string]model.TestResult) *mode
 	}
 	return best
 }
+
+// Healthy uses fresh HTTPS connections through the local proxy only.
+// Never persist the results or count an HTTP redirect as connectivity.
+func Healthy(ctx context.Context, port int, key string) bool {
+	client := proxyClient(port, 4*time.Second)
+	defer client.CloseIdleConnections()
+	client.CheckRedirect = func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
+	a, b := resolvePingURL(key)
+	for _, endpoint := range []string{a, b} {
+		req, err := http.NewRequestWithContext(ctx, "GET", endpoint, nil)
+		if err != nil {
+			continue
+		}
+		res, err := client.Do(req)
+		if err == nil {
+			res.Body.Close()
+			if res.StatusCode == 204 || res.StatusCode == 200 {
+				return true
+			}
+		}
+	}
+	return false
+}

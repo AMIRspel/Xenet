@@ -44,6 +44,7 @@ final class UdpGateway {
 
  void serve(Socket control,InputStream channelIn,OutputStream channelOut,ExecutorService pool,Runnable stop)throws IOException{
   try(DatagramSocket udp=new DatagramSocket(0,InetAddress.getByName("127.0.0.1"))){
+   try{udp.setReceiveBufferSize(262144);udp.setSendBufferSize(262144);}catch(SocketException ignored){}
    int port=udp.getLocalPort();
    control.getOutputStream().write(new byte[]{5,0,0,1,127,0,0,1,(byte)(port>>8),(byte)port});
    pool.execute(()->{

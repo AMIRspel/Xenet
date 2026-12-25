@@ -40,6 +40,7 @@ type App struct {
 	lastErr         string
 	updatingGroupID string
 	engine          *core.Instance
+	recoveryID      uint64
 	restoreProxy    func() error
 	lifecycle       sync.Mutex // Serializes engine, proxy and test transitions.
 	taskCancel      context.CancelFunc
@@ -541,10 +542,13 @@ func (a *App) connectSelected() error {
 }
 
 func (a *App) connectProfile(p model.Profile, opts model.ConnectionOptions) error {
+	return a.launch(p, opts, &recovery{})
+}
+
+func (a *App) launch(p model.Profile, opts model.ConnectionOptions, health *recovery) error {
 	if err := a.disconnectLocked(); err != nil {
 		return err
 	}
-
 	enableTUN := opts.Mode == "tun"
 	if enableTUN && !sysnet.GetTunStatus().Ready {
 		a.mu.Lock()
@@ -593,21 +597,11 @@ func (a *App) connectProfile(p model.Profile, opts model.ConnectionOptions) erro
 	a.mu.Unlock()
 	a.emit()
 
-	// Watch process health
-	go func(watched *core.Instance) {
-		for watched.Alive() {
-			time.Sleep(800 * time.Millisecond)
-		}
-		a.lifecycle.Lock()
-		defer a.lifecycle.Unlock()
-		a.mu.Lock()
-		isCurrent := a.engine == watched
-		a.mu.Unlock()
-		if isCurrent {
-			_ = a.disconnectLocked()
-		}
-	}(inst)
-
+	ctx, cancel := context.WithCancel(context.Background())
+	a.mu.Lock()
+	a.taskCancel = cancel
+	a.mu.Unlock()
+	go a.watch(ctx, inst, p, opts, health)
 	return nil
 }
 
@@ -619,6 +613,7 @@ func (a *App) Disconnect() error {
 }
 
 func (a *App) disconnectLocked() error {
+	a.recoveryID++
 	a.mu.Lock()
 	cancel := a.taskCancel
 	a.taskCancel = nil
@@ -845,7 +840,7 @@ func (a *App) runRealOrSmart(scope string, autoConnect bool) error {
 	return nil
 }
 
-const DesktopVersion = "1.6.1"
+const DesktopVersion = "1.7.0"
 
 // RunSpeedTest runs the dedicated Cloudflare Speed Test (Direct + VPN if connected).
 func (a *App) RunSpeedTest() model.SpeedReport {

@@ -151,7 +151,7 @@ public class TestPersistenceAndDiagnosticsTest {
   assertEquals("direct",outs.getJSONObject(outs.length()-1).getString("tag"));
   assertTrue(outs.getJSONObject(0).getJSONObject("streamSettings").getJSONObject("sockopt").getBoolean("tcpFastOpen"));
   JSONArray rules=c.getJSONObject("routing").getJSONArray("rules");
-  assertEquals("direct",rules.getJSONObject(0).getString("outboundTag"));
+  assertEquals("direct",rules.getJSONObject(2).getString("outboundTag"));
   assertEquals("IPIfNonMatch",c.getJSONObject("routing").getString("domainStrategy"));
   assertFalse(c.getJSONArray("inbounds").getJSONObject(0).getJSONObject("sniffing").getBoolean("enabled"));
  }
