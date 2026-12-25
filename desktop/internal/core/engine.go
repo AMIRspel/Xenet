@@ -111,7 +111,7 @@ func resolveCertPin(p model.Profile, timeout time.Duration) string {
 // Start launches an Xray (and optional SSH) instance for the given profile.
 func Start(p model.Profile, opts model.ConnectionOptions, enableTUN bool, dualSSH bool) (*Instance, error) {
 	if enableTUN && (opts.MTUMode == "auto" || (opts.MTUMode == "" && opts.MTU == 1400)) {
-		opts.MTU = adaptiveMTU(routeMTU(opts.DNS), p.Protocol == "ssh")
+		opts.MTU = adaptiveMTU(serverMTU(p.Host, opts.DNS), p.Protocol == "ssh")
 	}
 	xrayBin, assetDir, err := FindXrayBinary()
 	if err != nil {

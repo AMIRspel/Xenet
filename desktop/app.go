@@ -567,7 +567,7 @@ func (a *App) launch(p model.Profile, opts model.ConnectionOptions, health *reco
 	a.mu.Unlock()
 	a.emit()
 
-	inst, err := core.Start(p, opts, enableTUN, true)
+	inst, err := core.Start(p, health.runtimeOptions(opts), enableTUN, true)
 	var restore func() error
 	if err == nil && !enableTUN {
 		restore, err = sysnet.SetSystemProxy(inst.HTTPPort, inst.SocksPort)
@@ -840,7 +840,7 @@ func (a *App) runRealOrSmart(scope string, autoConnect bool) error {
 	return nil
 }
 
-const DesktopVersion = "1.7.0"
+const DesktopVersion = "1.7.1"
 
 // RunSpeedTest runs the dedicated Cloudflare Speed Test (Direct + VPN if connected).
 func (a *App) RunSpeedTest() model.SpeedReport {

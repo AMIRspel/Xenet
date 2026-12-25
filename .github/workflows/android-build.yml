@@ -104,19 +104,19 @@ jobs:
         with:
           name: Xenet ${{ github.ref_name }}
           body: |
-            ### Connection recovery
+            ### Calls and browsing during downloads
 
-            Xenet now checks the tunnel in the background. If both check sites fail three times in a row, Xenet tries to restore the connection. It waits for a successful check before triggering another repair for the same outage. Health checks run through the proxy and aren't saved.
+            SSH now gives new connections and UDP traffic a short head start during large transfers. Relay buffers grow and shrink with throughput and load. On Android, the app also releases spare buffers when the system requests memory.
 
-            Windows and Linux now retry a stopped tunnel and check connectivity after a network change. Android recalculates Auto MTU when reconnecting. Manual MTU settings stay in place.
+            Long SSH sessions can now reach new UDP destinations after the first 256. Xenet reuses the least recently used slot and sends a keepalive to the UDP gateway during quiet periods.
 
-            ### Calls and downloads
+            With compatible VLESS, VMess and Trojan multiplexing, common web and TURN connections use separate TCP streams through the same server. This reduces delays when other streams are busy.
 
-            - SSH sends new requests to the less busy session when two sessions are available. Short transfers start with smaller buffers, and sustained transfers can use larger ones.
-            - VLESS, VMess and Trojan keep UDP traffic off shared TCP streams when compatible multiplexing is enabled. Explicit UDP restrictions still apply.
-            - Xenet routes DNS requests for the configured resolvers through the tunnel and can use a second resolver if the first fails.
+            ### Auto MTU
 
-            For calls on Windows and Linux, use TUN mode if the app ignores the system proxy. Your server must support UDP. SSH calls require a working BadVPN UDP gateway.
+            When repeated connectivity checks trigger tunnel recovery, Auto MTU retries with 1280 bytes for the current connection. Manual settings stay unchanged. These adjustments are kept in memory only.
+
+            Calls still depend on server support. SSH requires a working BadVPN UDP gateway. Use TUN mode on desktop if your calling app ignores the system proxy.
 
             ### Installation
 

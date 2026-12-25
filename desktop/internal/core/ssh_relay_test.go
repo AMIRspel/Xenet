@@ -104,3 +104,22 @@ func TestSessionLoadAndFallback(t *testing.T) {
 		t.Fatal("invalid fallback")
 	}
 }
+
+func TestAdaptiveFlowWindow(t *testing.T) {
+	var w flowWindow
+	if !w.update(time.Millisecond*100, 262144, 1, false) {
+		t.Fatal("did not grow")
+	}
+	if w.update(time.Millisecond*400, 4096, 1, false) {
+		t.Fatal("slow stream retained buffer")
+	}
+	if !w.update(time.Millisecond*500, 262144, 1, false) {
+		t.Fatal("did not regrow")
+	}
+	if w.update(time.Millisecond*501, 100, 1, true) {
+		t.Fatal("did not yield to interactive stream")
+	}
+	if w.update(time.Millisecond*550, 262144, 17, false) {
+		t.Fatal("grew under load")
+	}
+}

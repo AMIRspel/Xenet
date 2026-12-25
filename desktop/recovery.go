@@ -13,7 +13,18 @@ import (
 )
 
 // Only the current watcher owns these counters. A new manual connection resets them.
-type recovery struct{ misses, restarts int }
+type recovery struct {
+	misses, restarts int
+	conservative     bool
+}
+
+func (r *recovery) runtimeOptions(o model.ConnectionOptions) model.ConnectionOptions {
+	if r.conservative && o.Mode == "tun" && (o.MTUMode == "auto" || o.MTUMode == "" && o.MTU == 1400) {
+		o.MTUMode = "manual"
+		o.MTU = 1280
+	}
+	return o
+}
 
 func (r *recovery) sample(ok bool) bool {
 	if ok {
@@ -69,6 +80,7 @@ func (a *App) watch(ctx context.Context, inst *core.Instance, p model.Profile, o
 				next = time.Now()
 				h.misses = 0
 				h.restarts = 0
+				h.conservative = false
 			}
 		}
 		if current == "" || time.Now().Before(next) {
@@ -79,6 +91,7 @@ func (a *App) watch(ctx context.Context, inst *core.Instance, p model.Profile, o
 			return
 		}
 		if h.sample(ok) {
+			h.conservative = true
 			break
 		}
 		delay := 60 * time.Second

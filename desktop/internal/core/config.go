@@ -259,7 +259,9 @@ func buildRuntime(p model.Profile, params BuildParams, ssh bool) (string, error)
 			}
 			media["tag"] = "xenet-media"
 			outs = append(outs, media)
-			rules = append(rules, map[string]any{"type": "field", "inboundTag": inboundTags, "network": "udp", "outboundTag": "xenet-media"})
+			rules = append(rules,
+				map[string]any{"type": "field", "inboundTag": inboundTags, "network": "tcp", "port": "80,443,3478-3481,5349", "outboundTag": "xenet-media"},
+				map[string]any{"type": "field", "inboundTag": inboundTags, "network": "udp", "outboundTag": "xenet-media"})
 		}
 	}
 	rules = append(rules, map[string]any{

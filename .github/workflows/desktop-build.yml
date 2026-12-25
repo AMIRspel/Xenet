@@ -66,6 +66,7 @@ jobs:
           echo 'b3e5902d06d6282fe53cfa2fc426058b9aeaa429b2c812e20887cd47f26d08bf  /tmp/xray-linux.zip' | sha256sum -c -
           unzip -o /tmp/xray-linux.zip xray geoip.dat geosite.dat -d dist/linux-pkg/
           chmod +x dist/linux-pkg/xray
+          (cd desktop && PATH="$GITHUB_WORKSPACE/dist/linux-pkg:$PATH" XENET_TEST_CORE=1 go test -count=1 ./internal/core ./internal/nettest)
 
           cp desktop/build/bin/Xenet dist/linux-pkg/Xenet
           chmod +x dist/linux-pkg/Xenet
@@ -152,6 +153,13 @@ jobs:
           if ($LASTEXITCODE -ne 0 -or (Get-FileHash "$env:TEMP\xray-win.zip" -Algorithm SHA256).Hash -ne "97f16a0701dbf931c9c4375399f8188e31615fdd5c863be5c612f946acd4dd01") { throw "Download verification failed for xray-win" }
           Expand-Archive -Path "$env:TEMP\xray-win.zip" -DestinationPath "$env:TEMP\xray-win" -Force
           Copy-Item "$env:TEMP\xray-win\xray.exe", "$env:TEMP\xray-win\geoip.dat", "$env:TEMP\xray-win\geosite.dat" dist\win-pkg\
+
+          $env:Path = "$env:TEMP\xray-win;$env:Path"
+          $env:XENET_TEST_CORE = "1"
+          Push-Location desktop
+          go test -count=1 ./internal/core ./internal/nettest
+          if ($LASTEXITCODE -ne 0) { throw "Native tunnel tests failed" }
+          Pop-Location
 
           curl.exe -fSL --retry 3 -o "$env:TEMP\wintun.zip" `
             "https://www.wintun.net/builds/wintun-0.14.1.zip"

@@ -26,13 +26,14 @@ import (
 type SSHTunnel struct {
 	LocalPort int
 
-	ln          net.Listener
-	mu          sync.Mutex
-	clients     []*ssh.Client
-	rr          uint64
-	loads       map[*ssh.Client]*atomic.Int32
-	closed      atomic.Bool
-	gatewayPort int
+	ln            net.Listener
+	mu            sync.Mutex
+	clients       []*ssh.Client
+	rr            uint64
+	loads         map[*ssh.Client]*atomic.Int32
+	closed        atomic.Bool
+	gatewayPort   int
+	priorityUntil atomic.Int64
 }
 
 // StartSSHTunnel connects to the SSH server (with optional 2nd parallel session) and starts a local SOCKS5 listener.
@@ -282,11 +283,58 @@ func (t *SSHTunnel) reserve(exclude *ssh.Client) (*ssh.Client, *atomic.Int32) {
 
 var relayBuffers = sync.Pool{New: func() any { b := make([]byte, 64*1024); return &b }}
 
-func relay(dst io.Writer, src io.Reader, load *atomic.Int32) error {
-	buf := make([]byte, 8192)
-	total := 0
+// A short lease gives new requests a chance to drain without a permanent rate limit.
+var relayEpoch = time.Now()
+
+func (t *SSHTunnel) prioritize() {
+	t.priorityUntil.Store(int64(time.Since(relayEpoch) + 250*time.Millisecond))
+}
+
+type flowWindow struct {
+	start time.Duration
+	bytes int
+	large bool
+}
+
+func (w *flowWindow) update(now time.Duration, n, load int, interactive bool) bool {
+	w.bytes += n
+	elapsed := now - w.start
+	if interactive || load > 16 || elapsed > time.Second {
+		w.large = false
+	} else if elapsed >= 200*time.Millisecond || w.bytes >= 262144 {
+		rate := int64(w.bytes) * int64(time.Second) / max(int64(elapsed), 1)
+		if rate >= 1048576 {
+			w.large = true
+		} else if rate < 262144 {
+			w.large = false
+		}
+	} else {
+		return w.large
+	}
+	w.start = now
+	w.bytes = 0
+	return w.large
+}
+
+func (t *SSHTunnel) relay(dst io.Writer, src io.Reader, load *atomic.Int32) error {
+	small := make([]byte, 8192)
+	var large *[]byte
 	bulk := false
+	defer func() {
+		if bulk {
+			load.Add(-4)
+		}
+		if large != nil {
+			relayBuffers.Put(large)
+		}
+	}()
+	window := flowWindow{start: time.Since(relayEpoch)}
+	total, burst := 0, 0
 	for {
+		buf := small
+		if large != nil {
+			buf = *large
+		}
 		n, err := src.Read(buf)
 		if n > 0 {
 			written, e := dst.Write(buf[:n])
@@ -300,12 +348,28 @@ func relay(dst io.Writer, src io.Reader, load *atomic.Int32) error {
 				total += n
 				if total >= 262144 {
 					bulk = true
-					defer load.Add(-4)
-					if load.Add(4) <= 16 {
-						large := relayBuffers.Get().(*[]byte)
-						defer relayBuffers.Put(large)
-						buf = *large
+					load.Add(4)
+				}
+			}
+			if bulk {
+				now := time.Since(relayEpoch)
+				priority := int64(now) < t.priorityUntil.Load()
+				if window.update(now, n, int(load.Load()), priority) {
+					if large == nil {
+						large = relayBuffers.Get().(*[]byte)
 					}
+				} else if large != nil {
+					relayBuffers.Put(large)
+					large = nil
+				}
+				if priority {
+					burst += n
+					if burst >= 131072 {
+						time.Sleep(time.Millisecond)
+						burst = 0
+					}
+				} else {
+					burst = 0
 				}
 			}
 		}
@@ -385,6 +449,7 @@ func (t *SSHTunnel) handleSocks5(conn net.Conn) {
 		target = fmt.Sprintf("127.0.0.1:%d", t.gatewayPort)
 	}
 
+	t.prioritize()
 	client, load := t.reserve(nil)
 	if client == nil {
 		_, _ = conn.Write([]byte{5, 1, 0, 1, 0, 0, 0, 0, 0, 0})
@@ -414,7 +479,7 @@ func (t *SSHTunnel) handleSocks5(conn net.Conn) {
 	cancel()
 	defer load.Add(-1)
 	if req[1] == 3 {
-		serveGateway(conn, remote)
+		serveGateway(conn, remote, t.prioritize)
 		return
 	}
 	defer remote.Close()
@@ -428,7 +493,7 @@ func (t *SSHTunnel) handleSocks5(conn net.Conn) {
 	wg.Add(2)
 	copyBuf := func(dst io.Writer, src io.Reader) {
 		defer wg.Done()
-		if err := relay(dst, src, load); err != nil {
+		if err := t.relay(dst, src, load); err != nil {
 			// A reset must wake the opposite copy. Normal EOF still permits a reply.
 			_ = conn.Close()
 			_ = remote.Close()

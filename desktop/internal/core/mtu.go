@@ -39,3 +39,14 @@ func routeMTU(dns string) int {
 	}
 	return 0
 }
+
+// Prefer the actual server route when the address is numeric. Never resolve a
+// profile hostname outside the tunnel for an MTU estimate.
+func serverMTU(host, resolver string) int {
+	if ip := net.ParseIP(host); ip != nil && !ip.IsLoopback() {
+		if mtu := routeMTU(host); mtu > 0 {
+			return mtu
+		}
+	}
+	return routeMTU(resolver)
+}
