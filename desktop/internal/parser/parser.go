@@ -222,7 +222,7 @@ func Parse(raw, group string) (model.Profile, error) {
 			name = "Xray JSON"
 		}
 		if set, ok := ob["settings"].(map[string]any); ok {
-			if protocol == "ssh" {
+			if protocol == "ssh" || (protocol == "vless" && set["address"] != nil && set["vnext"] == nil) {
 				host, _ = set["address"].(string)
 				if pf, ok := set["port"].(float64); ok {
 					port = int(pf)

@@ -268,7 +268,7 @@ func buildRuntime(p model.Profile, params BuildParams, ssh bool) (string, error)
 					"connIdle":     300,
 					"uplinkOnly":   10,
 					"downlinkOnly": 30,
-					"bufferSize":   32,
+					"bufferSize":   128,
 				},
 			},
 		},
@@ -406,6 +406,14 @@ func normalizeOutbounds(outs []map[string]any, certSHA256 string) {
 			}
 		}
 		if set, ok := ob["settings"].(map[string]any); ok && (proto == "vless" || proto == "vmess") {
+			if i == 0 && proto == "vless" && set["address"] != nil && set["vnext"] == nil {
+				if enc, _ := set["encryption"].(string); strings.TrimSpace(enc) == "" {
+					set["encryption"] = "none"
+				}
+				if set["flow"] == "xtls-rprx-vision" {
+					set["flow"] = "xtls-rprx-vision-udp443"
+				}
+			}
 			if vnext, ok := set["vnext"].([]any); ok {
 				for _, item := range vnext {
 					srv, ok := item.(map[string]any)

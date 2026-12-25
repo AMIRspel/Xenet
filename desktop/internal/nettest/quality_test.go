@@ -11,7 +11,7 @@ import (
 	"time"
 )
 
-func TestRankStability(t *testing.T) {
+func TestRankByCurrentSpeedAndPing(t *testing.T) {
 	profiles := []model.Profile{{ID: "fast"}, {ID: "steady"}, {ID: "dead"}}
 	var r model.TestResult
 	summarize(&r, []int64{10, 20, -1, 30, 40})
@@ -22,8 +22,8 @@ func TestRankStability(t *testing.T) {
 	r.Mbps = 25
 	steady := model.TestResult{Ping: 110, Mbps: 10, Jitter: 5, Samples: 5}
 	results := map[string]model.TestResult{"fast": r, "steady": steady, "dead": {Error: "TIMEOUT", Ping: -1}}
-	if PickBest(profiles, results).ID != "steady" {
-		t.Fatal("unstable server selected")
+	if PickBest(profiles, results).ID != "fast" {
+		t.Fatal("ranking used stale DNS metrics")
 	}
 	if PickBest(profiles, resultsWithoutGood()) != nil {
 		t.Fatal("failed server selected")

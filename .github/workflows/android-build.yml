@@ -104,15 +104,12 @@ jobs:
         with:
           name: Xenet ${{ github.ref_name }}
           body: |
-            ### Smart Connect learns which servers work best on each network
+            ### What's changed
 
-            Tap the lightning bolt to choose a server. Xenet combines live tests with up to seven days of connection history on your device. Recent results carry more weight.
-
-            Once two servers have a good recent track record, Xenet tests them first, along with one new or less recently tested server. If none performs well, it checks the rest of the group.
-
-            Xenet ranks servers separately for each network by default. If your device can’t identify a network, Xenet uses the connection type or network adapter. Some networks may then share a ranking.
-
-            To turn off learning, use one ranking across networks or clear your history, open **Smart Connection** in Settings. On Android, you’ll find it under **Connection Settings**. Clearing history keeps your profiles and subscriptions.
+            - The lightning bolt now checks latency and download speed through every profile in the group, just like Real Test. It skips the extra DNS checks and connects using the current results.
+            - Smart Connection and its settings have been removed. On first launch, Xenet deletes the old learning history and keeps your profiles, subscriptions and latest test results.
+            - SSH retries failed channel opens on the second session when available. Desktop connections also have a timeout for unresponsive channels.
+            - VLESS now supports profiles that specify the server address and port directly in the outbound settings. Xray also has more buffer space for busy connections.
 
             ### Installation
 

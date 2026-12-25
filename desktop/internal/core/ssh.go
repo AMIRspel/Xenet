@@ -1,6 +1,8 @@
 package core
 
 import (
+	"bytes"
+	"context"
 	"crypto/tls"
 	"encoding/binary"
 	"encoding/json"
@@ -260,6 +262,8 @@ func (t *SSHTunnel) pickClient() *ssh.Client {
 	return t.clients[idx]
 }
 
+var relayBuffers = sync.Pool{New: func() any { b := make([]byte, 64*1024); return &b }}
+
 func (t *SSHTunnel) handleSocks5(conn net.Conn) {
 	defer conn.Close()
 	if tc, ok := conn.(*net.TCPConn); ok {
@@ -273,6 +277,10 @@ func (t *SSHTunnel) handleSocks5(conn net.Conn) {
 	}
 	methods := make([]byte, hdr[1])
 	if _, err := io.ReadFull(conn, methods); err != nil {
+		return
+	}
+	if bytes.IndexByte(methods, 0) < 0 {
+		_, _ = conn.Write([]byte{5, 255})
 		return
 	}
 	if _, err := conn.Write([]byte{5, 0}); err != nil {
@@ -328,7 +336,12 @@ func (t *SSHTunnel) handleSocks5(conn net.Conn) {
 		_, _ = conn.Write([]byte{5, 1, 0, 1, 0, 0, 0, 0, 0, 0})
 		return
 	}
-	remote, err := client.Dial("tcp", target)
+	// One deadline covers both sessions. Never replay payload after a channel is accepted.
+	ctx, cancel := context.WithTimeout(context.Background(), 13*time.Second)
+	defer cancel()
+	first, release := context.WithTimeout(ctx, 8*time.Second)
+	remote, err := client.DialContext(first, "tcp", target)
+	release()
 	if err != nil {
 		t.mu.Lock()
 		var alternate *ssh.Client
@@ -340,13 +353,14 @@ func (t *SSHTunnel) handleSocks5(conn net.Conn) {
 		}
 		t.mu.Unlock()
 		if alternate != nil {
-			remote, err = alternate.Dial("tcp", target)
+			remote, err = alternate.DialContext(ctx, "tcp", target)
 		}
 	}
 	if err != nil {
 		_, _ = conn.Write([]byte{5, 4, 0, 1, 0, 0, 0, 0, 0, 0})
 		return
 	}
+	cancel()
 	if req[1] == 3 {
 		serveGateway(conn, remote)
 		return
@@ -362,8 +376,14 @@ func (t *SSHTunnel) handleSocks5(conn net.Conn) {
 	wg.Add(2)
 	copyBuf := func(dst io.Writer, src io.Reader) {
 		defer wg.Done()
-		buf := make([]byte, 64*1024)
-		_, _ = io.CopyBuffer(dst, src, buf)
+		buf := relayBuffers.Get().(*[]byte)
+		defer relayBuffers.Put(buf)
+		if _, err := io.CopyBuffer(dst, src, *buf); err != nil {
+			// A reset must wake the opposite copy. Normal EOF still permits a reply.
+			_ = conn.Close()
+			_ = remote.Close()
+			return
+		}
 		if half, ok := dst.(interface{ CloseWrite() error }); ok {
 			_ = half.CloseWrite()
 		}

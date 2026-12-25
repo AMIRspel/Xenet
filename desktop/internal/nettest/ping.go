@@ -6,6 +6,7 @@ import (
 	"io"
 	"net/http"
 	"net/url"
+	"strings"
 	"time"
 
 	"app.xenet.desktop/internal/core"
@@ -80,6 +81,7 @@ func PingProfile(ctx context.Context, p model.Profile, opts model.ConnectionOpti
 		to = 3 * time.Second
 	}
 	client := proxyClient(inst.HTTPPort, to)
+	defer client.CloseIdleConnections()
 	p1, p2 := resolvePingURL(opts.PingURL)
 	ms, err := probeOnce(ctx, client, p1)
 	if err != nil {
@@ -97,10 +99,6 @@ func PingProfile(ctx context.Context, p model.Profile, opts model.ConnectionOpti
 
 // RealTestProfile measures real proxy latency followed by up to 2 MiB / 4s download speed.
 func RealTestProfile(ctx context.Context, p model.Profile, opts model.ConnectionOptions) model.TestResult {
-	return TestProfile(ctx, p, opts, false)
-}
-
-func TestProfile(ctx context.Context, p model.Profile, opts model.ConnectionOptions, smart bool) model.TestResult {
 	now := time.Now().UnixMilli()
 	inst, err := core.Start(p, opts, false, true)
 	if err != nil {
@@ -113,21 +111,25 @@ func TestProfile(ctx context.Context, p model.Profile, opts model.ConnectionOpti
 		to = 4 * time.Second
 	}
 	pClient := proxyClient(inst.HTTPPort, to)
-	pingMs, err := probeOnce(ctx, pClient, pingPrimary)
+	defer pClient.CloseIdleConnections()
+	primary, alternate := resolvePingURL(opts.PingURL)
+	pingMs, err := probeOnce(ctx, pClient, primary)
 	if err != nil {
-		pingMs, err = probeOnce(ctx, pClient, pingFallback)
+		pingMs, err = probeOnce(ctx, pClient, alternate)
 	}
-	if err != nil {
-		return model.TestResult{ID: p.ID, Kind: "real", Ping: -1, Mbps: -1, Error: "TIMEOUT", TestedAt: time.Now().UnixMilli()}
-	}
-
-	dlBytes, mbps, dlErr := sampleDownload(ctx, inst.HTTPPort, fmt.Sprintf("https://speed.cloudflare.com/__down?bytes=2097152&xenet=%d", time.Now().UnixNano()), 2*1024*1024, 4*time.Second)
+	dlBytes, mbps, firstByte, dlErr := sampleDownload(ctx, inst.HTTPPort, fmt.Sprintf("https://speed.cloudflare.com/__down?bytes=2097152&xenet=%d", time.Now().UnixNano()), 2*1024*1024, 4*time.Second)
 	if dlErr != nil {
-		dlBytes, mbps, dlErr = sampleDownload(ctx, inst.HTTPPort, realFallback, 2*1024*1024, 4*time.Second)
+		dlBytes, mbps, firstByte, dlErr = sampleDownload(ctx, inst.HTTPPort, realFallback, 2*1024*1024, 4*time.Second)
+	}
+	if pingMs < 0 && dlErr == nil {
+		pingMs = firstByte
 	}
 	errCode := ""
 	if dlErr != nil {
 		errCode = "SHORT_SAMPLE"
+		if pingMs < 0 {
+			errCode = "TIMEOUT"
+		}
 	}
 	result := model.TestResult{
 		ID:       p.ID,
@@ -138,32 +140,38 @@ func TestProfile(ctx context.Context, p model.Profile, opts model.ConnectionOpti
 		Error:    errCode,
 		TestedAt: time.Now().UnixMilli(),
 	}
-	if smart && ctx.Err() == nil {
-		probeQuality(ctx, &result, inst.SocksPort, opts.DNS)
-	}
+
 	return result
 }
 
-func sampleDownload(ctx context.Context, httpPort int, endpoint string, maxBytes int64, maxDur time.Duration) (int64, float64, error) {
+func sampleDownload(ctx context.Context, httpPort int, endpoint string, maxBytes int64, maxDur time.Duration) (int64, float64, int64, error) {
 	dlCtx, cancel := context.WithTimeout(ctx, maxDur+4*time.Second)
 	defer cancel()
 	client := proxyClient(httpPort, maxDur+4*time.Second)
+	defer client.CloseIdleConnections()
+	started := time.Now()
 	req, err := http.NewRequestWithContext(dlCtx, http.MethodGet, endpoint, nil)
 	if err != nil {
-		return 0, -1, err
+		return 0, -1, -1, err
 	}
 	req.Header.Set("Accept-Encoding", "identity")
 	req.Header.Set("Cache-Control", "no-store")
 	resp, err := client.Do(req)
 	if err != nil {
-		return 0, -1, err
+		return 0, -1, -1, err
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode != 200 {
-		return 0, -1, fmt.Errorf("HTTP_%d", resp.StatusCode)
+		return 0, -1, -1, fmt.Errorf("HTTP_%d", resp.StatusCode)
 	}
 
+	if !strings.HasPrefix(strings.ToLower(resp.Header.Get("Content-Type")), "application/octet-stream") && !strings.HasPrefix(strings.ToLower(resp.Header.Get("Content-Type")), "binary/octet-stream") && !strings.HasPrefix(strings.ToLower(resp.Header.Get("Content-Type")), "application/x-binary") {
+		return 0, -1, -1, fmt.Errorf("RESPONSE")
+	}
 	bodyStart := time.Now()
+	cutoff := time.AfterFunc(maxDur, cancel)
+	defer cutoff.Stop()
+	firstByte := max(int64(1), bodyStart.Sub(started).Milliseconds())
 	deadline := bodyStart.Add(maxDur)
 	buf := make([]byte, 32*1024)
 	var total int64
@@ -171,7 +179,7 @@ func sampleDownload(ctx context.Context, httpPort int, endpoint string, maxBytes
 		if ctx.Err() != nil {
 			break
 		}
-		n, rerr := resp.Body.Read(buf)
+		n, rerr := resp.Body.Read(buf[:min(int64(len(buf)), maxBytes-total)])
 		if n > 0 {
 			total += int64(n)
 		}
@@ -181,17 +189,14 @@ func sampleDownload(ctx context.Context, httpPort int, endpoint string, maxBytes
 	}
 	elapsed := time.Since(bodyStart).Seconds()
 	if total < 16384 || elapsed <= 0 {
-		return total, -1, fmt.Errorf("SHORT_SAMPLE")
+		return total, -1, -1, fmt.Errorf("SHORT_SAMPLE")
 	}
 	mbps := (float64(total) * 8.0) / (elapsed * 1_000_000.0)
-	return total, mbps, nil
+	return total, mbps, firstByte, nil
 }
 
 // PickBest returns the fastest working profile from target based on real speed + latency.
 func PickBest(target []model.Profile, results map[string]model.TestResult) *model.Profile {
-	return HistoryPlan{}.Best(target, results)
-}
-func (plan HistoryPlan) Best(target []model.Profile, results map[string]model.TestResult) *model.Profile {
 	var best *model.Profile
 	var high float64
 	for i, p := range target {
@@ -199,7 +204,10 @@ func (plan HistoryPlan) Best(target []model.Profile, results map[string]model.Te
 		if !ok || r.Ping < 0 || (r.Error != "" && r.Error != "SHORT_SAMPLE") {
 			continue
 		}
-		score := qualityScore(r) + plan.Bias[p.ID]
+		score := -float64(max(1, r.Ping))
+		if r.Mbps > 0 {
+			score = r.Mbps / (1 + float64(max(1, r.Ping))/250)
+		}
 		if best == nil || score > high {
 			best = &target[i]
 			high = score

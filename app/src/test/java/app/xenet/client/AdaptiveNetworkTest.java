@@ -7,6 +7,12 @@ import java.io.*;
 import java.util.concurrent.*;
 
 public class AdaptiveNetworkTest {
+ @Test public void removeHistoryOnce()throws Exception{
+  org.json.JSONObject data=new org.json.JSONObject("{history:[],historyEpoch:1,options:{disableLearning:false,sharedHistory:true,dns:1},results:{p:42}}");
+  assertTrue(Store.removeLearning(data));assertFalse(Store.removeLearning(data));
+  assertEquals(2,data.length());assertEquals(1,data.getJSONObject("options").length());
+  assertEquals(42,data.getJSONObject("results").getInt("p"));
+ }
  @Test public void mtuBoundsAndManualOverride()throws Exception{
   assertEquals(1280,AdaptiveMtu.choose(1280,false));
   assertEquals(1400,AdaptiveMtu.choose(9000,true));

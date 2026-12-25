@@ -70,6 +70,10 @@ public final class CoreConfig {
       &&("vless".equals(proto)||"vmess".equals(proto)||"trojan".equals(proto)))mux.put("xudpProxyUDP443","allow");
    JSONObject set=ob.optJSONObject("settings");
    if(set!=null&&("vless".equals(proto)||"vmess".equals(proto))){
+    if(i==0&&"vless".equals(proto)&&set.has("address")&&!set.has("vnext")){
+     if(set.optString("encryption").trim().isEmpty())set.put("encryption","none");
+     if("xtls-rprx-vision".equals(set.optString("flow")))set.put("flow","xtls-rprx-vision-udp443");
+    }
     JSONArray vnext=set.optJSONArray("vnext");
     if(vnext!=null){
      for(int j=0;j<vnext.length();j++){
@@ -174,7 +178,7 @@ public final class CoreConfig {
   JSONObject dnsCfg=Parser.obj("queryStrategy",options.ipv6?"UseIP":"UseIPv4","servers",Parser.arr(options.dns,fallbackDns));
   if(ssh)dnsCfg.put("tag","ssh-resolver").put("servers",Parser.arr("tcp://"+options.dns,"tcp://"+fallbackDns));
   JSONObject sniffing=Parser.obj("enabled",options.sniffing,"destOverride",Parser.arr("http","tls","quic"),"routeOnly",true);
-  JSONObject policy=Parser.obj("levels",Parser.obj("0",Parser.obj("handshake",10,"connIdle",300,"uplinkOnly",10,"downlinkOnly",30,"bufferSize",32)));
+  JSONObject policy=Parser.obj("levels",Parser.obj("0",Parser.obj("handshake",10,"connIdle",300,"uplinkOnly",10,"downlinkOnly",30,"bufferSize",128)));
   JSONObject config=Parser.obj(
    "log",Parser.obj("loglevel","none"),
    "dns",dnsCfg,

@@ -110,7 +110,7 @@ func runProbe(ctx context.Context, httpPort int, viaVPN bool) model.SpeedProbe {
 	}
 
 	// 3. Body-timed download (10 MiB or 5s)
-	if _, mbps, err := sampleDownload(ctx, httpPort, fmt.Sprintf("https://speed.cloudflare.com/__down?bytes=10485760&xenet=%d", time.Now().UnixNano()), 10*1024*1024, 5*time.Second); err == nil {
+	if _, mbps, _, err := sampleDownload(ctx, httpPort, fmt.Sprintf("https://speed.cloudflare.com/__down?bytes=10485760&xenet=%d", time.Now().UnixNano()), 10*1024*1024, 5*time.Second); err == nil {
 		probe.DownloadMbps = mbps
 	}
 

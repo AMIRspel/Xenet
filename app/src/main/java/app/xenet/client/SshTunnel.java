@@ -77,7 +77,9 @@ public final class SshTunnel implements Closeable {
   session.setConfig("cipher.c2s",FAST_CIPHERS);
   session.setConfig("compression.s2c","none");
   session.setConfig("compression.c2s","none");
-  session.setServerAliveInterval(25000);
+  // Grow the per-channel receive pipe only when a burst fills the initial 32 KiB.
+  session.setConfig("max_input_buffer_size","262144");
+  session.setServerAliveInterval(20000);
   session.setServerAliveCountMax(3);
   session.setSocketFactory(new SocketFactory(){
    @Override public Socket createSocket(String h,int p)throws IOException {
@@ -85,7 +87,7 @@ public final class SshTunnel implements Closeable {
     sock.setTcpNoDelay(true);
     sock.setKeepAlive(true);
     try{sock.setReceiveBufferSize(524288);sock.setSendBufferSize(524288);}catch(Exception ignored){}
-    sock.connect(new InetSocketAddress(h,p),connectTimeout);
+    try{sock.connect(new InetSocketAddress(h,p),connectTimeout);
     if(sni!=null&&!sni.isEmpty()){
      SSLSocketFactory sf=(SSLSocketFactory)SSLSocketFactory.getDefault();
      SSLSocket ssl=(SSLSocket)sf.createSocket(sock,sni,p,true);
@@ -98,6 +100,7 @@ public final class SshTunnel implements Closeable {
      return ssl;
     }
     return sock;
+    }catch(IOException|RuntimeException e){try{sock.close();}catch(IOException ignored){}throw e;}
    }
    @Override public InputStream getInputStream(Socket socket)throws IOException {return socket.getInputStream();}
    @Override public OutputStream getOutputStream(Socket socket)throws IOException {return socket.getOutputStream();}
@@ -122,7 +125,15 @@ public final class SshTunnel implements Closeable {
   return false;
  }
 
- private ChannelDirectTCPIP openChannel(String host,int port)throws Exception{
+ private static final class OpenChannel {
+  final ChannelDirectTCPIP channel;
+  final InputStream input;
+  final OutputStream output;
+  OpenChannel(ChannelDirectTCPIP c)throws IOException{
+   channel=c;input=c.getInputStream();output=c.getOutputStream();
+  }
+ }
+ private OpenChannel openChannel(String host,int port)throws Exception{
   Session[] snapshot=sessions.toArray(new Session[0]);
   if(snapshot.length==0)throw new IOException("SSH_CONNECT");
   int start=Math.abs(rr.getAndIncrement()%snapshot.length);
@@ -136,8 +147,10 @@ public final class SshTunnel implements Closeable {
     channel.setPort(port);
     channel.setOrgIPAddress("127.0.0.1");
     channel.setOrgPort(0);
-    return channel;
-   }catch(JSchException e){
+    OpenChannel opened=new OpenChannel(channel);
+    channel.connect(snapshot.length>1?6500:8000);
+    return opened;
+   }catch(JSchException|IOException e){
     if(channel!=null)channel.disconnect();
    }
   }
@@ -150,7 +163,7 @@ public final class SshTunnel implements Closeable {
     Socket client=server.accept();
     client.setTcpNoDelay(true);
     try{client.setReceiveBufferSize(131072);client.setSendBufferSize(131072);}catch(Exception ignored){}
-    pool.execute(()->handleSocks5(client));
+    try{pool.execute(()->handleSocks5(client));}catch(RejectedExecutionException stopped){client.close();break;}
    }catch(Exception e){
     if(closed.get())break;
    }
@@ -166,7 +179,9 @@ public final class SshTunnel implements Closeable {
    int ver=in.readUnsignedByte();
    if(ver!=5)return;
    int nMethods=in.readUnsignedByte();
-   for(int i=0;i<nMethods;i++)in.readUnsignedByte();
+   boolean allowed=false;
+   for(int i=0;i<nMethods;i++)if(in.readUnsignedByte()==0)allowed=true;
+   if(!allowed){out.write(new byte[]{5,(byte)255});return;}
    out.write(new byte[]{0x05,0x00});
    out.flush();
 
@@ -199,12 +214,12 @@ public final class SshTunnel implements Closeable {
    int destPort=in.readUnsignedShort();
    client.setSoTimeout(0);
 
-   channel=openChannel(udp?"127.0.0.1":destHost,udp?gatewayPort:destPort);
-   InputStream chIn=channel.getInputStream();
-   OutputStream chOut=channel.getOutputStream();
-   try{channel.connect(8000);}catch(JSchException e){
-    out.write(new byte[]{5,4,0,1,0,0,0,0,0,0});return;
-   }
+   OpenChannel opened;
+   try{opened=openChannel(udp?"127.0.0.1":destHost,udp?gatewayPort:destPort);}
+   catch(Exception failure){out.write(new byte[]{5,4,0,1,0,0,0,0,0,0});return;}
+   channel=opened.channel;
+   InputStream chIn=opened.input;
+   OutputStream chOut=opened.output;
    if(udp){
     new UdpGateway().serve(client,chIn,chOut,pool,channel::disconnect);
     return;

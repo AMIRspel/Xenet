@@ -157,30 +157,28 @@ public final class Net {
   return measure(p,httpPort,4000,tasks,job,timer);
  }
  public static Result measure(Profile p,int httpPort,int pingTimeoutMs,Tasks tasks,Tasks.Job job,ScheduledExecutorService timer)throws Exception {
-  Result probe=pingThroughProxy(p,httpPort,Math.max(pingTimeoutMs,4000),tasks,job);
-  if(!probe.error.isEmpty())return new Result(p.id,EngineService.REAL,-1,0,-1,probe.error,System.currentTimeMillis());
+  return measure(p,httpPort,pingTimeoutMs,"gstatic",tasks,job,timer);
+ }
+ public static Result measure(Profile p,int httpPort,int pingTimeoutMs,String pingUrl,Tasks tasks,Tasks.Job job,ScheduledExecutorService timer)throws Exception {
+  Result probe=pingThroughProxy(p,httpPort,Math.max(pingTimeoutMs,4000),pingUrl,tasks,job);
+  job.check();
   Result speed=measureAt(p,httpPort,tasks,job,timer,"https://speed.cloudflare.com/__down?bytes="+BYTES+"&xenet="+System.nanoTime());
   if(!speed.error.isEmpty()){
    job.check();
    Result fallback=measureAt(p,httpPort,tasks,job,timer,REAL_FALLBACK_URL);
    if(fallback.error.isEmpty())speed=fallback;
   }
+  if(probe.ping<0&&speed.mbps<=0)return new Result(p.id,EngineService.REAL,-1,0,-1,probe.error,System.currentTimeMillis());
   long finalPing=probe.ping>=0?probe.ping:speed.ping;
   return new Result(p.id,EngineService.REAL,finalPing,speed.bytes,speed.mbps,speed.error,System.currentTimeMillis());
  }
- /** Fast 2-second / 1 MiB speed check for Smart Connect finalists (reuses already-measured real ping). */
- public static Result quickSpeed(Profile p,int httpPort,long knownPing,Tasks tasks,Tasks.Job job,ScheduledExecutorService timer)throws Exception {
-  int bytes=1024*1024;
-  Result speed=measureBounded(p,httpPort,tasks,job,timer,"https://speed.cloudflare.com/__down?bytes="+bytes+"&xenet="+System.nanoTime(),bytes,2000);
-  if(!speed.error.isEmpty()){
-   job.check();
-   Result fb=measureBounded(p,httpPort,tasks,job,timer,REAL_FALLBACK_URL,bytes,2000);
-   if(fb.error.isEmpty())speed=fb;
-  }
-  long finalPing=knownPing>=0?knownPing:speed.ping;
-  return new Result(p.id,EngineService.REAL,finalPing,speed.bytes,speed.mbps,speed.error,System.currentTimeMillis());
+ // A usable speed measurement always outranks a ping-only fallback.
+ static double rankMeasured(Result r){
+  if(r.ping<0)return Double.NEGATIVE_INFINITY;
+  double value=smartScore(r.ping,r.mbps);
+  return value>0?value:-Math.max(1,r.ping);
  }
- /** Combined score for Smart Connect: rewards higher download speed and penalizes higher latency. */
+ /** Live test score: rewards higher download speed and penalizes higher latency. */
  public static double smartScore(long pingMs,double mbps){
   if(mbps<=0||Double.isNaN(mbps)||Double.isInfinite(mbps))return -1;
   double p=pingMs<0?300.0:Math.max(1.0,pingMs);

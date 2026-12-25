@@ -47,7 +47,7 @@ public final class MainActivity extends Activity {
   list=new ListView(this);list.setDivider(null);list.setSelector(android.R.color.transparent);list.setVerticalScrollBarEnabled(false);list.setHorizontalScrollBarEnabled(false);list.setOverScrollMode(View.OVER_SCROLL_NEVER);list.setPadding(dp(20),0,dp(20),dp(18));list.setClipToPadding(false);list.setOnScrollListener(new AbsListView.OnScrollListener(){public void onScrollStateChanged(AbsListView v,int s){scrollState=s;if(power!=null)power.setScrolling(s!=SCROLL_STATE_IDLE);if(s==SCROLL_STATE_IDLE&&pendingRebuild){pendingRebuild=false;rebuild(true);}}public void onScroll(AbsListView v,int first,int visible,int total){}});LinearLayout hero=col();FrameLayout f=new FrameLayout(this);power=new Power();f.addView(power,new FrameLayout.LayoutParams(dp(256),dp(256),Gravity.CENTER));add(hero,f,-1,270,0);status=text("",23,true,ink);status.setGravity(Gravity.CENTER);status.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);add(hero,status,-1,-2,0);helper=text("",14,false,muted);helper.setGravity(Gravity.CENTER);helper.setMaxLines(3);add(hero,helper,-1,-2,0);activeLabel=text("",15,true,ink);activeLabel.setGravity(Gravity.CENTER);activeLabel.setPadding(dp(8),dp(10),dp(8),0);activeLabel.setMaxLines(3);add(hero,activeLabel,-1,-2,0);gap(hero,26);sectionBlock=text("Your servers",16,true,ink);add(hero,sectionBlock,-1,-2,0);gap(hero,10);list.addHeaderView(hero,null,false);adapter=new Adapter();list.setAdapter(adapter);add(root,list,-1,0,1);
   LinearLayout dock=col();dock.setPadding(dp(20),dp(10),dp(20),dp(8));add(dock,button("Add Config",R.drawable.ic_server,true,this::addMenu),-1,56,0);gap(dock,8);LinearLayout contacts=row();String[] urls={"https://t.me/XenetVPN","https://t.me/XenetBot","https://t.me/XenetSup","https://github.com/AMIRspel/Xenet"},labels={"Channel","Bot","Support","GitHub"};int[] icons={R.drawable.ic_channel,R.drawable.ic_bot,R.drawable.ic_support,R.drawable.ic_github};for(int j=0;j<4;j++){final String targetUrl=urls[j];LinearLayout cell=row();cell.setGravity(Gravity.CENTER);cell.setContentDescription(labels[j]);add(cell,icon(icons[j],muted),16,16,0);add(cell,new View(this),4,1,0);TextView label=text(labels[j],12.5f,true,muted);label.setGravity(Gravity.CENTER);label.setMaxLines(1);add(cell,label,-2,-2,0);tap(cell,12,()->openUrl(targetUrl));add(contacts,cell,0,44,1);}add(dock,contacts,-1,44,0);add(root,dock,-1,-2,0);homeNotice=new InlineNotice(this,ink,card,line,face(false),true);screenFrame.addView(homeNotice,new FrameLayout.LayoutParams(-1,-2,Gravity.TOP|Gravity.CENTER_HORIZONTAL));rebuild(false);updateStatus();if(SubscriptionJob.running())subscriptionBanner(SubscriptionFeedback.running());
  }
- private void updateStatus(){if(status==null)return;String title="Ready to connect",hint=profiles.isEmpty()?"Add a config to get started.":"Select a server, then tap Connect.";switch(state){case "connected":title="You're connected";hint="Tap the button to disconnect.";break;case "waiting_network":title="Waiting for internet…";hint="Paused while offline — will reconnect automatically.";break;case "reconnecting":title="Reconnecting…";hint="Keeping the tunnel open while the network recovers.";break;case "starting":title=kind.equals(EngineService.VPN)?"Connecting…":kind.equals(EngineService.SMART)?"Checking server quality…":kind.equals(EngineService.DIAG)?"Checking VPN…":"Preparing test…";hint="Tap again to cancel.";break;case "testing":title=kind.equals(EngineService.SMART)?"Checking server quality…":kind.equals(EngineService.DIAG)?"Checking VPN…":"Testing your servers";hint=kind.equals(EngineService.DIAG)?"Verifying connection through your selected server":done+" of "+total+" checked · tap to stop";break;case "stopping":title="Stopping…";hint="Please wait a moment.";break;}
+ private void updateStatus(){if(status==null)return;String title="Ready to connect",hint=profiles.isEmpty()?"Add a config to get started.":"Select a server, then tap Connect.";switch(state){case "connected":title="You're connected";hint="Tap the button to disconnect.";break;case "waiting_network":title="Waiting for internet…";hint="Paused while offline — will reconnect automatically.";break;case "reconnecting":title="Reconnecting…";hint="Keeping the tunnel open while the network recovers.";break;case "starting":title=kind.equals(EngineService.VPN)?"Connecting…":kind.equals(EngineService.SMART)?"Testing every server…":kind.equals(EngineService.DIAG)?"Checking VPN…":"Preparing test…";hint="Tap again to cancel.";break;case "testing":title=kind.equals(EngineService.SMART)?"Testing every server…":kind.equals(EngineService.DIAG)?"Checking VPN…":"Testing your servers";hint=kind.equals(EngineService.DIAG)?"Verifying connection through your selected server":done+" of "+total+" checked · tap to stop";break;case "stopping":title="Stopping…";hint="Please wait a moment.";break;}
   if(state.equals("idle")&&!lastError.isEmpty()){title="Something needs attention";hint=message(lastError);}status.setText(title);helper.setText(hint);activeLabel.setVisibility((state.equals("connected")||state.equals("reconnecting"))&&!activeName.isEmpty()?View.VISIBLE:View.GONE);activeLabel.setText((state.equals("reconnecting")?"Reconnecting to: ":"Connected to: ")+activeName);sectionBlock.setVisibility(profiles.isEmpty()?View.GONE:View.VISIBLE);power.stateChanged();power.setContentDescription(busy()?"Stop connection or test":"Connect VPN");}
  private interface Edit {void apply(JSONObject d)throws Exception;}
  private void load(){io.execute(()->{try{JSONObject d=new Store(this).transaction(null);apply(d);}catch(Exception e){showError(e);}});}
@@ -98,7 +98,7 @@ public final class MainActivity extends Activity {
      track.addView(h.quotaRest,new LinearLayout.LayoutParams(0,dp(5),1f));
      add(h.quotaBox,track,-1,5,0);
      h.quotaTrack=track;
-     h.tools=row();h.tools.setPadding(dp(12),0,dp(12),dp(14));h.bolt=action(R.drawable.ic_bolt,"Smart connect to best server",()->{});h.refresh=action(R.drawable.ic_refresh,"Update subscription",()->{});h.test=action(R.drawable.ic_speed,"Test this group",()->{});h.caption=text("",14,false,muted);add(h.tools,h.caption,0,-2,1);add(h.tools,h.bolt,44,44,0);add(h.tools,new View(MainActivity.this),6,1,0);add(h.tools,h.refresh,44,44,0);add(h.tools,new View(MainActivity.this),6,1,0);add(h.tools,h.test,44,44,0);add(h.tools,new View(MainActivity.this),6,1,0);add(h.tools,h.delete,44,44,0);add(h.panel,h.tools,-1,-2,0);
+     h.tools=row();h.tools.setPadding(dp(12),0,dp(12),dp(14));h.bolt=action(R.drawable.ic_bolt,"Test all servers and connect to the best",()->{});h.refresh=action(R.drawable.ic_refresh,"Update subscription",()->{});h.test=action(R.drawable.ic_speed,"Test this group",()->{});h.caption=text("",14,false,muted);add(h.tools,h.caption,0,-2,1);add(h.tools,h.bolt,44,44,0);add(h.tools,new View(MainActivity.this),6,1,0);add(h.tools,h.refresh,44,44,0);add(h.tools,new View(MainActivity.this),6,1,0);add(h.tools,h.test,44,44,0);add(h.tools,new View(MainActivity.this),6,1,0);add(h.tools,h.delete,44,44,0);add(h.panel,h.tools,-1,-2,0);
      final View groupBody=h.body;h.caption.setOnClickListener(v->groupBody.performClick());
      h.bolt.setOnClickListener(v->{Row cur=h.boundRow;if(cur!=null)smartConnect(cur.id);});
      h.refresh.setOnClickListener(v->{Row cur=h.boundRow;if(cur!=null)refresh(cur.group);});
@@ -614,7 +614,6 @@ public final class MainActivity extends Activity {
  private void connectionSettings(){
   ConnectionOptions o;
   try{o=new ConnectionOptions(data==null?null:data.optJSONObject("options"));}catch(Exception e){try{o=ConnectionOptions.defaults();}catch(Exception ignored){return;}}
-  final ConnectionOptions smartOptions=o;
   final int autoHours=o.subAutoUpdateHours;
   final String routeSub=(o.bypassLan?"LAN Direct":"All IPs")+" · "+(o.bypassIran?"Iran Direct":"Iran VPN")+" · Sniffing "+(o.sniffing?"On":"Off")+" · "+o.domainStrategy;
   final String netSub="DNS "+o.dns+" · MTU "+(o.autoMtu?"Auto":o.mtu)+" · IPv6 "+(o.ipv6?"On":"Off")+(o.tcpFastOpen?" · TFO":"");
@@ -632,8 +631,6 @@ public final class MainActivity extends Activity {
    gap(b,16);
    add(b,text("CONNECTION & ROUTING",12,true,muted),-1,-2,0);
    gap(b,10);
-   add(b,settingsCard(R.drawable.ic_speed,"Smart Connection",smartOptions.disableLearning?"Learning off":"7 days · "+(smartOptions.sharedHistory?"All networks":"Per network"),null,false,()->{d.dismiss();smartPreferences(smartOptions);}),-1,-2,0);
-   gap(b,10);
    add(b,settingsCard(R.drawable.ic_grid,"Routing & Bypass",routeSub,null,false,()->{d.dismiss();editConnectionSection(3);}),-1,-2,0);
    gap(b,10);
    add(b,settingsCard(R.drawable.ic_globe,"Network & DNS",netSub,null,false,()->{d.dismiss();editConnectionSection(0);}),-1,-2,0);
@@ -643,24 +640,6 @@ public final class MainActivity extends Activity {
    add(b,settingsCard(R.drawable.ic_speed,"Recovery & Ping",recSub,null,false,()->{d.dismiss();editConnectionSection(2);}),-1,-2,0);
    gap(b,18);
    add(b,button("Restore connection defaults",0,false,()->{if(!canEdit())return;d.dismiss();edit(x->{ConnectionOptions current=new ConnectionOptions(x.optJSONObject("options"));x.put("options",ConnectionOptions.defaults().json().put("appMode",current.appMode).put("packages",new JSONArray(current.packages)));},FeedbackPolicy.Event.DEFAULTS_RESTORED);}),-1,-2,0);
-  });
- }
- private void smartPreferences(ConnectionOptions o){
-  sheet("Smart Connection",(b,d)->{
-   LinearLayout g=settingGroup(b);
-   Switch learn=styledSwitch("Learn from connections",!o.disableLearning);
-   Switch network=styledSwitch("Rank by network",!o.sharedHistory);
-   network.setEnabled(learn.isChecked());
-   learn.setOnCheckedChangeListener((v,on)->network.setEnabled(on));
-   add(g,learn,-1,-2,0);gap(g,12);add(g,network,-1,-2,0);
-   gap(b,12);add(b,text("Smart Connect uses up to 7 days of local connection and test results. Recent results count more. Network type is used when a network ID is unavailable.",14,false,muted),-1,-2,0);
-   gap(b,18);add(b,button("Save settings",0,true,()->{
-    try{saveConnectionPatch(Parser.obj("disableLearning",!learn.isChecked(),"sharedHistory",!network.isChecked()),d);}catch(Exception e){notice("Could not save settings.");}
-   }),-1,-2,0);
-   gap(b,10);add(b,button("Clear learning history",0,false,()->{
-    if(!canEdit())return;
-    d.dismiss();confirm("Clear learning history?","Remove saved ranking history for all networks. Profiles and subscriptions will stay intact.","Clear history",()->edit(x->x.remove("history"),FeedbackPolicy.Event.HISTORY_CLEARED));
-   }),-1,-2,0);
   });
  }
  private void editSubAutoUpdate(int currentHours){

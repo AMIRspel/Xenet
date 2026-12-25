@@ -7,7 +7,6 @@ import (
 	"os"
 	"path/filepath"
 	"sync"
-	"time"
 
 	"app.xenet.desktop/internal/model"
 )
@@ -77,12 +76,23 @@ func (s *Store) loadUnlocked() (model.StoreData, error) {
 	if d.Options.Theme == "" {
 		d.Options.Theme = "system"
 	}
-	d.PruneHistory(time.Now().UnixMilli())
+	// Drop v1.6 learning data on first load, even if the user never edits a profile.
+	if bytes.Contains(b, []byte(`"history"`)) || bytes.Contains(b, []byte(`"historyEpoch"`)) || bytes.Contains(b, []byte(`"disableLearning"`)) || bytes.Contains(b, []byte(`"sharedHistory"`)) {
+		var root map[string]json.RawMessage
+		if json.Unmarshal(b, &root) == nil {
+			var opts map[string]json.RawMessage
+			_ = json.Unmarshal(root["options"], &opts)
+			if root["history"] != nil || root["historyEpoch"] != nil || opts["disableLearning"] != nil || opts["sharedHistory"] != nil {
+				if err := s.saveUnlocked(d); err != nil {
+					return d, err
+				}
+			}
+		}
+	}
 	return d, nil
 }
 
 func (s *Store) saveUnlocked(d model.StoreData) error {
-	d.PruneHistory(time.Now().UnixMilli())
 	if d.Profiles == nil {
 		d.Profiles = []model.Profile{}
 	}

@@ -33,7 +33,7 @@ public final class Parser {
    if(outs.length()==0)throw new IllegalArgumentException("NO_OUTBOUND");outbound=outs.getJSONObject(0);protocol=outbound.getString("protocol");allowed(protocol);
    if(root.has("inbounds")||root.has("routing")||root.has("api"))throw new IllegalArgumentException("OUTBOUND_JSON_ONLY");
    name=root.optString("remarks",root.optString("name","Xray JSON"));
-   JSONObject settings=outbound.optJSONObject("settings");if(settings!=null){if("ssh".equals(protocol)){host=settings.optString("address");p=settings.optInt("port",22);}else{JSONArray servers=settings.optJSONArray("vnext");if(servers==null)servers=settings.optJSONArray("servers");if(servers!=null&&servers.length()>0){host=servers.getJSONObject(0).optString("address");p=servers.getJSONObject(0).optInt("port");}}}
+   JSONObject settings=outbound.optJSONObject("settings");if(settings!=null){if("ssh".equals(protocol)){host=settings.optString("address");p=settings.optInt("port",22);}else if("vless".equals(protocol)&&settings.has("address")&&!settings.has("vnext")){host=settings.optString("address");p=settings.optInt("port");}else{JSONArray servers=settings.optJSONArray("vnext");if(servers==null)servers=settings.optJSONArray("servers");if(servers!=null&&servers.length()>0){host=servers.getJSONObject(0).optString("address");p=servers.getJSONObject(0).optInt("port");}}}
   } else if(raw.toLowerCase(Locale.ROOT).startsWith("npvt-ssh://")){
    String encoded=raw.substring(11).split("#",2)[0].trim();
    JSONObject v=new JSONObject(Codec.b64(encoded));
