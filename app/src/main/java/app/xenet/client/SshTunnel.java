@@ -7,6 +7,8 @@ public final class SshTunnel implements Closeable {
  private static final String FAST_KEX="curve25519-sha256,curve25519-sha256@libssh.org,ecdh-sha2-nistp256,diffie-hellman-group14-sha256";
  private final List<Session> sessions=new CopyOnWriteArrayList<>();
  private final ConcurrentMap<Session,AtomicInteger> loads=new ConcurrentHashMap<>();
+ private volatile long priorityUntil;
+ private void prioritize(){priorityUntil=System.nanoTime()+250000000L;}
  private final AtomicInteger rr=new AtomicInteger();
  private final ServerSocket server;
  private final ExecutorService pool;
@@ -223,6 +225,7 @@ public final class SshTunnel implements Closeable {
    int destPort=in.readUnsignedShort();
    client.setSoTimeout(0);
 
+   prioritize();
    OpenChannel opened;
    try{opened=openChannel(udp?"127.0.0.1":destHost,udp?gatewayPort:destPort);}
    catch(Exception failure){out.write(new byte[]{5,4,0,1,0,0,0,0,0,0});return;}
@@ -231,7 +234,7 @@ public final class SshTunnel implements Closeable {
    InputStream chIn=opened.input;
    OutputStream chOut=opened.output;
    if(udp){
-    new UdpGateway().serve(client,chIn,chOut,pool,channel::disconnect);
+    new UdpGateway().serve(client,chIn,chOut,pool,channel::disconnect,this::prioritize);
     return;
    }
 
@@ -258,21 +261,34 @@ public final class SshTunnel implements Closeable {
  }
 
  // Small streams cost one slot. A sustained transfer temporarily carries extra weight.
- private static void relay(InputStream in,OutputStream out,AtomicInteger weight)throws IOException {
-  byte[] buf=new byte[8192];
-  int n,total=0;
+ private final ArrayBlockingQueue<byte[]> buffers=new ArrayBlockingQueue<>(4);
+ private void relay(InputStream in,OutputStream out,AtomicInteger weight)throws IOException {
+  byte[] small=new byte[8192],buf=small;
+  int n,total=0,burst=0;
   boolean bulk=false;
+  FlowWindow window=new FlowWindow(System.nanoTime());
   try{
    while((n=in.read(buf))!=-1){
     out.write(buf,0,n);
     if(in.available()==0)out.flush();
-    if(!bulk&&(total+=n)>=262144){
-     bulk=true;
-     if(weight.addAndGet(4)<=16)buf=new byte[65536];
+    if(!bulk&&(total+=n)>=262144){bulk=true;weight.addAndGet(4);}
+    if(!bulk)continue;
+    long now=System.nanoTime();
+    boolean interactive=priorityUntil-now>0;
+    if(window.update(now,n,weight.get(),interactive)){
+     if(buf==small){buf=buffers.poll();if(buf==null)buf=new byte[65536];}
+    }else if(buf!=small){buffers.offer(buf);buf=small;}
+    if(!interactive)burst=0;
+    else if((burst+=n)>=131072){
+     burst=0;
+     try{Thread.sleep(1);}catch(InterruptedException e){Thread.currentThread().interrupt();throw new InterruptedIOException();}
     }
    }
    out.flush();
-  }finally{if(bulk)weight.addAndGet(-4);}
+  }finally{
+   if(buf!=small)buffers.offer(buf);
+   if(bulk)weight.addAndGet(-4);
+  }
  }
 
  @Override public void close(){

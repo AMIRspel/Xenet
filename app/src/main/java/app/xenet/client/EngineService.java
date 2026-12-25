@@ -98,6 +98,7 @@ public final class EngineService extends VpnService {
   return best;
  }
  private void runVpnLoop(Tasks.Job job,Profile p)throws Exception {
+  conservativeMtu=false;
   activeProfileId=p.id;activeProfileName=p.name;watchNetworks();startVpn(job,p);job.check();state="connected";publish();
   long seen=networkVersion,stable=SystemClock.elapsedRealtime();int attempts=0,offlineTicks=0;
   TunnelHealth health=new TunnelHealth();
@@ -111,8 +112,11 @@ public final class EngineService extends VpnService {
    boolean failed=tunnelProcess==null||!alive(tunnelProcess)||core==null||!core.getIsRunning()||(sshTunnel!=null&&!sshTunnel.isConnected());
    long now=SystemClock.elapsedRealtime();
    boolean changed=networkVersion!=seen&&RetryPolicy.settled(now,lastNetworkChange);
-   if(options.reconnect&&!offline&&!changed&&!failed&&!manual)
+   if(manual||offline||changed)conservativeMtu=false;
+   if(options.reconnect&&!offline&&!changed&&!failed&&!manual){
     failed=health.check(now,closer,vpnHttp,options.pingUrl);
+    if(failed&&options.autoMtu)conservativeMtu=true;
+   }
    if(offline&&options.reconnect){
     // Internet genuinely dropped for 2s+ (e.g. phone call or signal loss): cleanly pause until internet returns.
     offlineTicks=0;
@@ -162,7 +166,7 @@ public final class EngineService extends VpnService {
  }
  private void reconnectNative(Tasks.Job job,Profile p)throws Exception {
   stopNativeOnly();
-  if(options.autoMtu&&AdaptiveMtu.detect((ConnectivityManager)getSystemService(CONNECTIVITY_SERVICE),"ssh".equals(p.protocol))!=tunnelMtu){
+  if(options.autoMtu&&desiredMtu(p)!=tunnelMtu){
    startVpn(job,p);
    return;
   }
@@ -325,9 +329,15 @@ public final class EngineService extends VpnService {
   SshTunnel s=sshTunnel;sshTunnel=null;if(s!=null)try{s.close();}catch(Exception ignored){}
  }
  private int tunnelMtu;
+ private boolean conservativeMtu;
+ private int desiredMtu(Profile profile){
+  if(!options.autoMtu)return options.mtu;
+  if(conservativeMtu)return 1280;
+  return AdaptiveMtu.detect((ConnectivityManager)getSystemService(CONNECTIVITY_SERVICE),"ssh".equals(profile.protocol));
+ }
  private void startVpn(Tasks.Job job,Profile p)throws Exception {
   vpnHttp=port();vpnSocks=port();while(vpnSocks==vpnHttp)vpnSocks=port();
-  int newMtu=options.autoMtu?AdaptiveMtu.detect((ConnectivityManager)getSystemService(CONNECTIVITY_SERVICE),"ssh".equals(p.protocol)):options.mtu;
+  int newMtu=desiredMtu(p);
   Builder b=new Builder().setSession("Xenet").setMtu(newMtu).addAddress("172.19.0.2",30).addRoute("0.0.0.0",0).addDnsServer(options.dns).addDnsServer("1.1.1.1".equals(options.dns)?"8.8.8.8":"1.1.1.1");
   if(options.ipv6){
    b.addAddress("fdfe:dcba:9876::2",126).addRoute("::",0);
@@ -366,8 +376,17 @@ public final class EngineService extends VpnService {
   if(cm==null)return;
   watcher=new ConnectivityManager.NetworkCallback(){
    private String activeNet="";
+   private int linkMtu;
+   @Override public void onLinkPropertiesChanged(Network n,LinkProperties lp){
+    if(Build.VERSION.SDK_INT<29||!activeNet.equals(String.valueOf(n))||lp.getMtu()<=0)return;
+    if(options.autoMtu&&linkMtu>0&&linkMtu!=lp.getMtu()){
+     lastNetworkChange=SystemClock.elapsedRealtime();networkVersion++;
+    }
+    linkMtu=lp.getMtu();
+   }
    public void onAvailable(Network n){
     String id=String.valueOf(n);
+    if(!activeNet.equals(id))linkMtu=0;
     if(activeNet.isEmpty()){activeNet=id;return;}
     if(!activeNet.equals(id)){activeNet=id;lastNetworkChange=SystemClock.elapsedRealtime();networkVersion++;}
    }

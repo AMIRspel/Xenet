@@ -188,6 +188,8 @@ public final class CoreConfig {
    JSONObject media=new JSONObject(primary.toString());
    media.remove("mux");
    out.put(media.put("tag","xenet-media"));
+   // TURN over TCP/TLS and common web traffic get independent connections.
+   rules.put(Parser.obj("type","field","inboundTag",Parser.arr("http-local","socks-local"),"network","tcp","port","80,443,3478-3481,5349","outboundTag","xenet-media"));
    rules.put(Parser.obj("type","field","inboundTag",Parser.arr("socks-local"),"network","udp","outboundTag","xenet-media"));
   }
   rules.put(Parser.obj("type","field","inboundTag",Parser.arr("http-local","socks-local"),"network","tcp,udp","outboundTag","proxy"));
