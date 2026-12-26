@@ -50,7 +50,7 @@ final class TunPackets {
       int n=Os.read(fd,reply,0,reply.length);
       ByteBuffer header=ByteBuffer.wrap(reply);
       if(n!=packet.length||header.getInt(12)!=destination(port)||header.getInt(16)!=0xac130002
-        ||(header.getShort(20)&65535)!=port||header.getShort(22)!=24001
+        ||(header.getShort(20)&65535)!=port||header.getShort(22)!=sourcePort(port)
         ||!Arrays.equals(payload,Arrays.copyOfRange(reply,28,n)))throw new IOException("TUN download mismatch "+port+"/"+size+" returned "+(header.getShort(20)&65535)+" bytes "+n);
      }
      }
@@ -59,13 +59,16 @@ final class TunPackets {
   }finally{proc.destroy();path.delete();}
  }
 
- private static int destination(int port){return 0xc0000201;}
+ // Only port 443 requires a redirected echo port on an unprivileged emulator.
+ // Keep the remaining three destinations on the same socket, without a redirect.
+ private static short sourcePort(int port){return (short)(port==443?24002:24001);}
+ private static int destination(int port){return port==443?0xc0000201:0x7f000001;}
  private static byte[] ipv4(int port,byte[] payload){
   int len=payload.length+8;
   ByteBuffer b=ByteBuffer.allocate(20+len);
   b.putShort((short)0x4500).putShort((short)b.capacity()).putInt(0).putShort((short)0x4011).putShort((short)0);
   b.putInt(0xac130002).putInt(destination(port));
-  b.putShort((short)24001).putShort((short)port).putShort((short)len).putShort((short)0).put(payload);
+  b.putShort(sourcePort(port)).putShort((short)port).putShort((short)len).putShort((short)0).put(payload);
   b.putShort(10,checksum(b.array(),0,20,0));
   b.putShort(26,checksum(b.array(),12,b.capacity(),17+len));
   return b.array();
