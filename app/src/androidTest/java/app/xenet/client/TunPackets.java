@@ -49,7 +49,7 @@ final class TunPackets {
     try{
      Thread.sleep(150);
      if(!TProxyService.running())throw new IOException("HEV exited");
-     exchange(kernel.getFileDescriptor(),echo);}catch(IOException e){throw new IOException("HEV pass "+pass,e);}
+     exchange(kernel.getFileDescriptor(),echo);}catch(IOException e){throw new IOException("HEV pass "+pass+Arrays.toString(TProxyService.TProxyGetStats())+new String(java.nio.file.Files.readAllBytes(new File(ctx.getFilesDir(),"test-hev.log").toPath())),e);}
     finally{TProxyService.stop();}
    }
   }
