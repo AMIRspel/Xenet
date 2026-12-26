@@ -1,0 +1,73 @@
+package app.xenet.client;
+
+import android.content.Context;
+import android.net.LocalSocket;
+import android.net.LocalSocketAddress;
+import android.os.ParcelFileDescriptor;
+import android.system.Os;
+import android.system.OsConstants;
+import android.system.StructPollfd;
+import java.io.*;
+import java.net.*;
+import java.nio.ByteBuffer;
+import java.util.*;
+
+/** Feed IP packets at the native TUN boundary without changing device routes. */
+final class TunPackets {
+ static void verify(Context ctx,int socks,DatagramSocket echo)throws Exception {
+  String binary=new File(ctx.getApplicationInfo().nativeLibraryDir,"libtun2socks.so").getAbsolutePath();
+  File path=new File(ctx.getFilesDir(),"test-tun.sock");
+  path.delete();
+  List<String> command=TunCommand.build(binary,path.getPath(),socks,1400);
+  Process proc=new ProcessBuilder(command).directory(ctx.getFilesDir()).redirectErrorStream(true).start();
+  try{
+   ParcelFileDescriptor[] ends=ParcelFileDescriptor.createSocketPair();
+   try(ParcelFileDescriptor device=ends[0];ParcelFileDescriptor kernel=ends[1]){
+    for(int i=0;;i++){
+     try(LocalSocket socket=new LocalSocket()){
+      socket.connect(new LocalSocketAddress(path.getPath(),LocalSocketAddress.Namespace.FILESYSTEM));
+      socket.setFileDescriptorsForSend(new FileDescriptor[]{device.getFileDescriptor()});
+      socket.getOutputStream().write(42);break;
+     }catch(IOException e){if(i>=40)throw e;Thread.sleep(100);}
+    }
+    for(int port:new int[]{3478,443,5349,50033}){
+     for(int size:new int[]{20,161,1200,1372}){
+      byte[] payload=new byte[size];
+      Arrays.fill(payload,(byte)port);
+      byte[] packet=ipv4(port,payload);
+      FileDescriptor fd=kernel.getFileDescriptor();
+      if(Os.write(fd,packet,0,packet.length)!=packet.length)throw new IOException("Short TUN write");
+      DatagramPacket data=new DatagramPacket(new byte[1500],1500);
+      echo.receive(data);
+      if(!Arrays.equals(payload,Arrays.copyOf(data.getData(),data.getLength())))throw new IOException("TUN upload mismatch");
+      echo.send(data);
+      StructPollfd poll=new StructPollfd();poll.fd=fd;poll.events=(short)OsConstants.POLLIN;
+      if(Os.poll(new StructPollfd[]{poll},5000)!=1)throw new IOException("No return packet");
+      byte[] reply=new byte[1500];
+      int n=Os.read(fd,reply,0,reply.length);
+      ByteBuffer header=ByteBuffer.wrap(reply);
+      if(n!=packet.length||header.getInt(12)!=0xc0000201||header.getInt(16)!=0xac130002
+        ||(header.getShort(20)&65535)!=port||header.getShort(22)!=24001
+        ||!Arrays.equals(payload,Arrays.copyOfRange(reply,28,n)))throw new IOException("TUN download mismatch "+port+"/"+size);
+     }
+    }
+   }
+  }finally{proc.destroy();path.delete();}
+ }
+
+ private static byte[] ipv4(int port,byte[] payload){
+  int len=payload.length+8;
+  ByteBuffer b=ByteBuffer.allocate(20+len);
+  b.putShort((short)0x4500).putShort((short)b.capacity()).putInt(0).putShort((short)0x4011).putShort((short)0);
+  b.putInt(0xac130002).putInt(0xc0000201);
+  b.putShort((short)24001).putShort((short)port).putShort((short)len).putShort((short)0).put(payload);
+  b.putShort(10,checksum(b.array(),0,20,0));
+  b.putShort(26,checksum(b.array(),12,b.capacity(),17+len));
+  return b.array();
+ }
+ private static short checksum(byte[] bytes,int start,int end,int sum){
+  for(int i=start;i<end;i++)sum+=(bytes[i]&255)<<((i%2==0)?8:0);
+  while(sum>65535)sum=(sum&65535)+(sum>>>16);
+  return (short)(sum==65535?65535:~sum);
+ }
+}

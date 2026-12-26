@@ -27,7 +27,7 @@ public class TunnelSmoke extends Instrumentation {
   }
  }
 
- private static void checkTunnel()throws Exception{
+ private void checkTunnel()throws Exception{
   InetAddress local=InetAddress.getByName("127.0.0.1");
   int http,socks,server;
   try(ServerSocket a=new ServerSocket(0,1,local);ServerSocket b=new ServerSocket(0,1,local);ServerSocket c=new ServerSocket(0,1,local)){
@@ -68,6 +68,7 @@ public class TunnelSmoke extends Instrumentation {
      echo.receive(data);echo.send(data);data.setLength(1500);sender.receive(data);
      if(!Arrays.equals(packet,Arrays.copyOf(data.getData(),data.getLength())))throw new IOException("UDP mismatch");
     }
+    TunPackets.verify(getTargetContext(),socks,echo);
    }finally{core.stopLoop();}
   }
  }
