@@ -91,6 +91,12 @@ jobs:
           (cd dist && sha256sum Xenet-*.apk > SHA256SUMS.txt)
           ls -lh dist/
 
+      - name: Check signed universal install and upgrade on Android 10
+        if: steps.signing.outputs.signed == 'true' && github.event_name != 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash scripts/check-universal-upgrade.sh dist/Xenet-*-universal.apk
+
       - name: Upload APKs
         uses: actions/upload-artifact@v4
         with:
@@ -104,25 +110,13 @@ jobs:
         with:
           name: Xenet ${{ github.ref_name }}
           body: |
-            ### Android calls and voice chats
+            ### Android installation and updates
 
-            Android now uses HEV to forward TCP and UDP traffic to Xray. The fallback bridge uses SOCKS5 UDP negotiation. This change covers both V2Ray and SSH profiles.
+            The universal APK includes all four Android architectures and adds a JAR signature for compatibility with older installers. It uses the same package and signing certificate as v1.7.2.
 
-            ### SSH browsing
+            Install the **universal APK** over your existing official installation to keep your profiles, or use **Settings → Check for Updates**. Android 7 or later is required.
 
-            If both DNS servers on port 53 fail, Xenet tries Cloudflare DNS over HTTPS through SSH. When only one of two SSH sessions can open a connection, Xenet prefers that session for the next 20 seconds.
-
-            Calls still require UDP support on the server. For SSH, enter your provider's BadVPN UDP gateway port. On Windows and Linux, use TUN mode for apps that ignore the system proxy.
-
-            ### Installation
-
-            Use **Settings → Check for Updates** or download the package for your device below.
-
-            - **Android** — Choose the universal APK if you’re unsure which build to use.
-            - **Windows** — Quit Xenet, extract the entire ZIP into a new folder and run `Xenet.exe`.
-            - **Linux** — Quit Xenet, then install the DEB or extract the portable `.tar.gz` archive.
-
-            To verify your download, use `SHA256SUMS.txt` for Android or `DESKTOP-SHA256SUMS.txt` for Windows and Linux.
+            Android checksums are in SHA256SUMS.txt. Desktop packages use DESKTOP-SHA256SUMS.txt.
           files: |
             dist/Xenet-*.apk
             dist/SHA256SUMS.txt
