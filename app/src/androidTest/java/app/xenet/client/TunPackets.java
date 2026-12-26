@@ -41,7 +41,7 @@ final class TunPackets {
       FileDescriptor fd=kernel.getFileDescriptor();
       if(Os.write(fd,packet,0,packet.length)!=packet.length)throw new IOException("Short TUN write");
       DatagramPacket data=new DatagramPacket(new byte[1500],1500);
-      peer.receive(data);
+      try{peer.receive(data);}catch(SocketTimeoutException e){throw new IOException("TUN upload timeout "+port+"/"+size,e);}
       if(!Arrays.equals(payload,Arrays.copyOf(data.getData(),data.getLength())))throw new IOException("TUN upload mismatch");
       peer.send(data);
       StructPollfd poll=new StructPollfd();poll.fd=fd;poll.events=(short)OsConstants.POLLIN;
@@ -59,7 +59,7 @@ final class TunPackets {
   }finally{proc.destroy();path.delete();}
  }
 
- private static int destination(int port){return port==443?0xc0000201:0x7f000001;}
+ private static int destination(int port){return 0xc0000201;}
  private static byte[] ipv4(int port,byte[] payload){
   int len=payload.length+8;
   ByteBuffer b=ByteBuffer.allocate(20+len);
