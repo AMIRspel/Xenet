@@ -840,7 +840,7 @@ func (a *App) runRealOrSmart(scope string, autoConnect bool) error {
 	return nil
 }
 
-const DesktopVersion = "1.7.1"
+const DesktopVersion = "1.7.2"
 
 // RunSpeedTest runs the dedicated Cloudflare Speed Test (Direct + VPN if connected).
 func (a *App) RunSpeedTest() model.SpeedReport {

@@ -104,19 +104,15 @@ jobs:
         with:
           name: Xenet ${{ github.ref_name }}
           body: |
-            ### Calls and browsing during downloads
+            ### Android calls and voice chats
 
-            SSH now gives new connections and UDP traffic a short head start during large transfers. Relay buffers grow and shrink with throughput and load. On Android, the app also releases spare buffers when the system requests memory.
+            Android now uses HEV to forward TCP and UDP traffic to Xray. The fallback bridge uses SOCKS5 UDP negotiation. This change covers both V2Ray and SSH profiles.
 
-            Long SSH sessions can now reach new UDP destinations after the first 256. Xenet reuses the least recently used slot and sends a keepalive to the UDP gateway during quiet periods.
+            ### SSH browsing
 
-            With compatible VLESS, VMess and Trojan multiplexing, common web and TURN connections use separate TCP streams through the same server. This reduces delays when other streams are busy.
+            If both DNS servers on port 53 fail, Xenet tries Cloudflare DNS over HTTPS through SSH. When only one of two SSH sessions can open a connection, Xenet prefers that session for the next 20 seconds.
 
-            ### Auto MTU
-
-            When repeated connectivity checks trigger tunnel recovery, Auto MTU retries with 1280 bytes for the current connection. Manual settings stay unchanged. These adjustments are kept in memory only.
-
-            Calls still depend on server support. SSH requires a working BadVPN UDP gateway. Use TUN mode on desktop if your calling app ignores the system proxy.
+            Calls still require UDP support on the server. For SSH, enter your provider's BadVPN UDP gateway port. On Windows and Linux, use TUN mode for apps that ignore the system proxy.
 
             ### Installation
 

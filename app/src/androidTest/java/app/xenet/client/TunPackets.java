@@ -14,7 +14,15 @@ import java.util.*;
 
 /** Feed IP packets at the native TUN boundary without changing device routes. */
 final class TunPackets {
+ static InetAddress peerAddress()throws SocketException{
+  for(NetworkInterface net:Collections.list(NetworkInterface.getNetworkInterfaces()))
+   for(InetAddress addr:Collections.list(net.getInetAddresses()))
+    if(addr instanceof Inet4Address && addr.isSiteLocalAddress() && net.isUp())return addr;
+  throw new SocketException("No emulator IPv4");
+ }
+ private static int peerIp;
  static void verify(Context ctx,int socks,DatagramSocket echo)throws Exception {
+  peerIp=ByteBuffer.wrap(peerAddress().getAddress()).getInt();
   String binary=new File(ctx.getApplicationInfo().nativeLibraryDir,"libtun2socks.so").getAbsolutePath();
   File path=new File(ctx.getFilesDir(),"test-tun.sock");
   path.delete();
@@ -49,7 +57,7 @@ final class TunPackets {
 
  private static void exchange(FileDescriptor fd,DatagramSocket echo)throws Exception{
     for(int port:new int[]{3478,443,5349,50033}){
-     try(DatagramSocket local=port==443?null:new DatagramSocket(port,InetAddress.getByName("127.0.0.1"))){
+     try(DatagramSocket local=port==443?null:new DatagramSocket(port,peerAddress())){
      DatagramSocket peer=local==null?echo:local;
      peer.setSoTimeout(5000);
      for(int size:new int[]{20,161,1200,1372}){
@@ -77,7 +85,7 @@ final class TunPackets {
  // Only port 443 requires a redirected echo port on an unprivileged emulator.
  // Keep the remaining three destinations on the same socket, without a redirect.
  private static short sourcePort(int port){return (short)(port==443?24002:24001);}
- private static int destination(int port){return port==443?0xc0000201:0xc0000202;}
+ private static int destination(int port){return port==443?0xc0000201:peerIp;}
  private static byte[] ipv4(int port,byte[] payload){
   int len=payload.length+8;
   ByteBuffer b=ByteBuffer.allocate(20+len);
