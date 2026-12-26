@@ -1,0 +1,19 @@
+name: Build Android SOCKS bridge
+on:
+  workflow_dispatch:
+  push:
+    branches: [codex/xenet-review]
+    paths: ['scripts/build-android-tunnel.sh', '.github/workflows/tunnel-native.yml']
+permissions:
+  contents: read
+jobs:
+  native:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: bash scripts/build-android-tunnel.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: android-tunnel
+          path: app/src/main/jniLibs/*/libhev-socks5-tunnel.so
+          if-no-files-found: error
