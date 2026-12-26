@@ -6,6 +6,9 @@ public final class SshTunnel implements Closeable {
  private static final String FAST_CIPHERS="aes128-gcm@openssh.com,chacha20-poly1305@openssh.com,aes128-ctr,aes256-gcm@openssh.com,aes256-ctr";
  private static final String FAST_KEX="curve25519-sha256,curve25519-sha256@libssh.org,ecdh-sha2-nistp256,diffie-hellman-group14-sha256";
  private final List<Session> sessions=new CopyOnWriteArrayList<>();
+ // A channel opened by the other session proves the destination itself was reachable.
+ private volatile Session retryLast;
+ private volatile long retryAfter;
  private final ConcurrentMap<Session,AtomicInteger> loads=new ConcurrentHashMap<>();
  private volatile long priorityUntil;
  private void prioritize(){priorityUntil=System.nanoTime()+250000000L;}
@@ -144,6 +147,8 @@ public final class SshTunnel implements Closeable {
   int start=Math.abs(rr.getAndIncrement()%snapshot.length);
   for(Session session:snapshot)loads.putIfAbsent(session,new AtomicInteger());
   if(snapshot.length==2&&loads.get(snapshot[start]).get()>loads.get(snapshot[1-start]).get())start=1-start;
+  if(snapshot.length==2&&snapshot[start]==retryLast&&System.nanoTime()-retryAfter<0)start=1-start;
+  Session failed=null;
   for(int i=0;i<snapshot.length;i++){
    Session session=snapshot[(start+i)%snapshot.length];
    if(!session.isConnected())continue;
@@ -158,8 +163,13 @@ public final class SshTunnel implements Closeable {
     channel.setOrgPort(0);
     OpenChannel opened=new OpenChannel(channel,weight);
     channel.connect(snapshot.length>1?6500:8000);
+    if(failed!=null){
+     retryAfter=System.nanoTime()+TimeUnit.SECONDS.toNanos(20);
+     retryLast=failed;
+    }
     return opened;
    }catch(JSchException|IOException|RuntimeException e){
+    failed=session;
     weight.decrementAndGet();
     if(channel!=null)channel.disconnect();
    }

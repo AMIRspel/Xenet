@@ -195,6 +195,9 @@ public final class CoreConfig {
   rules.put(Parser.obj("type","field","inboundTag",Parser.arr("http-local","socks-local"),"network","tcp,udp","outboundTag","proxy"));
   JSONObject dnsCfg=Parser.obj("queryStrategy",options.ipv6?"UseIP":"UseIPv4","tag",ssh?"ssh-resolver":"xenet-resolver",
     "servers",Parser.arr("tcp://"+options.dns,"tcp://"+fallbackDns));
+  // Some SSH providers disallow direct-tcpip to port 53. Keep the existing
+  // resolver order, then retry over HTTPS through the same SSH outbound.
+  if(ssh)dnsCfg.getJSONArray("servers").put("https://1.1.1.1/dns-query");
   JSONObject sniffing=Parser.obj("enabled",options.sniffing,"destOverride",Parser.arr("http","tls","quic"),"routeOnly",true);
   JSONObject policy=Parser.obj("levels",Parser.obj("0",Parser.obj("handshake",10,"connIdle",300,"uplinkOnly",10,"downlinkOnly",30,"bufferSize",options.mtu<=1340?64:128)));
   JSONObject config=Parser.obj(

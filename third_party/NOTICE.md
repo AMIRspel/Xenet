@@ -17,3 +17,7 @@ Vazirmatn[wght].ttf and Manrope[wght].ttf fetched from the corresponding google/
 
 ## 0.9 UI assets
 Only Manrope fonts are packaged (400/650 body weights and800 wordmark; retained historical750 face is also Manrope). Persian font assets and language UI were removed. Newly authored heavier wireless/X logo supplied as SVG/PNG, including launcher variants. Icons remain ISC Lucide paths; Android vector numeric syntax normalized without changing their geometry.
+
+## Android HEV tunnel
+
+The four libhev-socks5-tunnel.so libraries are built from [hev-socks5-tunnel](https://github.com/heiher/hev-socks5-tunnel/tree/d9dca26c7ad0e494492244f0309e80ee583e739e) at d9dca26c7ad0e494492244f0309e80ee583e739e, including its pinned third-party modules. See scripts/build-android-tunnel.sh and the license files packaged under app/src/main/assets/licenses. The older BadVPN bridge remains available if the native library cannot start.

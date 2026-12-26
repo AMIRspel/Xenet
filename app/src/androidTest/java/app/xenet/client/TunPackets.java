@@ -30,6 +30,24 @@ final class TunPackets {
       socket.getOutputStream().write(42);break;
      }catch(IOException e){if(i>=40)throw e;Thread.sleep(100);}
     }
+    exchange(kernel.getFileDescriptor(),echo);
+   }
+  }finally{proc.destroy();path.delete();}
+  // Start twice on the same descriptor to cover reconnects as well as startup.
+  ParcelFileDescriptor[] ends=ParcelFileDescriptor.createSocketPair();
+  try(ParcelFileDescriptor device=ends[0];ParcelFileDescriptor kernel=ends[1]){
+   for(int pass=0;pass<2;pass++){
+    if(!TProxyService.start(ctx.getFilesDir(),device.getFd(),socks,1400,true))throw new IOException("HEV start");
+    try{
+     Thread.sleep(150);
+     if(!TProxyService.running())throw new IOException("HEV exited");
+     exchange(kernel.getFileDescriptor(),echo);
+    }finally{TProxyService.stop();}
+   }
+  }
+ }
+
+ private static void exchange(FileDescriptor fd,DatagramSocket echo)throws Exception{
     for(int port:new int[]{3478,443,5349,50033}){
      try(DatagramSocket local=port==443?null:new DatagramSocket(port,InetAddress.getByName("127.0.0.1"))){
      DatagramSocket peer=local==null?echo:local;
@@ -38,7 +56,6 @@ final class TunPackets {
       byte[] payload=new byte[size];
       Arrays.fill(payload,(byte)port);
       byte[] packet=ipv4(port,payload);
-      FileDescriptor fd=kernel.getFileDescriptor();
       if(Os.write(fd,packet,0,packet.length)!=packet.length)throw new IOException("Short TUN write");
       DatagramPacket data=new DatagramPacket(new byte[1500],1500);
       try{peer.receive(data);}catch(SocketTimeoutException e){throw new IOException("TUN upload timeout "+port+"/"+size,e);}
@@ -55,8 +72,6 @@ final class TunPackets {
      }
      }
     }
-   }
-  }finally{proc.destroy();path.delete();}
  }
 
  // Only port 443 requires a redirected echo port on an unprivileged emulator.

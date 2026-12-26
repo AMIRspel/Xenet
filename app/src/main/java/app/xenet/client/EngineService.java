@@ -109,7 +109,7 @@ public final class EngineService extends VpnService {
    boolean manual=reconnectGate.take();
    if(!physicalNetwork())offlineTicks++;else offlineTicks=0;
    boolean offline=offlineTicks>=4;
-   boolean failed=tunnelProcess==null||!alive(tunnelProcess)||core==null||!core.getIsRunning()||(sshTunnel!=null&&!sshTunnel.isConnected());
+   boolean failed=!(usingHev?TProxyService.running():tunnelProcess!=null&&alive(tunnelProcess))||core==null||!core.getIsRunning()||(sshTunnel!=null&&!sshTunnel.isConnected());
    long now=SystemClock.elapsedRealtime();
    boolean changed=networkVersion!=seen&&RetryPolicy.settled(now,lastNetworkChange);
    if(manual||offline||changed)conservativeMtu=false;
@@ -354,7 +354,19 @@ public final class EngineService extends VpnService {
   if(previous!=null)previous.close();
   job.check();startCore(p,vpnHttp,vpnSocks);job.check();launchTunnel(job,vpnSocks);
  }
+ private boolean usingHev;
  private void launchTunnel(Tasks.Job job,int socks)throws Exception {
+  job.check();
+  try{
+   usingHev=TProxyService.start(getFilesDir(),tun.getFd(),socks,tunnelMtu,options.ipv6);
+  }catch(LinkageError|IOException unavailable){usingHev=false;}
+  if(usingHev){
+   pause(job,150);
+   if(TProxyService.running())return;
+   TProxyService.stop();
+   usingHev=false;
+  }
+  job.check();
   String path=new File(getFilesDir(),"tunnel.sock").getAbsolutePath();new File(path).delete();
   List<String> cmd=TunCommand.build(new File(getApplicationInfo().nativeLibraryDir,"libtun2socks.so").getAbsolutePath(),path,socks,tunnelMtu);
   tunnelProcess=new ProcessBuilder(cmd).directory(getFilesDir()).redirectErrorStream(true).start();final java.lang.Process proc=tunnelProcess;closer.execute(()->{try(InputStream in=proc.getInputStream()){byte[] buf=new byte[512];while(in.read(buf)!=-1){}}catch(Exception ignored){}});
@@ -367,7 +379,9 @@ public final class EngineService extends VpnService {
   // Last resort: kill only :engine if native cleanup remains stuck. UI process survives.
   main.postDelayed(()->{if(tasks.requiresReset(j)){XenetTileService.saveState(this,"idle","");java.lang.Process p=tunnelProcess;if(p!=null)p.destroy();try{if(tun!=null)tun.close();}catch(Exception ignored){}stopForeground(true);android.os.Process.killProcess(android.os.Process.myPid());}},3000);
  }
- private void stopNativeOnly(){java.lang.Process p=tunnelProcess;tunnelProcess=null;if(p!=null){p.destroy();try{if(Build.VERSION.SDK_INT>=26)p.waitFor(250,TimeUnit.MILLISECONDS);else Thread.sleep(80);}catch(Exception ignored){}}stopCore();stopProbeCores();}
+ private void stopNativeOnly(){
+  if(usingHev){TProxyService.stop();usingHev=false;}
+  java.lang.Process p=tunnelProcess;tunnelProcess=null;if(p!=null){p.destroy();try{if(Build.VERSION.SDK_INT>=26)p.waitFor(250,TimeUnit.MILLISECONDS);else Thread.sleep(80);}catch(Exception ignored){}}stopCore();stopProbeCores();}
  private void cleanup(){reconnectGate.clear();if(watcher!=null)try{((ConnectivityManager)getSystemService(CONNECTIVITY_SERVICE)).unregisterNetworkCallback(watcher);}catch(Exception ignored){}watcher=null;stopNativeOnly();try{if(tun!=null)tun.close();}catch(Exception ignored){}tun=null;activeProfileId="";activeProfileName="";}
  private void pause(Tasks.Job job,int ms)throws InterruptedException{long end=SystemClock.elapsedRealtime()+ms;while(SystemClock.elapsedRealtime()<end){job.check();Thread.sleep(Math.min(100,Math.max(1,end-SystemClock.elapsedRealtime())));}job.check();}
  private boolean physicalNetwork(){ConnectivityManager cm=(ConnectivityManager)getSystemService(CONNECTIVITY_SERVICE);if(cm==null)return false;for(Network n:cm.getAllNetworks()){NetworkCapabilities c=cm.getNetworkCapabilities(n);if(c!=null&&c.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)&&!c.hasTransport(NetworkCapabilities.TRANSPORT_VPN))return true;}return false;}

@@ -6,6 +6,12 @@ import java.io.*;
 import static org.junit.Assert.*;
 
 public class CallTransportTest {
+ @Test public void androidTunUsesOnlySocksUdp(){
+  java.util.List<String> args=TunCommand.build("tun","tun.sock",10081,1400);
+  assertTrue(args.contains("--socks5-udp"));
+  assertFalse(args.contains("--enable-udprelay"));
+  assertEquals("127.0.0.1:10081",args.get(args.indexOf("--socks-server-addr")+1));
+ }
  @Test public void visionUsesUdp443WithoutChangingStoredProfile()throws Exception{
   Profile p=Parser.parse("vless://11111111-1111-4111-8111-111111111111@example.org:443?security=tls&flow=xtls-rprx-vision","");
   String runtime=CoreConfig.build(p,12100,12101);
@@ -24,6 +30,8 @@ public class CallTransportTest {
  @Test public void sshDnsUsesTcpEvenWithoutGateway()throws Exception{
   JSONObject config=new JSONObject(CoreConfig.buildForLocalSocks(12345,12100,12101,ConnectionOptions.defaults(),false));
   assertEquals("tcp://1.1.1.1",config.getJSONObject("dns").getJSONArray("servers").getString(0));
+  assertEquals("https://1.1.1.1/dns-query",config.getJSONObject("dns").getJSONArray("servers").getString(2));
+  assertEquals("ssh-resolver",config.getJSONObject("dns").getString("tag"));
   JSONArray rules=config.getJSONObject("routing").getJSONArray("rules");
   assertEquals("proxy",rules.getJSONObject(0).getString("outboundTag"));
   assertEquals("ssh-dns",rules.getJSONObject(1).getString("outboundTag"));
