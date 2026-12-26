@@ -23,6 +23,18 @@ final class TunPackets {
  private static int peerIp;
  static void verify(Context ctx,int socks,DatagramSocket echo)throws Exception {
   peerIp=ByteBuffer.wrap(peerAddress().getAddress()).getInt();
+  // Start twice on the same descriptor to cover reconnects as well as startup.
+  ParcelFileDescriptor[] pair=ParcelFileDescriptor.createSocketPair();
+  try(ParcelFileDescriptor device=pair[0];ParcelFileDescriptor kernel=pair[1]){
+   for(int pass=0;pass<2;pass++){
+    if(!TProxyService.start(ctx.getFilesDir(),device.getFd(),socks,1400,true))throw new IOException("HEV start");
+    try{
+     Thread.sleep(500);
+     if(!TProxyService.running())throw new IOException("HEV exited");
+     exchange(kernel.getFileDescriptor(),echo);}catch(IOException e){throw new IOException("HEV pass "+pass,e);}
+    finally{TProxyService.stop();}
+   }
+  }
   String binary=new File(ctx.getApplicationInfo().nativeLibraryDir,"libtun2socks.so").getAbsolutePath();
   File path=new File(ctx.getFilesDir(),"test-tun.sock");
   path.delete();
@@ -41,18 +53,7 @@ final class TunPackets {
     exchange(kernel.getFileDescriptor(),echo);
    }
   }finally{proc.destroy();path.delete();}
-  // Start twice on the same descriptor to cover reconnects as well as startup.
-  ParcelFileDescriptor[] ends=ParcelFileDescriptor.createSocketPair();
-  try(ParcelFileDescriptor device=ends[0];ParcelFileDescriptor kernel=ends[1]){
-   for(int pass=0;pass<2;pass++){
-    if(!TProxyService.start(ctx.getFilesDir(),device.getFd(),socks,1400,true))throw new IOException("HEV start");
-    try{
-     Thread.sleep(150);
-     if(!TProxyService.running())throw new IOException("HEV exited");
-     exchange(kernel.getFileDescriptor(),echo);}catch(IOException e){throw new IOException("HEV pass "+pass+Arrays.toString(TProxyService.TProxyGetStats())+new String(java.nio.file.Files.readAllBytes(new File(ctx.getFilesDir(),"test-hev.log").toPath())),e);}
-    finally{TProxyService.stop();}
-   }
-  }
+
  }
 
  private static void exchange(FileDescriptor fd,DatagramSocket echo)throws Exception{

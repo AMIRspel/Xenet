@@ -361,7 +361,7 @@ public final class EngineService extends VpnService {
    usingHev=TProxyService.start(getFilesDir(),tun.getFd(),socks,tunnelMtu,options.ipv6);
   }catch(LinkageError|IOException unavailable){usingHev=false;}
   if(usingHev){
-   pause(job,150);
+   pause(job,500);
    if(TProxyService.running())return;
    TProxyService.stop();
    usingHev=false;

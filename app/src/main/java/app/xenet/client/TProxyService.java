@@ -8,7 +8,7 @@ final class TProxyService {
  private static native boolean TProxyStartService(String path,int fd);
  private static native boolean TProxyStopService();
  private static native boolean TProxyIsRunning();
- static native long[] TProxyGetStats();
+ private static native long[] TProxyGetStats();
  private static boolean loaded;
 
  static String config(int socks,int mtu,boolean ipv6){
@@ -16,7 +16,7 @@ final class TProxyService {
   return "tunnel:\n  mtu: "+mtu+"\n  ipv4: 172.19.0.2\n"+
     (ipv6?"  ipv6: 'fdfe:dcba:9876::2'\n":"")+
     "socks5:\n  address: 127.0.0.1\n  port: "+socks+"\n  udp: 'udp'\n"+
-    "misc:\n  tcp-read-write-timeout: 300000\n  udp-read-write-timeout: 60000\n  log-level: error\n";
+    "misc:\n  tcp-read-write-timeout: 300000\n  udp-read-write-timeout: 60000\n  log-file: /dev/null\n  log-level: error\n";
  }
 
  static boolean start(File dir,int fd,int socks,int mtu,boolean ipv6)throws IOException{
@@ -26,7 +26,7 @@ final class TProxyService {
   }
   File file=new File(dir,"xenet-tun.yml");
   try(FileOutputStream stream=new FileOutputStream(file)){
-   stream.write(config(socks,mtu,ipv6).replace("log-level: error","log-level: debug\n  log-file: "+new File(dir,"test-hev.log")).getBytes(StandardCharsets.UTF_8));
+   stream.write(config(socks,mtu,ipv6).getBytes(StandardCharsets.UTF_8));
   }
   return TProxyStartService(file.getAbsolutePath(),fd);
  }
