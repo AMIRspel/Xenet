@@ -279,7 +279,7 @@ func buildRuntime(p model.Profile, params BuildParams, ssh bool) (string, error)
 	dns := map[string]any{"queryStrategy": "UseIPv4", "tag": "xenet-resolver", "servers": []string{"tcp://" + primaryDNS, "tcp://" + fallbackDNS}}
 	if ssh {
 		dns["tag"] = "ssh-resolver"
-		dns["servers"] = []string{"tcp://" + primaryDNS, "tcp://" + fallbackDNS}
+		dns["servers"] = []string{"tcp://" + primaryDNS, "tcp://" + fallbackDNS, "https://1.1.1.1/dns-query"}
 	}
 	bufferKiB := 128
 	if params.Options.MTU >= 1280 && params.Options.MTU <= 1340 {

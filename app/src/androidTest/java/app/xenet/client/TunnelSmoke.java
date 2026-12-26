@@ -44,9 +44,9 @@ public class TunnelSmoke extends Instrumentation {
      Parser.obj("redirect","127.0.0.1:"+echo.getLocalPort(),"finalRules",Parser.arr(Parser.obj("action","allow","ip",Parser.arr("127.0.0.1"))))));
    // Preserve the destination port when one application socket talks to several peers.
    cfg.getJSONArray("outbounds").put(Parser.obj("tag","local-peer","protocol","freedom","settings",
-     Parser.obj("finalRules",Parser.arr(Parser.obj("action","allow","ip",Parser.arr("127.0.0.1"))))));
+     Parser.obj("redirect","127.0.0.1:0","finalRules",Parser.arr(Parser.obj("action","allow","ip",Parser.arr("127.0.0.1"))))));
    cfg.getJSONObject("routing").getJSONArray("rules")
-     .put(Parser.obj("type","field","inboundTag",Parser.arr("test-server"),"ip",Parser.arr("127.0.0.1"),"outboundTag","local-peer"))
+     .put(Parser.obj("type","field","inboundTag",Parser.arr("test-server"),"ip",Parser.arr("192.0.2.2"),"outboundTag","local-peer"))
      .put(Parser.obj("type","field","inboundTag",Parser.arr("test-server"),"outboundTag","echo"));
    CoreController core=Libv2ray.newCoreController(new CoreCallbackHandler(){
     public long startup(){return 0;}

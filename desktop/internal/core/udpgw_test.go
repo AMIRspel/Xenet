@@ -54,7 +54,7 @@ func TestSSHDNS(t *testing.T) {
 		t.Fatal(err)
 	}
 	r := c.Routing.Rules
-	if c.DNS.Servers[0] != "tcp://1.1.1.1" || r[0].OutboundTag != "proxy" || r[1].Port != "53" || r[1].Network != "udp" || r[1].OutboundTag != "ssh-dns" {
+	if len(c.DNS.Servers) != 3 || c.DNS.Servers[2] != "https://1.1.1.1/dns-query" || c.DNS.Servers[0] != "tcp://1.1.1.1" || r[0].OutboundTag != "proxy" || r[1].Port != "53" || r[1].Network != "udp" || r[1].OutboundTag != "ssh-dns" {
 		t.Fatal(c)
 	}
 }

@@ -34,6 +34,8 @@ type SSHTunnel struct {
 	closed        atomic.Bool
 	gatewayPort   int
 	priorityUntil atomic.Int64
+	retryLast     *ssh.Client
+	retryAfter    time.Time
 }
 
 // StartSSHTunnel connects to the SSH server (with optional 2nd parallel session) and starts a local SOCKS5 listener.
@@ -265,7 +267,7 @@ func (t *SSHTunnel) reserve(exclude *ssh.Client) (*ssh.Client, *atomic.Int32) {
 	t.rr++
 	for i := range t.clients {
 		c := t.clients[(int(t.rr%uint64(len(t.clients)))+i)%len(t.clients)]
-		if c == exclude {
+		if c == exclude || (exclude == nil && len(t.clients) > 1 && c == t.retryLast && time.Now().Before(t.retryAfter)) {
 			continue
 		}
 		if t.loads[c] == nil {
@@ -467,6 +469,12 @@ func (t *SSHTunnel) handleSocks5(conn net.Conn) {
 		load = other
 		if alternate != nil {
 			remote, err = alternate.DialContext(ctx, "tcp", target)
+			if err == nil {
+				// Only penalize a session if the same target worked on the other one.
+				t.mu.Lock()
+				t.retryLast, t.retryAfter = client, time.Now().Add(20*time.Second)
+				t.mu.Unlock()
+			}
 		}
 	}
 	if err != nil {

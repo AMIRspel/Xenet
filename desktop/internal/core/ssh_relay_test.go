@@ -123,3 +123,18 @@ func TestAdaptiveFlowWindow(t *testing.T) {
 		t.Fatal("grew under load")
 	}
 }
+
+func TestRetryLastStillUsable(t *testing.T) {
+	a, b := new(ssh.Client), new(ssh.Client)
+	tunnel := SSHTunnel{clients: []*ssh.Client{a, b}, retryLast: b, retryAfter: time.Now().Add(time.Minute)}
+	if first, _ := tunnel.reserve(nil); first != a {
+		t.Fatal("selected a failed transport first")
+	}
+	if second, _ := tunnel.reserve(a); second != b {
+		t.Fatal("lost alternate session during cooldown")
+	}
+	tunnel.clients = []*ssh.Client{b}
+	if last, _ := tunnel.reserve(nil); last != b {
+		t.Fatal("ignored last remaining session")
+	}
+}

@@ -41,8 +41,8 @@ final class TunPackets {
     try{
      Thread.sleep(150);
      if(!TProxyService.running())throw new IOException("HEV exited");
-     exchange(kernel.getFileDescriptor(),echo);
-    }finally{TProxyService.stop();}
+     exchange(kernel.getFileDescriptor(),echo);}catch(IOException e){throw new IOException("HEV pass "+pass,e);}
+    finally{TProxyService.stop();}
    }
   }
  }
@@ -77,7 +77,7 @@ final class TunPackets {
  // Only port 443 requires a redirected echo port on an unprivileged emulator.
  // Keep the remaining three destinations on the same socket, without a redirect.
  private static short sourcePort(int port){return (short)(port==443?24002:24001);}
- private static int destination(int port){return port==443?0xc0000201:0x7f000001;}
+ private static int destination(int port){return port==443?0xc0000201:0xc0000202;}
  private static byte[] ipv4(int port,byte[] payload){
   int len=payload.length+8;
   ByteBuffer b=ByteBuffer.allocate(20+len);
