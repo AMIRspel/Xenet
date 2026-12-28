@@ -783,17 +783,49 @@ func (a *App) runRealOrSmart(scope string, autoConnect bool) error {
 
 	go func() {
 		results := map[string]model.TestResult{}
+		workers := 1
+		var downloads chan struct{}
+		if autoConnect {
+			workers = min(3, len(target))
+			downloads = make(chan struct{}, 1)
+		}
+		jobs := make(chan model.Profile, len(target))
 		for _, p := range target {
+			jobs <- p
+		}
+		close(jobs)
+		completed := make(chan model.TestResult, workers)
+		var wg sync.WaitGroup
+		for i := 0; i < workers; i++ {
+			wg.Add(1)
+			go func() {
+				defer wg.Done()
+				for p := range jobs {
+					if ctx.Err() != nil {
+						return
+					}
+					var res model.TestResult
+					if autoConnect {
+						res = nettest.SmartTestProfile(ctx, p, opts, downloads)
+					} else {
+						res = nettest.RealTestProfile(ctx, p, opts)
+					}
+					select {
+					case completed <- res:
+					case <-ctx.Done():
+						return
+					}
+				}
+			}()
+		}
+		go func() { wg.Wait(); close(completed) }()
+		for res := range completed {
 			if ctx.Err() != nil {
-				break
+				return
 			}
-			res := nettest.RealTestProfile(ctx, p, opts)
-			if ctx.Err() != nil {
-				break
-			}
-			results[p.ID] = res
+			results[res.ID] = res
 			_, _ = a.store.Update(func(d *model.StoreData) error {
-				d.Results[p.ID] = res
+				d.Results[res.ID] = res
 				return nil
 			})
 			a.mu.Lock()

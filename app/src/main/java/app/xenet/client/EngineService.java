@@ -35,7 +35,7 @@ public final class EngineService extends VpnService {
     runVpnLoop(job,p);
    } else if(SMART.equals(job.kind)){
     if(hasVpn())throw new IOException("OTHER_VPN");if(target.isEmpty())throw new IOException("NO_PROFILE");
-    runRealTestAll(job,target,store);
+    runTests(job,target,store);
     job.check();
     Profile best=pickBestByQuality(target);
     if(best==null)throw new IOException("NO_WORKING_SERVER");
@@ -57,33 +57,12 @@ public final class EngineService extends VpnService {
     catch(Exception e){job.check();probe=new NetDiagnostics.ProbeResult(true,false,-1,"VPN","",Net.error(e),Net.error(e));}
     finally{stopCore();}
     job.check();diagJson=probe.json().toString();done=1;publish();
-   } else if(PING.equals(job.kind)){
-    if(hasVpn())throw new IOException("OTHER_VPN");if(target.isEmpty())throw new IOException("NO_PROFILE");
-    runParallelPing(job,target,store);
    } else {
     if(hasVpn())throw new IOException("OTHER_VPN");if(target.isEmpty())throw new IOException("NO_PROFILE");
-    runRealTestAll(job,target,store);
+    runTests(job,target,store);
    }
   } catch(InterruptedException e){error="CANCELLED";}catch(Throwable e){error=e instanceof LinkageError?"CORE_UNAVAILABLE":Net.error(e);}
   finally {state="stopping";publish();cleanup();main.post(()->{tasks.finish(job);kind="";state="idle";publish();stopForeground(true);stopSelf();});}
- }
- private void runRealTestAll(Tasks.Job job,List<Profile> target,Store store)throws Exception {
-  state="testing";done=0;total=target.size();publish();
-  List<String> targetIds=new ArrayList<>(target.size());for(Profile p:target)targetIds.add(p.id);
-  try{store.transaction(d->Store.clearResults(d,targetIds));}catch(Exception ignored){}
-  List<Net.Result> pendingSave=new ArrayList<>();
-  try{
-   for(Profile p:target){job.check();if(hasVpn())throw new IOException("OTHER_VPN");Net.Result result;
-    try{int http=port(),socks=port();while(socks==http)socks=port();startCore(p,http,socks);job.check();result=Net.measure(p,http,options.pingTimeout,options.pingUrl,tasks,job,timer);}
-    catch(InterruptedException e){throw e;}
-    catch(Exception e){result=new Net.Result(p.id,REAL,-1,0,-1,Net.error(e),System.currentTimeMillis());}
-    finally{stopCore();}
-    job.check();synchronized(results){results.put(p.id,result);}
-    pendingSave.add(result);
-    if(pendingSave.size()>=2){flushResults(store,pendingSave);}
-    done++;publish();
-   }
-  }finally{flushResults(store,pendingSave);}
  }
  private Profile pickBestByQuality(List<Profile> target){
   Profile best=null;double high=Double.NEGATIVE_INFINITY;
@@ -175,39 +154,51 @@ public final class EngineService extends VpnService {
   job.check();
   launchTunnel(job,vpnSocks);
  }
- private void runParallelPing(Tasks.Job job,List<Profile> target,Store store)throws Exception {
+ private void runTests(Tasks.Job job,List<Profile> target,Store store)throws Exception {
   state="testing";done=0;total=target.size();publish();
   List<String> targetIds=new ArrayList<>(target.size());for(Profile p:target)targetIds.add(p.id);
   try{store.transaction(d->Store.clearResults(d,targetIds));}catch(Exception ignored){}
   ensureEngineReady();
-  int workers=Math.min(PING_WORKERS,Math.max(1,target.size()));
+  boolean smart=SMART.equals(job.kind);
+  boolean real=smart||REAL.equals(job.kind);
+  // Overlap tunnel startup and latency probes, but never compete for download bandwidth.
+  Semaphore downloads=smart?new Semaphore(1,true):null;
+  int workers=Math.min(real?(smart?3:1):PING_WORKERS,target.size());
   ExecutorService pool=Executors.newFixedThreadPool(workers);
   ConcurrentLinkedQueue<Profile> queue=new ConcurrentLinkedQueue<>(target);
   List<Net.Result> pendingSave=Collections.synchronizedList(new ArrayList<>());
   CountDownLatch latch=new CountDownLatch(workers);
-  tasks.hook(job,()->{pool.shutdownNow();stopProbeCores();});
+  List<Tasks> activeTasks=new CopyOnWriteArrayList<>();
+  tasks.hook(job,()->{
+   pool.shutdownNow();
+   for(Tasks worker:activeTasks)worker.stop();
+   stopProbeCores();
+  });
   try {
    for(int w=0;w<workers;w++){
     pool.execute(()->{
      Tasks localTasks=new Tasks(closer);
+     activeTasks.add(localTasks);
      try {
       Profile p;
       while(!job.cancelled.get()&&(p=queue.poll())!=null){
        if(hasVpn())break;
        Net.Result result;
        StartedEngine localEng=null;
-       Tasks.Job localJob=localTasks.begin(PING);
+       Tasks.Job localJob=localTasks.begin(real?REAL:PING);
        try {
         int http=port(),socks=port();while(socks==http)socks=port();
-        localEng=createStartedEngine(p,http,socks,false);
+        localEng=createStartedEngine(p,http,socks,real);
         probeCores.add(localEng.core);
         if(localEng.ssh!=null)probeSsh.add(localEng.ssh);
         if(job.cancelled.get())break;
-        result=Net.pingThroughProxy(p,http,options.pingTimeout,options.pingUrl,localTasks,localJob);
+        result=real
+         ?Net.measure(p,http,options.pingTimeout,options.pingUrl,localTasks,localJob,timer,downloads)
+         :Net.pingThroughProxy(p,http,options.pingTimeout,options.pingUrl,localTasks,localJob);
        } catch(InterruptedException e){break;}
        catch(Exception e){
         if(job.cancelled.get())break;
-        result=new Net.Result(p.id,PING,-1,0,-1,Net.error(e),System.currentTimeMillis());
+        result=new Net.Result(p.id,real?REAL:PING,-1,0,-1,Net.error(e),System.currentTimeMillis());
        } finally {
         if(localJob!=null)localTasks.finish(localJob);
         if(localEng!=null){

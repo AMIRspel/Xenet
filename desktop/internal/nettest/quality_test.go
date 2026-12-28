@@ -5,6 +5,8 @@ import (
 	"context"
 	"fmt"
 	"net"
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"os/exec"
 	"testing"
@@ -84,5 +86,57 @@ func TestProbeXrayLoopback(t *testing.T) {
 	probeQuality(context.Background(), &r, port, "127.0.0.1")
 	if r.Samples != 5 || r.Loss != 20 || r.Jitter < 0 {
 		t.Fatal(r)
+	}
+}
+
+func TestDownloadFallbackAndRanking(t *testing.T) {
+	proxy := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/blocked" {
+			http.Error(w, "denied", http.StatusForbidden)
+			return
+		}
+		if r.URL.Path == "/portal" {
+			w.Header().Set("Content-Type", "text/html")
+			w.Write([]byte("login"))
+			return
+		}
+		w.Header().Set("Content-Type", "application/octet-stream")
+		w.Header().Set("Content-Range", "bytes 0-65535/10485760")
+		w.WriteHeader(http.StatusPartialContent)
+		w.Write(make([]byte, 65536))
+	}))
+	defer proxy.Close()
+	port := proxy.Listener.Addr().(*net.TCPAddr).Port
+	run := func(id string, ping int64, path string) model.TestResult {
+		return downloadResult(context.Background(), id, port, ping, "http://sample.invalid/blocked", "http://sample.invalid/"+path, 65536, time.Second)
+	}
+	measured := run("speed", 130, "download")
+	if noPing := run("noPing", -1, "download"); noPing.Error != "" || noPing.Ping < 1 || noPing.Mbps <= 0 {
+		t.Fatal(noPing)
+	}
+	partial := run("ping", 42, "blocked")
+	dead := run("dead", -1, "blocked")
+	if measured.Error != "" || measured.Ping != 130 || measured.Mbps <= 0 || measured.Bytes != 65536 {
+		t.Fatal(measured)
+	}
+	if partial.Error != "" || partial.Ping != 42 || partial.Mbps != -1 || partial.Bytes != 0 {
+		t.Fatal(partial)
+	}
+	if dead.Error != "HTTP_403" || dead.Ping >= 0 {
+		t.Fatal(dead)
+	}
+	profiles := []model.Profile{{ID: "ping"}, {ID: "dead"}, {ID: "speed"}}
+	results := map[string]model.TestResult{"ping": partial, "dead": dead, "speed": measured}
+	if best := PickBest(profiles, results); best == nil || best.ID != "speed" {
+		t.Fatal(best)
+	}
+	delete(results, "speed")
+	if best := PickBest(profiles, results); best == nil || best.ID != "ping" {
+		t.Fatal(best)
+	}
+	client := proxyClient(port, time.Second)
+	defer client.CloseIdleConnections()
+	if _, err := probeOnce(context.Background(), client, "http://sample.invalid/portal"); err == nil {
+		t.Fatal("portal counted as ping")
 	}
 }

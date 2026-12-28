@@ -146,6 +146,7 @@ public final class MainActivity extends Activity {
   String proto=p.protocol.toUpperCase(Locale.ROOT);
   if(r==null)return proto+" · Not tested";
   String e=r.optString("error");
+  if("HTTP_403".equals(e))return "Test blocked (403) · "+proto;
   if(!e.isEmpty())return "Failed ("+shortError(e)+") · "+proto;
   long ping=r.optLong("ping",-1);
   double speed=r.optDouble("mbps",-1);
@@ -153,6 +154,7 @@ public final class MainActivity extends Activity {
   StringBuilder b=new StringBuilder();
   if(speed>=0)b.append(String.format(Locale.US,"%.2f Mbps · ",speed));
   if(ping>=0)b.append(ping).append(" ms · ");
+  if(speed<0&&EngineService.REAL.equals(r.optString("kind")))return b.append("Speed unavailable · ").append(proto).toString();
   if(!quality.isEmpty())b.append(quality).append(" · ");
   return b.append(proto).toString();
  }
@@ -195,6 +197,9 @@ public final class MainActivity extends Activity {
    String testKind=EngineService.REAL.equals(r.optString("kind"))||r.optDouble("mbps",-1)>=0?"Real Test":"Real Ping";
    String quality=SpeedRanker.qualityLabel(r);
    String headerLine=testKind+" · "+(err.isEmpty()?(quality.isEmpty()?"Passed":"Passed ("+quality+")"):"Failed");
+   if("HTTP_403".equals(err))headerLine=testKind+" · Test blocked";
+   else if(err.isEmpty()&&EngineService.REAL.equals(r.optString("kind"))&&r.optDouble("mbps",-1)<0)
+    headerLine=testKind+" · Ping only";
    add(report,text(headerLine,15,true,ink),-1,-2,0);
    gap(report,6);
    if(err.isEmpty()){
@@ -208,13 +213,17 @@ public final class MainActivity extends Activity {
      if(r.optInt("jitter",-1)>=0)lines.append(" · Jitter: ").append(r.optInt("jitter")).append(" ms");
     }
     if(speed>=0){if(lines.length()>0)lines.append("\n");lines.append(String.format(Locale.US,"Download speed: %.2f Mbps",speed));}
+    else if(EngineService.REAL.equals(r.optString("kind")))lines.append("\nDownload speed unavailable");
     if(bytes>0){if(lines.length()>0)lines.append("\n");lines.append("Sampled data: ").append(formatBytes(bytes));}
     String ago=formatTimeAgo(r.optLong("testedAt",0));
     if(!ago.isEmpty()){if(lines.length()>0)lines.append("\n");lines.append("Tested: ").append(ago);}
     add(report,text(lines.toString(),14,false,muted),-1,-2,0);
    }else{
     String ago=formatTimeAgo(r.optLong("testedAt",0));
-    String detail=message(err)+"\nError code: "+err+(ago.isEmpty()?"":"\nTested: "+ago);
+    String reason="HTTP_403".equals(err)
+     ?"The test endpoint denied access. We couldn’t verify this server."
+     :message(err);
+    String detail=reason+"\nError code: "+err+(ago.isEmpty()?"":"\nTested: "+ago);
     add(report,text(detail,14,false,muted),-1,-2,0);
    }
    add(b,report,-1,-2,0);

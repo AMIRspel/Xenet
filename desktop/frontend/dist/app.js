@@ -117,12 +117,14 @@
 
   function qualityLabel(res) {
     if (!res) return null;
+    if (res.error === 'HTTP_403') return { text: 'Test blocked (403)', cls: 'bad' };
     if (res.error) return { text: res.error, cls: 'bad' };
     if (res.mbps > 0) {
       const tag = res.mbps >= 15 ? 'Fast' : res.mbps >= 5 ? 'Good' : res.mbps >= 1.5 ? 'Fair' : 'Slow';
       return { text: `${res.ping} ms · ${res.mbps.toFixed(1)} Mbps · ${tag}`, cls: 'good' };
     }
     if (res.ping > 0) {
+      if (res.kind === 'real') return { text: `${res.ping} ms · Speed unavailable`, cls: 'good' };
       const tag = res.ping <= 180 ? 'Fast' : res.ping <= 380 ? 'Good' : 'Slow';
       return { text: `${res.ping} ms · ${tag}`, cls: 'good' };
     }
