@@ -103,6 +103,9 @@ func TestDownloadFallbackAndRanking(t *testing.T) {
 		w.Header().Set("Content-Type", "application/octet-stream")
 		w.Header().Set("Content-Range", "bytes 0-65535/10485760")
 		w.WriteHeader(http.StatusPartialContent)
+		// Span a Windows clock tick so the loopback sample has a measurable duration.
+		w.(http.Flusher).Flush()
+		time.Sleep(25 * time.Millisecond)
 		w.Write(make([]byte, 65536))
 	}))
 	defer proxy.Close()
