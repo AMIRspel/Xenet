@@ -121,7 +121,8 @@
     if (res.error) return { text: res.error, cls: 'bad' };
     if (res.mbps > 0) {
       const tag = res.mbps >= 15 ? 'Fast' : res.mbps >= 5 ? 'Good' : res.mbps >= 1.5 ? 'Fair' : 'Slow';
-      return { text: `${res.ping} ms · ${res.mbps.toFixed(1)} Mbps · ${tag}`, cls: 'good' };
+      const extra = res.loaded > 0 ? ` · ${res.loaded} ms under load` : ' · '+tag;
+      return { text: `${res.ping} ms · ${res.mbps.toFixed(1)} Mbps${extra}`, cls: 'good' };
     }
     if (res.ping > 0) {
       if (res.kind === 'real') return { text: `${res.ping} ms · Speed unavailable`, cls: 'good' };
@@ -176,7 +177,7 @@
       title = kind === 'smart' ? 'Checking server quality…' : 'Connecting…';
       sub = 'Click again to cancel.';
     } else if (state === 'testing') {
-      title = kind === 'smart' ? 'Testing every server…' : 'Testing your servers';
+      title = kind === 'smart' ? 'Comparing servers…' : 'Testing your servers';
       sub = `${done} of ${total} checked · click to stop`;
     } else if (state === 'stopping') {
       title = 'Stopping…';
@@ -298,9 +299,13 @@
       const bolt = document.createElement('button');
       bolt.type = 'button';
       bolt.className = 'tool-ic bolt';
-      bolt.title = 'Test all servers and connect to the best';
+      bolt.title = 'Smart Connect';
       bolt.innerHTML = ICONS.bolt;
-      bolt.addEventListener('click', () => callSafe(() => api().ConnectBest(sec.id)));
+      bolt.disabled = busy && !connected;
+      bolt.addEventListener('click', () => {
+        smartScope = sec.id;
+        $('dlg-smart').showModal();
+      });
       rowTools.appendChild(bolt);
 
       if (sec.group) {
@@ -435,6 +440,7 @@
       TUN_PERMISSION_REQUIRED: 'TUN Mode requires system permission. Grant permission or switch to Proxy mode.',
       XRAY_NOT_FOUND: 'Bundled Xray engine binary was not found next to Xenet.',
       NO_PROFILE: 'Add and select a server first.',
+      NETWORK_CHANGED: 'Your network changed. Run Smart Connect again.',
       NO_WORKING_SERVER: 'No working server found in this group.',
       SSH_HOST_KEY_CHANGED: 'SSH server key changed. Connection blocked. Verify the new key with your provider.',
       SSH_HOST_KEY_STORE: 'Could not save or read the trusted SSH server key.',
@@ -742,6 +748,13 @@
     } catch (e) { $('ssh-error').textContent = friendlyError(String(e)); }
   });
 
+  let smartScope = '';
+  for (const mode of ['daily', 'speed']) {
+    $(`smart-${mode}`).addEventListener('click', () => {
+      $('dlg-smart').close();
+      callSafe(() => api().SmartConnect(smartScope, mode));
+    });
+  }
   $('btn-run-ping').addEventListener('click', () => { $('dlg-test').close(); callSafe(() => api().StartPing(testScope)); });
   $('btn-run-real').addEventListener('click', () => { $('dlg-test').close(); callSafe(() => api().StartRealTest(testScope)); });
 

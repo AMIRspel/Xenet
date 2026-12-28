@@ -25,6 +25,7 @@ type Group struct {
 
 // TestResult holds persisted ping/speed test results for a profile.
 type TestResult struct {
+	Loaded   int64   `json:"loaded,omitempty"` // HTTPS latency during the sample, in ms.
 	Samples  int     `json:"samples,omitempty"`
 	Jitter   int     `json:"jitter"`
 	Loss     int     `json:"loss"`
@@ -84,13 +85,20 @@ func DefaultOptions() ConnectionOptions {
 	}
 }
 
+// SmartHistory is a network and mode specific scheduling hint.
+type SmartHistory struct {
+	Score float64 `json:"score"`
+	At    int64   `json:"at"`
+}
+
 // StoreData is the persisted JSON root document.
 type StoreData struct {
-	Profiles []Profile             `json:"profiles"`
-	Groups   []Group               `json:"groups"`
-	Selected string                `json:"selected"`
-	Results  map[string]TestResult `json:"results"`
-	Options  ConnectionOptions     `json:"options"`
+	SmartHistory map[string]SmartHistory `json:"smartHistory,omitempty"`
+	Profiles     []Profile               `json:"profiles"`
+	Groups       []Group                 `json:"groups"`
+	Selected     string                  `json:"selected"`
+	Results      map[string]TestResult   `json:"results"`
+	Options      ConnectionOptions       `json:"options"`
 }
 
 // TunStatus describes whether the OS has granted TUN mode privileges.

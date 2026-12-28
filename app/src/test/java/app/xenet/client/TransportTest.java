@@ -64,4 +64,44 @@ public class TransportTest {
   assertEquals(-1,r.ping);
   assertFalse(r.error.isEmpty());
  }
+
+ @Test public void verificationUsesBinaryFallbackAfterBothTestsBlocked()throws Exception{
+  serve("HTTP/1.1 403 Forbidden\r\nContent-Length: 0",out->{});
+  serve("HTTP/1.1 200 OK\r\nContent-Type: text/html\r\nContent-Length: 4",out->out.write("html".getBytes("US-ASCII")));
+  serve("HTTP/1.1 206 Partial Content\r\nContent-Type: application/octet-stream\r\nContent-Length: 32768",out->out.write(new byte[32768]));
+  Tasks tasks=new Tasks(closer);
+  assertTrue(Net.verifyEndpoints(profile(),port,tasks,tasks.begin("smart"),timer,
+   new String[]{"http://local.invalid/denied","http://local.invalid/portal"},new String[]{"http://local.invalid/file"}));
+ }
+ @Test public void verificationRejectsLoginPage()throws Exception{
+  serve("HTTP/1.1 200 OK\r\nContent-Type: text/html\r\nContent-Length: 5",out->out.write("login".getBytes("US-ASCII")));
+  Tasks tasks=new Tasks(closer);
+  assertFalse(Net.verifyEndpoints(profile(),port,tasks,tasks.begin("smart"),timer,
+   new String[]{"http://local.invalid/ping"},new String[0]));
+ }
+
+ @Test public void smartProbeMeasuresLatencyDuringDownload()throws Exception{
+  String ok="HTTP/1.1 204 No Content\r\nContent-Length: 0";
+  serve(ok,out->{});
+  serve(ok,out->{});
+  serve("HTTP/1.1 403 Forbidden\r\nContent-Length: 0",out->{});
+  CountDownLatch underLoad=new CountDownLatch(1);
+  serve("HTTP/1.1 200 OK\r\nContent-Type: application/octet-stream\r\nContent-Length: 65536",out->{
+   out.write(new byte[16384]);out.flush();
+   if(!underLoad.await(3,TimeUnit.SECONDS))throw new IOException("missing concurrent probe");
+   Thread.sleep(100);
+   out.write(new byte[49152]);
+  });
+  serve(ok,out->underLoad.countDown());
+  Tasks tasks=new Tasks(closer);
+  String ping="http://test.invalid/ping";
+  SmartSelector.Sample s=Net.smartEndpoints(profile(),port,2000,tasks,tasks.begin("smart"),timer,true,false,
+   new Semaphore(1),ping,ping,"http://test.invalid/blocked","http://test.invalid/body");
+  assertTrue(s.valid());
+  assertTrue(s.loaded>0);
+  assertTrue(s.result.mbps>0);
+  assertEquals(65536,s.result.bytes);
+  s.result.loaded=s.loaded;
+  assertEquals(s.loaded,Net.Result.from(s.result.json()).loaded);
+ }
 }

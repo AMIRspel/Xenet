@@ -21,6 +21,10 @@ public final class EngineService extends VpnService {
  @Override public int onStartCommand(Intent intent,int flags,int id){
   if(intent==null)return START_NOT_STICKY;String action=intent.getAction();if(STOP.equals(action)){cancel();return START_NOT_STICKY;}if(RECONNECT.equals(action)){if(reconnectGate.request(kind,state)){state="reconnecting";publish();}else if(tasks.current()==null)stopSelf();return START_NOT_STICKY;}
   if(!Arrays.asList(VPN,REAL,PING,SMART,DIAG).contains(action))return START_NOT_STICKY;
+  if(SMART.equals(action)&&tasks.current()!=null&&"connected".equals(state)){
+   pendingComparison.set(new Intent(intent));
+   return START_NOT_STICKY;
+  }
   Tasks.Job job=tasks.begin(action);if(job==null){error="BUSY";publish();return START_NOT_STICKY;}
   reconnectGate.clear();kind=action;state="starting";error="";done=0;diagJson="";results.clear();foreground();publish();String profile=intent.getStringExtra("profile"),scope=intent.getStringExtra("scope");
   io.execute(()->run(job,profile,scope==null?"":scope));return START_NOT_STICKY;
@@ -32,17 +36,12 @@ public final class EngineService extends VpnService {
    total=target.size();job.check();
    if(VPN.equals(job.kind)){
     Profile p=null;for(Profile row:all)if(row.id.equals(selected))p=row;if(p==null)throw new IOException("NO_PROFILE");
-    runVpnLoop(job,p);
+    runVpnLoop(job,p,false);
    } else if(SMART.equals(job.kind)){
     if(hasVpn())throw new IOException("OTHER_VPN");if(target.isEmpty())throw new IOException("NO_PROFILE");
-    runTests(job,target,store);
-    job.check();
-    Profile best=pickBestByQuality(target);
-    if(best==null)throw new IOException("NO_WORKING_SERVER");
-    final String bestId=best.id;
-    try{store.transaction(d->d.put("selected",bestId));}catch(Exception ignored){}
-    kind=VPN;state="starting";activeProfileId=best.id;activeProfileName=best.name;publish();
-    runVpnLoop(job,best);
+    watchNetworks();
+    Profile best=chooseTunnel(job,target,store,data,SmartSelector.SPEED.equals(selected),null);
+    runVpnLoop(job,best,true);
    } else if(DIAG.equals(job.kind)){
     if(hasVpn())throw new IOException("OTHER_VPN");
     String want=(selected!=null&&!selected.isEmpty())?selected:data.optString("selected");
@@ -64,27 +63,171 @@ public final class EngineService extends VpnService {
   } catch(InterruptedException e){error="CANCELLED";}catch(Throwable e){error=e instanceof LinkageError?"CORE_UNAVAILABLE":Net.error(e);}
   finally {state="stopping";publish();cleanup();main.post(()->{tasks.finish(job);kind="";state="idle";publish();stopForeground(true);stopSelf();});}
  }
- private Profile pickBestByQuality(List<Profile> target){
-  Profile best=null;double high=Double.NEGATIVE_INFINITY;
-  synchronized(results){
-   for(Profile p:target){
-    Net.Result r=results.get(p.id);
-    if(r==null||r.ping<0)continue;
-    double score=Net.rankMeasured(r);
-    if(score>high){high=score;best=p;}
+ private String physicalKey(){
+  try{
+   ConnectivityManager cm=(ConnectivityManager)getSystemService(CONNECTIVITY_SERVICE);
+   Network best=cm.getActiveNetwork();
+   NetworkCapabilities caps=cm.getNetworkCapabilities(best);
+   if(caps==null||caps.hasTransport(NetworkCapabilities.TRANSPORT_VPN)){
+    best=null;
+    for(Network n:cm.getAllNetworks()){
+     NetworkCapabilities c=cm.getNetworkCapabilities(n);
+     if(c==null||!c.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)||c.hasTransport(NetworkCapabilities.TRANSPORT_VPN))continue;
+     best=n;
+     if(c.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED))break;
+    }
+   }
+   if(best!=null)return best+"/"+cm.getLinkProperties(best).getInterfaceName();
+  }catch(Exception ignored){}
+  return "";
+ }
+ private static String historyKey(String link,boolean speed,Profile p)throws Exception{
+  String key=link+"|"+speed+"|"+p.id+"|"+p.outbounds;
+  return android.util.Base64.encodeToString(java.security.MessageDigest.getInstance("SHA-256").digest(key.getBytes("UTF-8")),android.util.Base64.NO_WRAP);
+ }
+ private SmartSelector.Sample checkCandidate(Profile p,boolean full,boolean speed,String current,Tasks.Job job,Set<Tasks> workers,Semaphore transfers)throws Exception{
+  Tasks worker=new Tasks(closer);
+  workers.add(worker);
+  Tasks.Job local=worker.begin(SMART);
+  StartedEngine engine=null;
+  try{
+   job.check();
+   int http=vpnHttp;
+   if(!p.id.equals(current)){
+    http=port();int socks=port();while(socks==http)socks=port();
+    engine=createStartedEngine(p,http,socks,full);
+    probeCores.add(engine.core);
+    if(engine.ssh!=null)probeSsh.add(engine.ssh);
+   }
+   job.check();
+   return Net.smartProbe(p,http,options.pingTimeout,options.pingUrl,worker,local,timer,full,speed,transfers);
+  }catch(InterruptedException e){throw e;}
+  catch(Exception e){return new SmartSelector.Sample(p,new Net.Result(p.id,-1,0,-1,Net.error(e)));}
+  finally{
+   worker.finish(local);workers.remove(worker);
+   if(engine!=null){
+    probeCores.remove(engine.core);
+    if(engine.ssh!=null)probeSsh.remove(engine.ssh);
+    engine.close();
    }
   }
-  return best;
  }
- private void runVpnLoop(Tasks.Job job,Profile p)throws Exception {
+ private Profile chooseTunnel(Tasks.Job job,List<Profile> target,Store store,JSONObject data,boolean speed,Profile active)throws Exception{
+  String current=active==null?"":active.id;
+  String link=physicalKey();
+  long now=System.currentTimeMillis();
+  JSONObject prior=data.optJSONObject("smartHistory");
+  Map<String,Double> history=new HashMap<>();
+  if(prior!=null&&!link.isEmpty())for(Profile p:target){
+   JSONObject entry=prior.optJSONObject(historyKey(link,speed,p));
+   if(entry==null)continue;
+   long age=now-entry.optLong("at");
+   if(age>=0&&age<86400000L)history.put(p.id,entry.optDouble("score",0)/(1+age/14400000.0));
+  }
+  state="testing";kind=SMART;done=0;total=target.size();publish();
+  ensureEngineReady();
+  ExecutorService pool=Executors.newFixedThreadPool(4);
+  Set<Tasks> workers=Collections.newSetFromMap(new ConcurrentHashMap<Tasks,Boolean>());
+  tasks.hook(job,()->{
+   pool.shutdownNow();
+   for(Tasks worker:workers)worker.stop();
+   stopProbeCores();
+  });
+  Semaphore transfers=new Semaphore(1,true);
+  List<SmartSelector.Sample> ranked;
+  try{
+   SmartSelector selector=new SmartSelector(speed,history,current);
+   ranked=selector.rank(target,job,pool,(p,full)->checkCandidate(p,full,speed,current,job,workers,transfers),
+    (n,count)->{done=n;total=count;publish();});
+  }finally{
+   tasks.hook(job,null);
+   pool.shutdownNow();
+   stopProbeCores();
+  }
+  job.check();
+  if(active==null&&hasVpn())throw new IOException("OTHER_VPN");
+  if(!link.isEmpty()&&!link.equals(physicalKey())){
+   if(active!=null){error="NETWORK";kind=VPN;return active;}
+   throw new IOException("NETWORK");
+  }
+  synchronized(results){
+   for(SmartSelector.Sample sample:ranked)if(REAL.equals(sample.result.kind)){
+    sample.result.loaded=Math.max(0,sample.loaded);
+    results.put(sample.profile.id,sample.result);
+   }
+  }
+  try{store.transaction(doc->{
+   JSONObject saved=doc.optJSONObject("smartHistory");
+   if(saved==null)saved=new JSONObject();
+   JSONArray keys=saved.names();
+   if(keys!=null)for(int i=0;i<keys.length();i++){
+    String key=keys.optString(i);
+    JSONObject e=saved.optJSONObject(key);
+    if(e==null||now-e.optLong("at")>=86400000L)saved.remove(key);
+   }
+   for(SmartSelector.Sample s:ranked){
+    if(!REAL.equals(s.result.kind))continue;
+    Store.saveResult(doc,s.result);
+    String key=historyKey(link,speed,s.profile);
+    if(!link.isEmpty()&&(saved.has(key)||saved.length()<400))
+     saved.put(key,new JSONObject().put("score",s.score(speed)).put("at",now));
+   }
+   doc.put("smartHistory",saved);
+  });}catch(Exception ignored){}
+  job.check();state="starting";kind=VPN;publish();
+  boolean originalRunning=active!=null;
+  for(SmartSelector.Sample candidate:ranked){
+   job.check();
+   Profile p=candidate.profile;
+   if(originalRunning&&current.equals(p.id)&&Net.verifyTunnel(p,vpnHttp,options.pingUrl,tasks,job,timer)){
+    error="";return active;
+   }
+   try{
+    originalRunning=false;
+    activeProfileId=p.id;activeProfileName=p.name;publish();
+    if(tun==null)startVpn(job,p);else reconnectNative(job,p);
+    job.check();
+    if(!Net.verifyTunnel(p,vpnHttp,options.pingUrl,tasks,job,timer))throw new IOException("NETWORK");
+    job.check();
+    try{store.transaction(doc->doc.put("selected",p.id));}catch(Exception ignored){}
+    return p;
+   }catch(InterruptedException stop){throw stop;}
+   catch(Exception failure){
+    stopNativeOnly();
+    job.check();
+    if("VPN_PERMISSION".equals(failure.getMessage()))throw failure;
+   }
+  }
+  if(originalRunning&&active!=null){error="NO_WORKING_SERVER";return active;}
+  throw new IOException("NO_WORKING_SERVER");
+ }
+ private final java.util.concurrent.atomic.AtomicReference<Intent> pendingComparison=new java.util.concurrent.atomic.AtomicReference<>();
+ private void runVpnLoop(Tasks.Job job,Profile p,boolean started)throws Exception {
   conservativeMtu=false;
-  activeProfileId=p.id;activeProfileName=p.name;watchNetworks();startVpn(job,p);job.check();state="connected";publish();
+  activeProfileId=p.id;activeProfileName=p.name;
+  if(!started){watchNetworks();startVpn(job,p);}
+  job.check();state="connected";publish();
   long seen=networkVersion,stable=SystemClock.elapsedRealtime();int attempts=0,offlineTicks=0;
   TunnelHealth health=new TunnelHealth();
   health.reset(stable);
   try{
   while(!job.cancelled.get()){
    job.check();
+   Intent request=pendingComparison.getAndSet(null);
+   if(request!=null){
+    Store store=new Store(this);
+    JSONObject data=store.transaction(null);
+    String scope=request.getStringExtra("scope");
+    List<Profile> group=new ArrayList<>();
+    for(Profile row:Store.profiles(data)){
+     if(scope==null||scope.isEmpty()||row.group.equals(scope)||("manual".equals(scope)&&row.group.isEmpty()))group.add(row);
+    }
+    boolean speed=SmartSelector.SPEED.equals(request.getStringExtra("profile"));
+    p=chooseTunnel(job,group,store,data,speed,p);
+    seen=networkVersion;stable=SystemClock.elapsedRealtime();health.reset(stable);
+    state="connected";publish();
+    continue;
+   }
    boolean manual=reconnectGate.take();
    if(!physicalNetwork())offlineTicks++;else offlineTicks=0;
    boolean offline=offlineTicks>=4;
@@ -159,11 +302,8 @@ public final class EngineService extends VpnService {
   List<String> targetIds=new ArrayList<>(target.size());for(Profile p:target)targetIds.add(p.id);
   try{store.transaction(d->Store.clearResults(d,targetIds));}catch(Exception ignored){}
   ensureEngineReady();
-  boolean smart=SMART.equals(job.kind);
-  boolean real=smart||REAL.equals(job.kind);
-  // Overlap tunnel startup and latency probes, but never compete for download bandwidth.
-  Semaphore downloads=smart?new Semaphore(1,true):null;
-  int workers=Math.min(real?(smart?3:1):PING_WORKERS,target.size());
+  boolean real=REAL.equals(job.kind);
+  int workers=Math.min(real?1:PING_WORKERS,target.size());
   ExecutorService pool=Executors.newFixedThreadPool(workers);
   ConcurrentLinkedQueue<Profile> queue=new ConcurrentLinkedQueue<>(target);
   List<Net.Result> pendingSave=Collections.synchronizedList(new ArrayList<>());
@@ -193,7 +333,7 @@ public final class EngineService extends VpnService {
         if(localEng.ssh!=null)probeSsh.add(localEng.ssh);
         if(job.cancelled.get())break;
         result=real
-         ?Net.measure(p,http,options.pingTimeout,options.pingUrl,localTasks,localJob,timer,downloads)
+         ?Net.measure(p,http,options.pingTimeout,options.pingUrl,localTasks,localJob,timer)
          :Net.pingThroughProxy(p,http,options.pingTimeout,options.pingUrl,localTasks,localJob);
        } catch(InterruptedException e){break;}
        catch(Exception e){
@@ -373,7 +513,7 @@ public final class EngineService extends VpnService {
  private void stopNativeOnly(){
   if(usingHev){TProxyService.stop();usingHev=false;}
   java.lang.Process p=tunnelProcess;tunnelProcess=null;if(p!=null){p.destroy();try{if(Build.VERSION.SDK_INT>=26)p.waitFor(250,TimeUnit.MILLISECONDS);else Thread.sleep(80);}catch(Exception ignored){}}stopCore();stopProbeCores();}
- private void cleanup(){reconnectGate.clear();if(watcher!=null)try{((ConnectivityManager)getSystemService(CONNECTIVITY_SERVICE)).unregisterNetworkCallback(watcher);}catch(Exception ignored){}watcher=null;stopNativeOnly();try{if(tun!=null)tun.close();}catch(Exception ignored){}tun=null;activeProfileId="";activeProfileName="";}
+ private void cleanup(){pendingComparison.set(null);reconnectGate.clear();if(watcher!=null)try{((ConnectivityManager)getSystemService(CONNECTIVITY_SERVICE)).unregisterNetworkCallback(watcher);}catch(Exception ignored){}watcher=null;stopNativeOnly();try{if(tun!=null)tun.close();}catch(Exception ignored){}tun=null;activeProfileId="";activeProfileName="";}
  private void pause(Tasks.Job job,int ms)throws InterruptedException{long end=SystemClock.elapsedRealtime()+ms;while(SystemClock.elapsedRealtime()<end){job.check();Thread.sleep(Math.min(100,Math.max(1,end-SystemClock.elapsedRealtime())));}job.check();}
  private boolean physicalNetwork(){ConnectivityManager cm=(ConnectivityManager)getSystemService(CONNECTIVITY_SERVICE);if(cm==null)return false;for(Network n:cm.getAllNetworks()){NetworkCapabilities c=cm.getNetworkCapabilities(n);if(c!=null&&c.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)&&!c.hasTransport(NetworkCapabilities.TRANSPORT_VPN))return true;}return false;}
  private void watchNetworks(){

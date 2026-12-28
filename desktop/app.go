@@ -44,6 +44,7 @@ type App struct {
 	restoreProxy    func() error
 	lifecycle       sync.Mutex // Serializes engine, proxy and test transitions.
 	taskCancel      context.CancelFunc
+	smartCancel     context.CancelFunc
 	stopAutoSub     chan struct{}
 	shutdownOnce    sync.Once
 	tray            *tray.Controller
@@ -156,6 +157,7 @@ func (a *App) GetSnapshot() model.AppSnapshot {
 	a.mu.Unlock()
 
 	data := a.store.Load()
+	data.SmartHistory = nil
 	mode := data.Options.Mode
 	if state == "connected" {
 		mode = "proxy"
@@ -568,6 +570,10 @@ func (a *App) launch(p model.Profile, opts model.ConnectionOptions, health *reco
 	a.emit()
 
 	inst, err := core.Start(p, health.runtimeOptions(opts), enableTUN, true)
+	return a.attachTunnel(inst, err, p, opts, health, enableTUN)
+}
+
+func (a *App) attachTunnel(inst *core.Instance, err error, p model.Profile, opts model.ConnectionOptions, health *recovery, enableTUN bool) error {
 	var restore func() error
 	if err == nil && !enableTUN {
 		restore, err = sysnet.SetSystemProxy(inst.HTTPPort, inst.SocksPort)
@@ -616,6 +622,10 @@ func (a *App) disconnectLocked() error {
 	a.recoveryID++
 	a.mu.Lock()
 	cancel := a.taskCancel
+	if a.smartCancel != nil {
+		a.smartCancel()
+		a.smartCancel = nil
+	}
 	a.taskCancel = nil
 	eng := a.engine
 	a.engine = nil
@@ -746,15 +756,6 @@ func (a *App) StartPing(scope string) error {
 
 // StartRealTest measures real latency + download speed sequentially on all servers in scope.
 func (a *App) StartRealTest(scope string) error {
-	return a.runRealOrSmart(scope, false)
-}
-
-// ConnectBest runs Real Test on all servers in scope and ranks servers by measured download speed and latency.
-func (a *App) ConnectBest(scope string) error {
-	return a.runRealOrSmart(scope, true)
-}
-
-func (a *App) runRealOrSmart(scope string, autoConnect bool) error {
 	target, opts := a.scopedProfiles(scope)
 	if len(target) == 0 {
 		return errors.New("NO_PROFILE")
@@ -764,70 +765,27 @@ func (a *App) runRealOrSmart(scope string, autoConnect bool) error {
 	if err := a.disconnectLocked(); err != nil {
 		return err
 	}
-
-	kind := "real"
-	if autoConnect {
-		kind = "smart"
-	}
-
 	ctx, cancel := context.WithCancel(context.Background())
 	a.mu.Lock()
 	a.state = "testing"
-	a.kind = kind
+	a.kind = "real"
 	a.done = 0
 	a.total = len(target)
 	a.lastErr = ""
 	a.taskCancel = cancel
 	a.mu.Unlock()
 	a.emit()
-
 	go func() {
-		results := map[string]model.TestResult{}
-		workers := 1
-		var downloads chan struct{}
-		if autoConnect {
-			workers = min(3, len(target))
-			downloads = make(chan struct{}, 1)
-		}
-		jobs := make(chan model.Profile, len(target))
+		defer cancel()
 		for _, p := range target {
-			jobs <- p
-		}
-		close(jobs)
-		completed := make(chan model.TestResult, workers)
-		var wg sync.WaitGroup
-		for i := 0; i < workers; i++ {
-			wg.Add(1)
-			go func() {
-				defer wg.Done()
-				for p := range jobs {
-					if ctx.Err() != nil {
-						return
-					}
-					var res model.TestResult
-					if autoConnect {
-						res = nettest.SmartTestProfile(ctx, p, opts, downloads)
-					} else {
-						res = nettest.RealTestProfile(ctx, p, opts)
-					}
-					select {
-					case completed <- res:
-					case <-ctx.Done():
-						return
-					}
-				}
-			}()
-		}
-		go func() { wg.Wait(); close(completed) }()
-		for res := range completed {
 			if ctx.Err() != nil {
 				return
 			}
-			results[res.ID] = res
-			_, _ = a.store.Update(func(d *model.StoreData) error {
-				d.Results[res.ID] = res
-				return nil
-			})
+			res := nettest.RealTestProfile(ctx, p, opts)
+			if ctx.Err() != nil {
+				return
+			}
+			_, _ = a.store.Update(func(d *model.StoreData) error { d.Results[p.ID] = res; return nil })
 			a.mu.Lock()
 			if ctx.Err() == nil {
 				a.done++
@@ -835,44 +793,19 @@ func (a *App) runRealOrSmart(scope string, autoConnect bool) error {
 			a.mu.Unlock()
 			a.emit()
 		}
-
-		a.lifecycle.Lock()
-		defer a.lifecycle.Unlock()
-		if ctx.Err() != nil {
-			return
-		}
-
-		if autoConnect {
-			best := nettest.PickBest(target, results)
-			if best == nil {
-				a.mu.Lock()
-				a.state = "idle"
-				a.kind = ""
-				a.lastErr = "NO_WORKING_SERVER"
-				a.taskCancel = nil
-				a.mu.Unlock()
-				a.emit()
-				return
-			}
-			_, _ = a.store.Update(func(d *model.StoreData) error {
-				d.Selected = best.ID
-				return nil
-			})
-			_ = a.connectProfile(*best, opts)
-			return
-		}
-
 		a.mu.Lock()
-		a.state = "idle"
-		a.kind = ""
-		a.taskCancel = nil
+		if ctx.Err() == nil {
+			a.state = "idle"
+			a.kind = ""
+			a.taskCancel = nil
+		}
 		a.mu.Unlock()
 		a.emit()
 	}()
 	return nil
 }
 
-const DesktopVersion = "1.7.4"
+const DesktopVersion = "1.7.5"
 
 // RunSpeedTest runs the dedicated Cloudflare Speed Test (Direct + VPN if connected).
 func (a *App) RunSpeedTest() model.SpeedReport {

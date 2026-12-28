@@ -101,15 +101,6 @@ func PingProfile(ctx context.Context, p model.Profile, opts model.ConnectionOpti
 
 // RealTestProfile measures real proxy latency followed by up to 2 MiB / 4s download speed.
 func RealTestProfile(ctx context.Context, p model.Profile, opts model.ConnectionOptions) model.TestResult {
-	return measureProfile(ctx, p, opts, nil)
-}
-
-// SmartTestProfile overlaps startup and ping in smart mode. Only one tunnel samples bandwidth at a time.
-func SmartTestProfile(ctx context.Context, p model.Profile, opts model.ConnectionOptions, downloads chan struct{}) model.TestResult {
-	return measureProfile(ctx, p, opts, downloads)
-}
-
-func measureProfile(ctx context.Context, p model.Profile, opts model.ConnectionOptions, downloads chan struct{}) model.TestResult {
 	inst, err := core.Start(p, opts, false, true)
 	if err != nil {
 		return model.TestResult{ID: p.ID, Kind: "real", Ping: -1, Mbps: -1, Error: err.Error(), TestedAt: time.Now().UnixMilli()}
@@ -117,10 +108,6 @@ func measureProfile(ctx context.Context, p model.Profile, opts model.ConnectionO
 	defer inst.Stop()
 	to := max(4*time.Second, time.Duration(opts.PingTimeout)*time.Millisecond)
 	limit, duration := int64(2<<20), 4*time.Second
-	if downloads != nil {
-		to = max(2*time.Second, time.Duration(opts.PingTimeout)*time.Millisecond)
-		limit, duration = limit/2, duration/2
-	}
 	client := proxyClient(inst.HTTPPort, to)
 	defer client.CloseIdleConnections()
 	primary, alternate := resolvePingURL(opts.PingURL)
@@ -134,15 +121,7 @@ func measureProfile(ctx context.Context, p model.Profile, opts model.ConnectionO
 			pingMs = warm
 		}
 	}
-	if downloads != nil {
-		select {
-		case downloads <- struct{}{}:
-			defer func() { <-downloads }()
-		case <-ctx.Done():
-			return model.TestResult{ID: p.ID, Kind: "real", Ping: -1, Mbps: -1, Error: "CANCELLED"}
-		}
-	}
-	url := fmt.Sprintf("https://speed.cloudflare.com/__down?bytes=%d&xenet=%d", limit, time.Now().UnixNano())
+	url := downloadEndpoint(limit)
 	return downloadResult(ctx, p.ID, inst.HTTPPort, pingMs, url, realFallback, limit, duration)
 }
 
@@ -177,6 +156,10 @@ func downloadResult(ctx context.Context, id string, port int, pingMs int64, prim
 }
 
 func sampleDownload(ctx context.Context, httpPort int, endpoint string, maxBytes int64, maxDur time.Duration) (int64, float64, int64, error) {
+	return sampleWithLoad(ctx, httpPort, endpoint, maxBytes, maxDur, nil)
+}
+
+func sampleWithLoad(ctx context.Context, httpPort int, endpoint string, maxBytes int64, maxDur time.Duration, onBody func(context.Context)) (int64, float64, int64, error) {
 	dlCtx, cancel := context.WithTimeout(ctx, maxDur+4*time.Second)
 	defer cancel()
 	client := proxyClient(httpPort, maxDur+4*time.Second)
@@ -208,6 +191,9 @@ func sampleDownload(ctx context.Context, httpPort int, endpoint string, maxBytes
 	defer cutoff.Stop()
 	firstByte := max(int64(1), bodyStart.Sub(started).Milliseconds())
 	deadline := bodyStart.Add(maxDur)
+	if onBody != nil {
+		onBody(dlCtx)
+	}
 	buf := make([]byte, 32*1024)
 	var total int64
 	for total < maxBytes && time.Now().Before(deadline) {
@@ -275,4 +261,161 @@ func Healthy(ctx context.Context, port int, key string) bool {
 		}
 	}
 	return false
+}
+
+// SmartProbe runs a cheap proxy check or a single, isolated finalist transfer.
+func SmartProbe(ctx context.Context, p model.Profile, opts model.ConnectionOptions, full, speed bool, activePort int, gate chan struct{}) SmartSample {
+	s := SmartSample{Profile: p, Result: model.TestResult{ID: p.ID, Kind: "ping", Ping: -1, Mbps: -1, Error: "TIMEOUT", TestedAt: time.Now().UnixMilli()}}
+	if ctx.Err() != nil {
+		return s
+	}
+	port := activePort
+	if port == 0 {
+		inst, err := core.Start(p, opts, false, full)
+		if err != nil {
+			s.Result.Error = err.Error()
+			return s
+		}
+		defer inst.Stop()
+		port = inst.HTTPPort
+	}
+	client := proxyClient(port, max(2*time.Second, time.Duration(opts.PingTimeout)*time.Millisecond))
+	defer client.CloseIdleConnections()
+	first, other := resolvePingURL(opts.PingURL)
+	limit, dur := int64(512<<10), 1100*time.Millisecond
+	if speed {
+		limit, dur = 1536<<10, 2*time.Second
+	}
+	return smartEndpoints(ctx, p, port, client, []string{first, other}, []string{downloadEndpoint(limit), realFallback}, limit, dur, full, speed, gate)
+}
+
+func probeEndpoints(ctx context.Context, p model.Profile, port int, client *http.Client, probes, downloads []string, limit int64, dur time.Duration, full bool) SmartSample {
+	r := model.TestResult{ID: p.ID, Kind: "ping", Ping: -1, Mbps: -1, Error: "TIMEOUT", TestedAt: time.Now().UnixMilli()}
+	s := SmartSample{Profile: p}
+	var endpoint string
+	for _, url := range probes {
+		if ctx.Err() != nil {
+			break
+		}
+		if delay, err := probeOnce(ctx, client, url); err == nil {
+			endpoint = url
+			r.Ping = delay
+			r.Error = ""
+			if warm, e := probeOnce(ctx, client, url); e == nil {
+				r.Ping = warm
+			} else {
+				s.Failures++
+			}
+			break
+		}
+		if ctx.Err() != nil {
+			break
+		}
+	}
+	if full {
+		r.Kind = "real"
+		for _, url := range downloads {
+			if ctx.Err() != nil {
+				break
+			}
+			var loaded chan int64
+			var onBody func(context.Context)
+			if endpoint != "" {
+				loaded = make(chan int64, 1)
+				onBody = func(body context.Context) {
+					go func() {
+						ms, err := probeOnce(body, client, endpoint)
+						if err != nil {
+							ms = -1
+						}
+						loaded <- ms
+					}()
+				}
+			}
+			count, rate, ttfb, err := sampleWithLoad(ctx, port, url, limit, dur, onBody)
+			if err != nil {
+				continue
+			}
+			r.Bytes = count
+			r.Mbps = rate
+			if r.Ping < 0 {
+				r.Ping = ttfb
+				r.Error = ""
+			}
+			select {
+			case s.Loaded = <-loaded:
+			default:
+				s.Loaded = -1
+			}
+			break
+		}
+	}
+	r.TestedAt = time.Now().UnixMilli()
+	s.Result = r
+	return s
+}
+
+func downloadEndpoint(limit int64) string {
+	return fmt.Sprintf("https://speed.cloudflare.com/__down?bytes=%d&xenet=%d", limit, time.Now().UnixNano())
+}
+
+// VerifyTunnel rejects redirects and portals. A binary response can verify a tunnel even if both 204 hosts are filtered.
+func VerifyTunnel(ctx context.Context, port int, key string) bool {
+	ctx, cancel := context.WithTimeout(ctx, 6*time.Second)
+	defer cancel()
+	client := proxyClient(port, 1800*time.Millisecond)
+	defer client.CloseIdleConnections()
+	first, other := resolvePingURL(key)
+	return verifyEndpoints(ctx, port, client, []string{first, other}, []string{downloadEndpoint(32768), realFallback})
+}
+
+func verifyEndpoints(ctx context.Context, port int, client *http.Client, probes, downloads []string) bool {
+	for _, url := range probes {
+		if _, err := probeOnce(ctx, client, url); err == nil {
+			return true
+		}
+	}
+	for _, url := range downloads {
+		if ctx.Err() != nil {
+			return false
+		}
+		if _, _, _, err := sampleDownload(ctx, port, url, 32768, time.Second); err == nil {
+			return true
+		}
+	}
+	return false
+}
+
+// The short speed screen lets a high-RTT path make the final on measured throughput.
+// Latency probes overlap. Body transfers share a single slot, including retries.
+func smartEndpoints(ctx context.Context, p model.Profile, port int, client *http.Client, probes, downloads []string, limit int64, dur time.Duration, full, speed bool, gate chan struct{}) SmartSample {
+	s := probeEndpoints(ctx, p, port, client, probes, downloads, limit, dur, full)
+	if full || (!speed && s.valid()) || ctx.Err() != nil {
+		return s
+	}
+	select {
+	case gate <- struct{}{}:
+		defer func() { <-gate }()
+	case <-ctx.Done():
+		return s
+	}
+	for _, url := range downloads {
+		if ctx.Err() != nil {
+			break
+		}
+		quick, stop := context.WithTimeout(ctx, 1800*time.Millisecond)
+		n, rate, ttfb, err := sampleDownload(quick, port, url, 128<<10, 350*time.Millisecond)
+		stop()
+		if err != nil {
+			continue
+		}
+		s.Result.Bytes = n
+		s.Result.Mbps = rate
+		if !s.valid() {
+			s.Result.Ping = ttfb
+			s.Result.Error = ""
+		}
+		break
+	}
+	return s
 }

@@ -83,12 +83,13 @@ public final class Net {
  static HttpUrl subscriptionUrl(String url){HttpUrl u=HttpUrl.parse(url);if(u==null||!(u.scheme().equals("http")||u.scheme().equals("https"))||!u.username().isEmpty()||!u.password().isEmpty())throw new IllegalArgumentException("BAD_URL");return u;}
  public static String error(Throwable e){if(e instanceof javax.net.ssl.SSLException)return "TLS";if(e instanceof SocketTimeoutException||e instanceof InterruptedIOException)return "TIMEOUT";if(e instanceof UnknownHostException)return "DNS";String m=e.getMessage();if(m!=null&&m.matches("[A-Z0-9_]{1,48}"))return m;return "NETWORK";}
  public static final class Result {
+  long loaded;
   int jitter=-1,loss=-1;
   public final String id,kind,error;public final long ping,bytes,testedAt;public final double mbps;
   Result(String id,long ping,long bytes,double mbps,String error){this(id,"",ping,bytes,mbps,error,System.currentTimeMillis());}
   Result(String id,String kind,long ping,long bytes,double mbps,String error,long testedAt){this.id=id;this.kind=kind==null?"":kind;this.ping=ping;this.bytes=bytes;this.mbps=mbps;this.error=error==null?"":error;this.testedAt=testedAt;}
-  public JSONObject json()throws Exception{return Parser.obj("id",id,"kind",kind,"ping",ping,"mbps",mbps,"bytes",bytes,"error",error,"testedAt",testedAt,"jitter",jitter,"loss",loss);}
-  public static Result from(JSONObject o){return new Result(o.optString("id"),o.optString("kind"),o.optLong("ping",-1),o.optLong("bytes",0),o.optDouble("mbps",-1),o.optString("error"),o.optLong("testedAt",0));}
+  public JSONObject json()throws Exception{return Parser.obj("id",id,"kind",kind,"ping",ping,"loaded",loaded,"mbps",mbps,"bytes",bytes,"error",error,"testedAt",testedAt,"jitter",jitter,"loss",loss);}
+  public static Result from(JSONObject o){Result parsed=new Result(o.optString("id"),o.optString("kind"),o.optLong("ping",-1),o.optLong("bytes",0),o.optDouble("mbps",-1),o.optString("error"),o.optLong("testedAt",0));parsed.loaded=o.optLong("loaded",0);return parsed;}
  }
  public static double mbps(long bytes,long nanos){return bytes<16384||nanos<=0?-1:bytes*8000.0/nanos;}
  /** Real proxy HTTP delay test through local Xray HTTP inbound. */
@@ -162,18 +163,106 @@ public final class Net {
   return measure(p,httpPort,pingTimeoutMs,"gstatic",tasks,job,timer);
  }
  public static Result measure(Profile p,int httpPort,int pingTimeoutMs,String pingUrl,Tasks tasks,Tasks.Job job,ScheduledExecutorService timer)throws Exception {
-  return measure(p,httpPort,pingTimeoutMs,pingUrl,tasks,job,timer,null);
+  Result probe=pingThroughProxy(p,httpPort,Math.max(pingTimeoutMs,4000),pingUrl,tasks,job);
+  return downloadThroughProxy(p,httpPort,tasks,job,timer,probe,downloadUrl(BYTES),RANGE_DOWNLOAD_URL,BYTES,BODY_MS);
  }
- static Result measure(Profile p,int httpPort,int pingTimeoutMs,String pingUrl,Tasks tasks,Tasks.Job job,ScheduledExecutorService timer,Semaphore downloads)throws Exception {
-  boolean smart=downloads!=null;
-  Result probe=pingThroughProxy(p,httpPort,smart?pingTimeoutMs:Math.max(pingTimeoutMs,4000),pingUrl,tasks,job);
-  int limit=smart?BYTES/2:BYTES;
-  long duration=smart?BODY_MS/2:BODY_MS;
-  String url="https://speed.cloudflare.com/__down?bytes="+limit+"&xenet="+System.nanoTime();
-  if(smart)downloads.acquire();
-  try{
-   return downloadThroughProxy(p,httpPort,tasks,job,timer,probe,url,RANGE_DOWNLOAD_URL,limit,duration);
-  }finally{if(smart)downloads.release();}
+ private static String downloadUrl(int limit){
+  return "https://speed.cloudflare.com/__down?bytes="+limit+"&xenet="+System.nanoTime();
+ }
+
+ static SmartSelector.Sample smartProbe(Profile p,int port,int timeout,String key,Tasks tasks,Tasks.Job job,
+    ScheduledExecutorService timer,boolean full,boolean speed,Semaphore transfers)throws Exception {
+  String primary=resolvePingUrl(key);
+  String alternate=primary.equals(PING_URL_FALLBACK)?PING_URL_PRIMARY:PING_URL_FALLBACK;
+  return smartEndpoints(p,port,timeout,tasks,job,timer,full,speed,transfers,primary,alternate,downloadUrl(!full?131072:sampleLimit(speed)),RANGE_DOWNLOAD_URL);
+ }
+ private static int sampleLimit(boolean speed){return speed?1536*1024:512*1024;}
+
+ // Host tests supply local HTTP fixtures through the same loopback proxy transport.
+ static SmartSelector.Sample smartEndpoints(Profile p,int port,int timeout,Tasks tasks,Tasks.Job job,
+    ScheduledExecutorService timer,boolean full,boolean speed,Semaphore transfers,
+    String primary,String alternate,String url1,String url2)throws Exception {
+  Result idle=pingAt(p,port,timeout,tasks,job,primary);
+  if(!idle.error.isEmpty()){
+   primary=alternate;
+   idle=pingAt(p,port,timeout,tasks,job,primary);
+  }
+  SmartSelector.Sample sample=new SmartSelector.Sample(p,idle);
+  if(!full){
+   if(!speed&&idle.ping>0)return sample;
+   transfers.acquire();
+   try{
+    for(String url:new String[]{url1,url2}){
+     Result hint=measureBounded(p,port,tasks,job,timer,url,131072,350);
+     if(hint.mbps<=0)continue;
+     sample.result=new Result(p.id,EngineService.PING,idle.ping>0?idle.ping:hint.ping,hint.bytes,hint.mbps,"",System.currentTimeMillis());
+     break;
+    }
+   }finally{transfers.release();}
+   return sample;
+  }
+  int limit=sampleLimit(speed);
+  long duration=speed?2000:1100;
+  LoadedProbe loaded=idle.ping>0?new LoadedProbe(port,primary):null;
+  Result body=null;
+  for(String url:new String[]{url1,url2}){
+   body=measureBounded(p,port,tasks,job,timer,url,limit,duration,loaded);
+   if(body.error.isEmpty())break;
+  }
+  job.check();
+  if(body.mbps>0){
+   sample.result=new Result(p.id,EngineService.REAL,idle.ping>0?idle.ping:body.ping,body.bytes,body.mbps,"",System.currentTimeMillis());
+   sample.loaded=loaded==null?0:loaded.latency;
+  }else if(idle.ping>0)sample.result=new Result(p.id,EngineService.REAL,idle.ping,0,-1,"",System.currentTimeMillis());
+  return sample;
+ }
+
+ // Use an independent connection so the latency request cannot queue behind the body on HTTP/1.1.
+ private static final class LoadedProbe {
+  final OkHttpClient client;
+  final Request request;
+  volatile long latency=-1;
+  Call call;
+  LoadedProbe(int port,String endpoint){
+   client=CLIENT.newBuilder().connectionPool(new ConnectionPool())
+    .proxy(new Proxy(Proxy.Type.HTTP,new InetSocketAddress("127.0.0.1",port)))
+    .callTimeout(2,TimeUnit.SECONDS).build();
+   request=new Request.Builder().url(endpoint).header("Cache-Control","no-store").build();
+  }
+  void start(){
+   latency=-1;
+   call=client.newCall(request);
+   long start=System.nanoTime();
+   call.enqueue(new Callback(){
+    public void onFailure(Call c,IOException ignored){}
+    public void onResponse(Call c,Response r){
+     try(Response response=r){
+      if(response.code()==204||response.code()==200&&response.body()!=null&&response.body().source().exhausted())
+       latency=Math.max(1,TimeUnit.NANOSECONDS.toMillis(System.nanoTime()-start));
+     }catch(IOException ignored){}
+    }
+   });
+  }
+  void stop(){if(call!=null)call.cancel();client.connectionPool().evictAll();}
+ }
+ static boolean verifyTunnel(Profile p,int port,String key,Tasks tasks,Tasks.Job job,ScheduledExecutorService timer)throws Exception {
+  String a=resolvePingUrl(key);
+  String b=a.equals(PING_URL_FALLBACK)?PING_URL_PRIMARY:PING_URL_FALLBACK;
+  return verifyEndpoints(p,port,tasks,job,timer,new String[]{a,b},
+   new String[]{downloadUrl(32768),RANGE_DOWNLOAD_URL});
+ }
+ static boolean verifyEndpoints(Profile p,int port,Tasks tasks,Tasks.Job job,ScheduledExecutorService timer,
+    String[] latencyUrls,String[] downloads)throws Exception{
+  long deadline=System.nanoTime()+TimeUnit.SECONDS.toNanos(6);
+  for(String url:latencyUrls){
+   if(System.nanoTime()>=deadline)break;
+   if(pingAt(p,port,2000,tasks,job,url).ping>0)return true;
+  }
+  for(String url:downloads){
+   if(System.nanoTime()>=deadline)break;
+   if(measureBounded(p,port,tasks,job,timer,url,32768,1000).mbps>0)return true;
+  }
+  return false;
  }
  static Result downloadThroughProxy(Profile p,int httpPort,Tasks tasks,Tasks.Job job,ScheduledExecutorService timer,Result probe,String primary,String alternate,int limit,long duration)throws Exception {
   Result speed=measureBounded(p,httpPort,tasks,job,timer,primary,limit,duration);
@@ -205,10 +294,13 @@ public final class Net {
   return measureBounded(p,httpPort,tasks,job,timer,endpoint,BYTES,BODY_MS);
  }
  private static Result measureBounded(Profile p,int httpPort,Tasks tasks,Tasks.Job job,ScheduledExecutorService timer,String endpoint,int maxBytes,long maxMs)throws Exception {
+  return measureBounded(p,httpPort,tasks,job,timer,endpoint,maxBytes,maxMs,null);
+ }
+ private static Result measureBounded(Profile p,int httpPort,Tasks tasks,Tasks.Job job,ScheduledExecutorService timer,String endpoint,int maxBytes,long maxMs,LoadedProbe loaded)throws Exception {
   job.check();
   OkHttpClient client=CLIENT.newBuilder()
    .connectionPool(new ConnectionPool())
-   .callTimeout(maxMs+4000,TimeUnit.MILLISECONDS)
+   .callTimeout(maxMs==350?1800:maxMs+4000,TimeUnit.MILLISECONDS)
    .proxy(new Proxy(Proxy.Type.HTTP,new InetSocketAddress("127.0.0.1",httpPort))).build();
   Request.Builder request=new Request.Builder().url(endpoint)
    .header("Accept-Encoding","identity").header("Cache-Control","no-store");
@@ -225,11 +317,13 @@ public final class Net {
    String ct=r.header("Content-Type","").toLowerCase(Locale.ROOT);
    if(r.body()==null||!(ct.startsWith("application/octet-stream")||
        ct.startsWith("binary/octet-stream")||ct.startsWith("application/x-binary")))throw new IOException("RESPONSE");
-   bodyStart=System.nanoTime();cutoff=timer.schedule(()->{deadline.set(true);call.cancel();},maxMs,TimeUnit.MILLISECONDS);
+   bodyStart=System.nanoTime();
+   if(loaded!=null)loaded.start();
+   cutoff=timer.schedule(()->{deadline.set(true);call.cancel();},maxMs,TimeUnit.MILLISECONDS);
    try(InputStream in=r.body().byteStream()){byte[] buf=new byte[32768];while(count<maxBytes){job.check();int n=in.read(buf,0,(int)Math.min(buf.length,maxBytes-count));if(n<0)break;count+=n;}}
    catch(IOException e){job.check();if(!deadline.get())throw e;}
    job.check();long elapsed=System.nanoTime()-bodyStart;double speed=mbps(count,elapsed);return new Result(p.id,EngineService.REAL,ping,count,speed,speed<0?"SHORT_SAMPLE":"",System.currentTimeMillis());
   }catch(InterruptedException e){throw e;}catch(Exception e){job.check();return new Result(p.id,EngineService.REAL,ping,count,-1,error(e),System.currentTimeMillis());}
-  finally {if(cutoff!=null)cutoff.cancel(false);tasks.hook(job,null);call.cancel();client.connectionPool().evictAll();}
+  finally {if(loaded!=null)loaded.stop();if(cutoff!=null)cutoff.cancel(false);tasks.hook(job,null);call.cancel();client.connectionPool().evictAll();}
  }
 }
