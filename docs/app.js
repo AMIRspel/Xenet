@@ -1,7 +1,7 @@
 (() => {
   const REPO = 'AMIRspel/Xenet';
-  const FALLBACK_TAG = 'v1.7.5';
-  const FALLBACK_VER = '1.7.5';
+  const FALLBACK_TAG = 'v1.7.6';
+  const FALLBACK_VER = '1.7.6';
 
   const T = {
     fa: {

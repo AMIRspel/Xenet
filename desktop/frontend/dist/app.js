@@ -144,6 +144,61 @@
     return [...list].sort((a, b) => scoreResult(results[b.id]) - scoreResult(results[a.id]));
   }
 
+  let pageId = null;
+  let pageIndex = 0;
+  let pageCount = 0;
+
+  function movePage(delta) {
+    const target = pageIndex + delta;
+    if (target < 0 || target >= pageCount) return;
+    const heading = $('servers-heading');
+    const offscreen = heading.getBoundingClientRect().top < $('main-scroll').getBoundingClientRect().top;
+    pageIndex = target;
+    pageId = null;
+    render();
+    if (offscreen) heading.scrollIntoView({ block: 'start' });
+  }
+
+  $('prev-page').innerHTML = $('next-page').innerHTML = ICONS.chev;
+  $('prev-page').onclick = () => movePage(-1);
+  $('next-page').onclick = () => movePage(1);
+
+  const serverArea = $('groups-container');
+  let touchStart;
+  serverArea.addEventListener('touchstart', e => {
+    touchStart = e.touches.length === 1 ? e.touches[0] : null;
+  }, { passive: true });
+  serverArea.addEventListener('touchcancel', () => { touchStart = null; });
+  serverArea.addEventListener('touchend', e => {
+    if (!touchStart) return;
+    const dx = e.changedTouches[0].clientX - touchStart.clientX;
+    const dy = e.changedTouches[0].clientY - touchStart.clientY;
+    touchStart = null;
+    if (Math.abs(dx) > 56 && Math.abs(dy) < 24) movePage(dx < 0 ? 1 : -1);
+  }, { passive: true });
+
+  function updatePager(sections) {
+    pageCount = sections.length;
+    $('servers-heading').hidden = !pageCount;
+    $('server-pager').hidden = $('page-dots').hidden = pageCount < 2;
+    const found = sections.findIndex(section => section.id === pageId);
+    pageIndex = found >= 0 ? found : Math.max(0, Math.min(pageIndex, pageCount - 1));
+    pageId = sections[pageIndex]?.id ?? null;
+    if (pageCount < 2) return;
+    $('prev-page').disabled = pageIndex === 0;
+    $('next-page').disabled = pageIndex === pageCount - 1;
+    $('page-number').textContent = (pageIndex + 1) + ' / ' + pageCount;
+    const count = Math.min(7, pageCount);
+    const start = Math.max(0, Math.min(pageIndex - 3, pageCount - count));
+    const dots = $('page-dots');
+    dots.replaceChildren();
+    for (let i = 0; i < count; i++) {
+      const dot = document.createElement('span');
+      if (start + i === pageIndex) dot.className = 'current';
+      dots.appendChild(dot);
+    }
+  }
+
   function render() {
     if (!snap) return;
     const { state, kind, activeName, done, total, error, tun, data, updatingGroupId, connectedAt } = snap;
@@ -222,15 +277,16 @@
     const focusedKey = container.contains(document.activeElement)
       ? document.activeElement.dataset.focusKey : null;
     container.innerHTML = '';
-    $('servers-heading').hidden = profiles.length === 0;
 
     const manual = profiles.filter((p) => !p.group);
     const sections = [];
     if (manual.length) sections.push({ id: 'manual', name: 'My configs', group: null, items: manual });
     for (const g of groups) {
-      sections.push({ id: g.id, name: g.name, group: g, items: profiles.filter((p) => p.group === g.id) });
+      sections.push({ id: g.id, name: g.name, group: g });
     }
 
+    if (pageId === null && selected && pageCount === 0) pageId = selected.group || 'manual';
+    updatePager(sections);
     if (sections.length === 0) {
       const empty = document.createElement('button');
       empty.className = 'empty-card';
@@ -240,7 +296,9 @@
       return;
     }
 
-    for (const sec of sections) {
+    {
+      const sec = sections[pageIndex];
+      if (sec.group) sec.items = profiles.filter(p => p.group === sec.id);
       const isCollapsed = collapsed.has(sec.id);
       const card = document.createElement('div');
       card.className = 'group-card' + (isCollapsed ? '' : ' open');

@@ -8,12 +8,12 @@ public final class MainActivity extends Activity {
  private final Messenger receiver=new Messenger(new Handler(Looper.getMainLooper(),m->{if(m.what==EngineService.STATE){Bundle b=m.getData();state=b.getString("state","idle");activeName=b.getString("activeProfileName","");String activeId=b.getString("activeProfileId","");if(data!=null&&!activeId.isEmpty()&&EngineService.VPN.equals(b.getString("kind",""))){try{data.put("selected",activeId);}catch(Exception ignored){}}String next=b.getString("kind","");if(!next.isEmpty())kind=next;done=b.getInt("done");total=b.getInt("total");subscriptionProxyPort=b.getInt("subscriptionProxyPort");checkEntryUpdate();String e=b.getString("error","");lastError=e.equals("CANCELLED")||e.equals("BUSY")||EngineService.DIAG.equals(kind)?"":e;try{JSONArray a=new JSONArray(b.getString("results","[]"));for(int i=0;i<a.length();i++){JSONObject r=a.getJSONObject(i);results.put(r.getString("id"),r);}}catch(Exception ignored){}if(state.equals("idle")&&!pendingApplyProfile.isEmpty()){String reconnectId=pendingApplyProfile;pendingApplyProfile="";command(EngineService.VPN,reconnectId,"");}rebuild(true);updateStatus();}return true;}));
  private final SubscriptionJob.Listener subscriptionListener=this::subscriptionChanged;
  private final ServiceConnection connection=new ServiceConnection(){public void onServiceConnected(ComponentName n,IBinder b){remote=new Messenger(b);try{Message m=Message.obtain(null,EngineService.REGISTER);m.replyTo=receiver;remote.send(m);}catch(Exception ignored){}}public void onServiceDisconnected(ComponentName n){remote=null;state="idle";lastError="ENGINE_RESET";updateStatus();}};
- @Override public void onCreate(Bundle saved){super.onCreate(saved);dark=getSharedPreferences("xenet-ui",0).getBoolean("dark",false);collapsed.addAll(getPreferences(0).getStringSet("collapsed",new HashSet<>()));if(saved!=null)pendingProfile=saved.getString("profile","");layout();load();}
+ @Override public void onCreate(Bundle saved){super.onCreate(saved);dark=getSharedPreferences("xenet-ui",0).getBoolean("dark",false);collapsed.addAll(getPreferences(0).getStringSet("collapsed",new HashSet<>()));if(saved!=null){pendingProfile=saved.getString("profile","");pageId=saved.getString("serverPage");}layout();load();}
  @Override protected void onStart(){super.onStart();checkOnEntry=true;SubscriptionJob.attach(subscriptionListener);if(power!=null)power.setActive(true);bound=bindService(new Intent(this,EngineService.class).setAction(EngineService.CONTROL),connection,BIND_AUTO_CREATE);}
  @Override protected void onResume(){super.onResume();checkAutoUpdateSubscriptions();}
  @Override protected void onStop(){checkOnEntry=false;SubscriptionJob.detach(subscriptionListener);if(power!=null)power.setActive(false);if(bound){try{if(remote!=null){Message unregister=Message.obtain(null,EngineService.UNREGISTER);unregister.replyTo=receiver;remote.send(unregister);}unbindService(connection);}catch(Exception ignored){}bound=false;}super.onStop();}
  @Override protected void onDestroy(){if(currentSheet!=null&&currentSheet.isShowing())try{currentSheet.dismiss();}catch(Exception ignored){}io.shutdown();super.onDestroy();}
- @Override protected void onSaveInstanceState(Bundle b){b.putString("profile",pendingProfile);super.onSaveInstanceState(b);}
+ @Override protected void onSaveInstanceState(Bundle b){b.putString("profile",pendingProfile);b.putString("serverPage",pageId);super.onSaveInstanceState(b);}
  private boolean busy(){return !state.equals("idle");}private int dp(int x){return (int)(x*getResources().getDisplayMetrics().density+.5f);}private void notice(String s){if(isDestroyed()||s==null||s.isEmpty())return;if(sheetNotice!=null&&currentSheet!=null&&currentSheet.isShowing()){sheetNotice.showMessage(s);ScrollView shown=sheetScroll;if(shown!=null)shown.post(()->shown.smoothScrollTo(0,0));}else if(homeNotice!=null)homeNotice.showMessage(s);}
  private Typeface face(boolean bold){String f=bold?"fonts/Manrope-650.ttf":"fonts/Manrope-400.ttf";Typeface t=fonts.get(f);if(t==null){t=Typeface.createFromAsset(getAssets(),f);fonts.put(f,t);}return t;}
  private TextView text(String value,int size,boolean bold,int color){TextView t=new TextView(this);t.setText(value);t.setTextSize(size);t.setTypeface(face(bold));t.setTextColor(color);t.setIncludeFontPadding(false);t.setLineSpacing(0,1.15f);t.setGravity(Gravity.CENTER_VERTICAL);return t;}
@@ -44,11 +44,15 @@ public final class MainActivity extends Activity {
   add(header,badgeBox,-2,44,0);
   showUpdateBadge(availableVersion);
   add(header,action(R.drawable.ic_settings,"Settings",this::settings),44,44,0);add(root,header,-1,76,0);
-  list=new ListView(this);list.setDivider(null);list.setSelector(android.R.color.transparent);list.setVerticalScrollBarEnabled(false);list.setHorizontalScrollBarEnabled(false);list.setOverScrollMode(View.OVER_SCROLL_NEVER);list.setPadding(dp(20),0,dp(20),dp(18));list.setClipToPadding(false);list.setOnScrollListener(new AbsListView.OnScrollListener(){public void onScrollStateChanged(AbsListView v,int s){scrollState=s;if(power!=null)power.setScrolling(s!=SCROLL_STATE_IDLE);if(s==SCROLL_STATE_IDLE&&pendingRebuild){pendingRebuild=false;rebuild(true);}}public void onScroll(AbsListView v,int first,int visible,int total){}});LinearLayout hero=col();FrameLayout f=new FrameLayout(this);power=new Power();f.addView(power,new FrameLayout.LayoutParams(dp(256),dp(256),Gravity.CENTER));add(hero,f,-1,270,0);status=text("",23,true,ink);status.setGravity(Gravity.CENTER);status.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);add(hero,status,-1,-2,0);helper=text("",14,false,muted);helper.setGravity(Gravity.CENTER);helper.setMaxLines(3);add(hero,helper,-1,-2,0);activeLabel=text("",15,true,ink);activeLabel.setGravity(Gravity.CENTER);activeLabel.setPadding(dp(8),dp(10),dp(8),0);activeLabel.setMaxLines(3);add(hero,activeLabel,-1,-2,0);gap(hero,26);sectionBlock=text("Your servers",16,true,ink);add(hero,sectionBlock,-1,-2,0);gap(hero,10);list.addHeaderView(hero,null,false);adapter=new Adapter();list.setAdapter(adapter);add(root,list,-1,0,1);
+  list=new ServerList();list.setDivider(null);list.setSelector(android.R.color.transparent);list.setVerticalScrollBarEnabled(false);list.setHorizontalScrollBarEnabled(false);list.setOverScrollMode(View.OVER_SCROLL_NEVER);list.setPadding(dp(20),0,dp(20),dp(18));list.setClipToPadding(false);list.setOnScrollListener(new AbsListView.OnScrollListener(){public void onScrollStateChanged(AbsListView v,int s){scrollState=s;if(power!=null)power.setScrolling(s!=SCROLL_STATE_IDLE);if(s==SCROLL_STATE_IDLE&&pendingRebuild){pendingRebuild=false;rebuild(true);}}public void onScroll(AbsListView v,int first,int visible,int total){}});LinearLayout hero=col();FrameLayout f=new FrameLayout(this);power=new Power();f.addView(power,new FrameLayout.LayoutParams(dp(256),dp(256),Gravity.CENTER));add(hero,f,-1,270,0);status=text("",23,true,ink);status.setGravity(Gravity.CENTER);status.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);add(hero,status,-1,-2,0);helper=text("",14,false,muted);helper.setGravity(Gravity.CENTER);helper.setMaxLines(3);add(hero,helper,-1,-2,0);activeLabel=text("",15,true,ink);activeLabel.setGravity(Gravity.CENTER);activeLabel.setPadding(dp(8),dp(10),dp(8),0);activeLabel.setMaxLines(3);add(hero,activeLabel,-1,-2,0);gap(hero,26);sectionBlock=serverHeading();add(hero,sectionBlock,-1,-2,0);gap(hero,10);
+  pageDots=row();
+  pageDots.setGravity(Gravity.CENTER);
+  list.addFooterView(pageDots,null,false);
+  list.addHeaderView(hero,null,false);adapter=new Adapter();list.setAdapter(adapter);add(root,list,-1,0,1);
   LinearLayout dock=col();dock.setPadding(dp(20),dp(10),dp(20),dp(8));add(dock,button("Add Config",R.drawable.ic_server,true,this::addMenu),-1,56,0);gap(dock,8);LinearLayout contacts=row();String[] urls={"https://t.me/XenetVPN","https://t.me/XenetBot","https://t.me/XenetSup","https://github.com/AMIRspel/Xenet"},labels={"Channel","Bot","Support","GitHub"};int[] icons={R.drawable.ic_channel,R.drawable.ic_bot,R.drawable.ic_support,R.drawable.ic_github};for(int j=0;j<4;j++){final String targetUrl=urls[j];LinearLayout cell=row();cell.setGravity(Gravity.CENTER);cell.setContentDescription(labels[j]);add(cell,icon(icons[j],muted),16,16,0);add(cell,new View(this),4,1,0);TextView label=text(labels[j],12.5f,true,muted);label.setGravity(Gravity.CENTER);label.setMaxLines(1);add(cell,label,-2,-2,0);tap(cell,12,()->openUrl(targetUrl));add(contacts,cell,0,44,1);}add(dock,contacts,-1,44,0);add(root,dock,-1,-2,0);homeNotice=new InlineNotice(this,ink,card,line,face(false),true);screenFrame.addView(homeNotice,new FrameLayout.LayoutParams(-1,-2,Gravity.TOP|Gravity.CENTER_HORIZONTAL));rebuild(false);updateStatus();if(SubscriptionJob.running())subscriptionBanner(SubscriptionFeedback.running());
  }
  private void updateStatus(){if(status==null)return;String title="Ready to connect",hint=profiles.isEmpty()?"Add a config to get started.":"Select a server, then tap Connect.";switch(state){case "connected":title="You're connected";hint="Tap the button to disconnect.";break;case "waiting_network":title="Waiting for internet…";hint="Paused while offline — will reconnect automatically.";break;case "reconnecting":title="Reconnecting…";hint="Keeping the tunnel open while the network recovers.";break;case "starting":title=kind.equals(EngineService.VPN)?"Connecting…":kind.equals(EngineService.SMART)?"Comparing servers…":kind.equals(EngineService.DIAG)?"Checking VPN…":"Preparing test…";hint="Tap again to cancel.";break;case "testing":title=kind.equals(EngineService.SMART)?"Comparing servers…":kind.equals(EngineService.DIAG)?"Checking VPN…":"Testing your servers";hint=kind.equals(EngineService.DIAG)?"Verifying connection through your selected server":done+" of "+total+" checked · tap to stop";break;case "stopping":title="Stopping…";hint="Please wait a moment.";break;}
-  if(state.equals("idle")&&!lastError.isEmpty()){title="Something needs attention";hint=message(lastError);}status.setText(title);helper.setText(hint);activeLabel.setVisibility((state.equals("connected")||state.equals("reconnecting"))&&!activeName.isEmpty()?View.VISIBLE:View.GONE);activeLabel.setText((state.equals("reconnecting")?"Reconnecting to: ":"Connected to: ")+activeName);sectionBlock.setVisibility(profiles.isEmpty()?View.GONE:View.VISIBLE);power.stateChanged();power.setContentDescription(busy()?"Stop connection or test":"Connect VPN");}
+  if(state.equals("idle")&&!lastError.isEmpty()){title="Something needs attention";hint=message(lastError);}status.setText(title);helper.setText(hint);activeLabel.setVisibility((state.equals("connected")||state.equals("reconnecting"))&&!activeName.isEmpty()?View.VISIBLE:View.GONE);activeLabel.setText((state.equals("reconnecting")?"Reconnecting to: ":"Connected to: ")+activeName);power.stateChanged();power.setContentDescription(busy()?"Stop connection or test":"Connect VPN");}
  private interface Edit {void apply(JSONObject d)throws Exception;}
  private void load(){io.execute(()->{try{JSONObject d=new Store(this).transaction(null);apply(d);}catch(Exception e){showError(e);}});}
  private void apply(JSONObject d)throws Exception{List<Profile> p=Store.profiles(d);Map<String,JSONObject> persisted=Store.resultsMap(d);int autoHours=8;try{autoHours=new ConnectionOptions(d.optJSONObject("options")).subAutoUpdateHours;}catch(Exception ignored){}SubAutoUpdater.syncSchedule(this,autoHours);main.post(()->{if(isDestroyed())return;data=d;profiles=p;results.clear();results.putAll(persisted);working=SubscriptionJob.running();updating=working?SubscriptionJob.current().id:"";rebuild(true);updateStatus();});}
@@ -57,7 +61,128 @@ public final class MainActivity extends Activity {
  private void edit(Edit task,FeedbackPolicy.Event event){if(!canEdit())return;working=true;io.execute(()->{try{JSONObject d=new Store(this).transaction(task::apply);apply(d);main.post(()->{if(!isDestroyed())notice(FeedbackPolicy.message(event));});}catch(Exception e){showError(e);}});}
  private void showError(Exception e){String code=Net.error(e);main.post(()->{if(isDestroyed())return;working=false;updating="";rebuild(true);sheet("Couldn't complete this action",(b,d)->{add(b,text(message(code),16,false,muted),-1,-2,0);gap(b,12);add(b,text("Error code: "+code,14,false,muted),-1,-2,0);gap(b,20);add(b,button("Close",0,true,d::dismiss),-1,-2,0);});});}
  private static final class Row {final Profile p;final JSONObject group;final String id,title;final int count;Row(String id,String title,Profile p,JSONObject g,int count){this.id=id;this.title=title;this.p=p;group=g;this.count=count;}String key(){return p!=null?"p:"+p.id:"g:"+id;}}
- private void rebuild(boolean preserve){if(adapter==null)return;if(preserve&&scrollState!=AbsListView.OnScrollListener.SCROLL_STATE_IDLE){pendingRebuild=true;return;}String anchor="";int y=0,index=list.getFirstVisiblePosition();if(preserve&&list.getChildCount()>0){View v=list.getChildAt(0);y=v.getTop();int r=index-1;if(r>=0&&r<rows.size())anchor=rows.get(r).key();}rows.clear();try{List<Profile> manual=new ArrayList<>();for(Profile p:profiles)if(p.group.isEmpty())manual.add(p);if(!manual.isEmpty())append("manual","My configs",manual,null);if(data!=null){JSONArray groups=data.getJSONArray("groups");for(int i=0;i<groups.length();i++){JSONObject g=groups.getJSONObject(i);List<Profile> children=new ArrayList<>();for(Profile p:profiles)if(p.group.equals(g.getString("id")))children.add(p);append(g.getString("id"),g.getString("name"),children,g);}}if(rows.isEmpty())rows.add(new Row("empty","Your first connection",null,null,0));}catch(Exception ignored){}adapter.notifyDataSetChanged();if(preserve){int position=index;if(!anchor.isEmpty())for(int i=0;i<rows.size();i++)if(rows.get(i).key().equals(anchor)){position=i+1;break;}list.setSelectionFromTop(Math.min(position,rows.size()),y);}}
+ private String pageId;
+ private int pageIndex,pageCount;
+ private TextView pageNumber;
+ private LinearLayout pageDots;
+ private View previousPage,nextPage;
+
+ private LinearLayout serverHeading(){
+  LinearLayout heading=row();
+  add(heading,text("Your servers",16,true,ink),0,-2,1);
+  previousPage=action(R.drawable.ic_left,"Previous subscription",()->movePage(-1));
+  nextPage=action(R.drawable.ic_right,"Next subscription",()->movePage(1));
+  pageNumber=text("",14,true,muted);
+  pageNumber.setGravity(Gravity.CENTER);
+  pageNumber.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
+  add(heading,previousPage,44,44,0);
+  add(heading,pageNumber,-2,-2,0);
+  add(heading,nextPage,44,44,0);
+  return heading;
+ }
+ private void updatePager(){
+  int visibility=pageCount>1?View.VISIBLE:View.GONE;
+  previousPage.setVisibility(visibility);
+  nextPage.setVisibility(visibility);
+  pageNumber.setVisibility(visibility);
+  pageNumber.setText("  "+(pageIndex+1)+" / "+pageCount+"  ");
+  previousPage.setEnabled(pageIndex>0);
+  nextPage.setEnabled(pageIndex+1<pageCount);
+  previousPage.setAlpha(previousPage.isEnabled()?1f:.35f);
+  nextPage.setAlpha(nextPage.isEnabled()?1f:.35f);
+  pageDots.setVisibility(visibility);
+  pageDots.setPadding(0,dp(14),0,dp(8));
+  int count=Math.min(7,pageCount);
+  int active=pageIndex-Math.max(0,Math.min(pageIndex-3,pageCount-count));
+  if(pageDots.getChildCount()==count&&pageDots.getTag()!=null&&pageDots.getTag().equals(active))return;
+  pageDots.setTag(active);
+  pageDots.removeAllViews();
+  for(int i=0;i<count;i++){
+   View dot=new View(this);
+   dot.setBackground(shape(i==active?(dark?0xff73efb0:0xff13774a):line,4));
+   if(i>0)add(pageDots,new View(this),8,1,0);
+   add(pageDots,dot,i==active?20:7,7,0);
+  }
+ }
+ private void movePage(int delta){
+  int target=pageIndex+delta;
+  if(target<0||target>=pageCount)return;
+  boolean heroVisible=list.getFirstVisiblePosition()==0&&list.getChildCount()>0;
+  int top=heroVisible?list.getChildAt(0).getTop():0;
+  pageIndex=target;
+  pageId="";
+  rebuild(false);
+  list.setSelectionFromTop(heroVisible?0:1,top);
+ }
+ private final class ServerList extends ListView {
+  private float startX,startY;
+  private boolean tracking,swiped;
+  ServerList(){super(MainActivity.this);}
+  @Override public boolean dispatchTouchEvent(MotionEvent event){
+   float x=event.getX(),y=event.getY();
+   if(swiped&&event.getActionMasked()!=MotionEvent.ACTION_DOWN)return true;
+   switch(event.getActionMasked()){
+    case MotionEvent.ACTION_DOWN:
+     swiped=false;
+     startX=x;
+     startY=y;
+     tracking=pageCount>1&&pointToPosition((int)x,(int)y)>0;
+     break;
+    case MotionEvent.ACTION_POINTER_DOWN:
+    case MotionEvent.ACTION_CANCEL:
+     tracking=false;
+     break;
+    case MotionEvent.ACTION_MOVE:
+     if(Math.abs(y-startY)>dp(24))tracking=false;
+     if(tracking&&Math.abs(x-startX)>dp(56)){
+      tracking=false;
+      swiped=true;
+      MotionEvent cancel=MotionEvent.obtain(event);
+      cancel.setAction(MotionEvent.ACTION_CANCEL);
+      super.dispatchTouchEvent(cancel);
+      cancel.recycle();
+      movePage(x<startX?1:-1);
+      return true;
+     }
+   }
+   return super.dispatchTouchEvent(event);
+  }
+ }
+ private void rebuild(boolean preserve){if(adapter==null)return;if(preserve&&scrollState!=AbsListView.OnScrollListener.SCROLL_STATE_IDLE){pendingRebuild=true;return;}String anchor="";int y=0,index=list.getFirstVisiblePosition();if(preserve&&list.getChildCount()>0){View v=list.getChildAt(0);y=v.getTop();int r=index-1;if(r>=0&&r<rows.size())anchor=rows.get(r).key();}
+  rows.clear();
+  List<Profile> manual=new ArrayList<>();
+  Map<String,List<Profile>> byGroup=new HashMap<>();
+  String selected=data==null?"":data.optString("selected");
+  String selectedPage="";
+  for(Profile p:profiles){
+   if(p.group.isEmpty())manual.add(p);
+   else byGroup.computeIfAbsent(p.group,key->new ArrayList<>()).add(p);
+   if(p.id.equals(selected))selectedPage=p.group.isEmpty()?"manual":p.group;
+  }
+  List<Row> pages=new ArrayList<>();
+  if(!manual.isEmpty())pages.add(new Row("manual","My configs",null,null,manual.size()));
+  JSONArray groups=data==null?null:data.optJSONArray("groups");
+  if(groups!=null)for(int i=0;i<groups.length();i++){
+   JSONObject g=groups.optJSONObject(i);
+   if(g!=null)pages.add(new Row(g.optString("id"),g.optString("name"),null,g,0));
+  }
+  pageCount=pages.size();
+  sectionBlock.setVisibility(pageCount==0?View.GONE:View.VISIBLE);
+  if(pages.isEmpty()){
+   if(data!=null)pageId=null;
+   pageIndex=0;
+   rows.add(new Row("empty","Your first connection",null,null,0));
+  }else{
+   String target=pageId==null?selectedPage:pageId;
+   pageIndex=Math.min(pageIndex,pageCount-1);
+   for(int i=0;i<pageCount;i++)if(pages.get(i).id.equals(target)){pageIndex=i;break;}
+   Row page=pages.get(pageIndex);
+   if(pageId!=null&&!pageId.isEmpty()&&!pageId.equals(page.id))index=y=0;
+   pageId=page.id;
+   append(page.id,page.title,page.group==null?manual:byGroup.getOrDefault(page.id,Collections.emptyList()),page.group);
+  }
+  updatePager();
+  adapter.notifyDataSetChanged();if(preserve){int position=index;if(!anchor.isEmpty())for(int i=0;i<rows.size();i++)if(rows.get(i).key().equals(anchor)){position=i+1;break;}list.setSelectionFromTop(Math.min(position,rows.size()),y);}}
  private void append(String id,String title,List<Profile> found,JSONObject group){rows.add(new Row(id,title,null,group,found.size()));if(!collapsed.contains(id))for(Profile p:SpeedRanker.sort(found,results))rows.add(new Row(id,p.name,p,group,0));}
  /** One continuous panel per subscription, reused per view holder with zero scroll allocations. */
  private final class GroupPanel extends Drawable {
@@ -77,8 +202,8 @@ public final class MainActivity extends Activity {
     h.delete=action(R.drawable.ic_trash,"Delete server",()->{});
     h.plainBg=new RippleDrawable(ColorStateList.valueOf(dark?0x22ffffff:0x11000000),shape(Color.TRANSPARENT,12),shape(Color.WHITE,12));
     if(!header){
-     h.selectedMarkBg=shape(ink,12);
-     h.selectedBg=new RippleDrawable(ColorStateList.valueOf(dark?0x22ffffff:0x11000000),outlined(dark?0xff2b323c:0xffedf1f7,dark?0xff8695aa:0xff9cacc0,12),shape(Color.WHITE,12));
+     h.selectedMarkBg=shape(dark?0xff73efb0:0xff13774a,12);
+     h.selectedBg=new RippleDrawable(ColorStateList.valueOf(dark?0x22ffffff:0x11000000),outlined(dark?0xff183528:0xffe8f6ee,dark?0xff73efb0:0xff13774a,12),shape(Color.WHITE,12));
      h.edit=action(R.drawable.ic_edit,"Edit SSH server",()->{});
      add(h.body,new View(MainActivity.this),6,1,0);add(h.body,h.edit,44,44,0);
      add(h.body,new View(MainActivity.this),6,1,0);add(h.body,h.delete,44,44,0);

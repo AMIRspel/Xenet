@@ -74,8 +74,16 @@
       </section>
 
       <section class="servers-section">
-        <div class="section-heading" id="servers-heading" hidden>Your servers</div>
+        <div class="section-heading" id="servers-heading" hidden>
+          <span>Your servers</span>
+          <div id="server-pager" hidden>
+            <button id="prev-page" aria-label="Previous subscription"></button>
+            <span id="page-number" aria-live="polite"></span>
+            <button id="next-page" aria-label="Next subscription"></button>
+          </div>
+        </div>
         <div id="groups-container" class="groups"></div>
+        <div id="page-dots" aria-hidden="true" hidden></div>
       </section>
     </main>
 
@@ -380,7 +388,7 @@
       </span>
       <div class="set-card-text">
         <strong>Check for Updates</strong>
-        <span id="sub-update-status">Current version: v1.7.5</span>
+        <span id="sub-update-status">Current version: v1.7.6</span>
       </div>
       <span class="badge" id="badge-update">CHECK</span>
     </button>
@@ -504,7 +512,7 @@
       </div>
     </div>
 
-    <p class="version-foot">Xenet Desktop v1.7.5 · Shortcuts: Ctrl+Shift+X (Connect) · Ctrl+V (Smart Paste) · Ctrl+T (Speed Test)</p>
+    <p class="version-foot">Xenet Desktop v1.7.6 · Shortcuts: Ctrl+Shift+X (Connect) · Ctrl+V (Smart Paste) · Ctrl+T (Speed Test)</p>
   </dialog>
 
   <!-- Cloudflare Speed Test Dialog -->
