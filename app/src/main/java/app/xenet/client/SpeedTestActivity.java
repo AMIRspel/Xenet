@@ -38,12 +38,12 @@ public final class SpeedTestActivity extends Activity {
  @Override protected void onCreate(Bundle saved){
   super.onCreate(saved);
   dark=getSharedPreferences("xenet-ui",0).getBoolean("dark",false);
-  ink=Color.parseColor(dark?"#F5F6F8":"#171A20");paper=Color.parseColor(dark?"#101214":"#F7F8FA");
-  card=Color.parseColor(dark?"#1B1E22":"#FFFFFF");muted=Color.parseColor(dark?"#B2B8C2":"#626B78");
-  line=Color.parseColor(dark?"#343B44":"#DFE4EB");accentBg=dark?0xff222831:0xffedf1f7;
-  okColor=dark?0xff73efb0:0xff13774a;okBg=dark?0xff162920:0xffe8f6ee;
-  warnColor=dark?0xfff6c177:0xff9a5b00;warnBg=dark?0xff2b2316:0xfffff4e2;
-  errColor=dark?0xfff28b82:0xffb3261e;errBg=dark?0xff2c1a1a:0xfffdecec;
+  ink=Color.parseColor(dark?"#ffffff":"#0e0e0e");paper=Color.parseColor(dark?"#000000":"#f6f6f6");
+  card=Color.parseColor(dark?"#1d1d1d":"#FFFFFF");muted=Color.parseColor(dark?"#bebebe":"#595959");
+  line=Color.parseColor(dark?"#4e4e4e":"#c9c9c9");accentBg=dark?0xff292929:0xfff2f2f2;
+  okColor=dark?0xffffffff:0xff121212;okBg=dark?0xff2a2a2a:0xffe7e7e7;
+  warnColor=dark?0xffbababa:0xff525252;warnBg=dark?0xff212121:0xfff2f2f2;
+  errColor=dark?0xffaaaaaa:0xff525252;errBg=dark?0xff202020:0xfff2f2f2;
   regular=Typeface.createFromAsset(getAssets(),"fonts/Manrope-400.ttf");
   bold=Typeface.createFromAsset(getAssets(),"fonts/Manrope-650.ttf");
   heavy=Typeface.createFromAsset(getAssets(),"fonts/Manrope-800.ttf");

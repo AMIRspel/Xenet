@@ -64,28 +64,25 @@ public final class SubMeta {
   return expire>0&&expire*1000L<nowMs;
  }
 
- public String formatSummary(long nowMs){
-  if(!hasAny())return "";
-  StringBuilder sb=new StringBuilder();
+ public String formatUsage(){
   long used=upload+download;
-  if(total>0){
-   sb.append(formatBytes(used)).append(" / ").append(formatBytes(total));
-  }else if(used>0){
-   sb.append(formatBytes(used)).append(" used");
-  }
-  if(expire>0){
-   long diffMs=expire*1000L-nowMs;
-   if(sb.length()>0)sb.append(" · ");
-   if(diffMs<=0){
-    sb.append("Expired");
-   }else{
-    long days=diffMs/86_400_000L;
-    long hours=(diffMs%86_400_000L)/3_600_000L;
-    if(days>=1)sb.append(days).append("d left");
-    else sb.append(Math.max(1,hours)).append("h left");
-   }
-  }
-  return sb.toString();
+  if(total>0)return formatBytes(used)+" / "+formatBytes(total);
+  return used>0?formatBytes(used)+" used":"";
+ }
+
+ public String formatExpiry(long nowMs){
+  if(expire<=0)return "";
+  long remaining=expire*1000L-nowMs;
+  if(remaining<=0)return "Expired";
+  long days=remaining/86_400_000L;
+  if(days>=1)return days+"d left";
+  return Math.max(1,remaining/3_600_000L)+"h left";
+ }
+
+ public String formatSummary(long nowMs){
+  String usage=formatUsage(),expiry=formatExpiry(nowMs);
+  if(usage.isEmpty())return expiry;
+  return expiry.isEmpty()?usage:usage+" · "+expiry;
  }
 
  public static String formatBytes(long b){

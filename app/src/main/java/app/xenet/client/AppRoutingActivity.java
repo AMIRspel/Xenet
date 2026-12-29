@@ -21,9 +21,9 @@ public final class AppRoutingActivity extends Activity {
  @Override public void onCreate(Bundle state){
   super.onCreate(state);
   dark=getSharedPreferences("xenet-ui",0).getBoolean("dark",false);
-  ink=Color.parseColor(dark?"#f5f6f8":"#171a20");paper=Color.parseColor(dark?"#101214":"#f7f8fa");
-  card=Color.parseColor(dark?"#1b1e22":"#ffffff");muted=Color.parseColor(dark?"#b2b8c2":"#626b78");
-  line=Color.parseColor(dark?"#343b44":"#dfe4eb");accentBg=dark?0xff242b34:0xffedf1f7;
+  ink=Color.parseColor(dark?"#ffffff":"#0e0e0e");paper=Color.parseColor(dark?"#000000":"#f6f6f6");
+  card=Color.parseColor(dark?"#1d1d1d":"#ffffff");muted=Color.parseColor(dark?"#bebebe":"#595959");
+  line=Color.parseColor(dark?"#4e4e4e":"#c9c9c9");accentBg=dark?0xff2c2c2c:0xfff2f2f2;
   regular=Typeface.createFromAsset(getAssets(),"fonts/Manrope-400.ttf");bold=Typeface.createFromAsset(getAssets(),"fonts/Manrope-650.ttf");
   LinearLayout root=column();root.setBackgroundColor(paper);root.setPadding(dp(20),0,dp(20),dp(12));setContentView(root);
   if(Build.VERSION.SDK_INT>=30)getWindow().setDecorFitsSystemWindows(false);else getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_LAYOUT_STABLE|View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN);

@@ -40,9 +40,9 @@
           <svg class="power-ring" viewBox="0 0 256 256" aria-hidden="true">
             <defs>
               <radialGradient id="haloGrad" cx="50%" cy="50%" r="50%">
-                <stop offset="0%" stop-color="#40df94" stop-opacity="0" />
-                <stop offset="76%" stop-color="#40df94" stop-opacity="0.16" />
-                <stop offset="100%" stop-color="#40df94" stop-opacity="0" />
+                <stop offset="0%" stop-color="#ffffff" stop-opacity="0" />
+                <stop offset="76%" stop-color="#ffffff" stop-opacity="0.16" />
+                <stop offset="100%" stop-color="#ffffff" stop-opacity="0" />
               </radialGradient>
             </defs>
             <circle class="ring-halo" cx="128" cy="128" r="112" fill="url(#haloGrad)"></circle>
@@ -121,6 +121,12 @@
   </div>
 
   <!-- Startup TUN Mode Permission Dialog -->
+  <dialog id="dlg-actions" closedby="any" aria-labelledby="actions-title">
+    <h1 id="actions-title"></h1>
+    <div id="action-list"></div>
+    <form method="dialog"><button class="menu-item">Close</button></form>
+  </dialog>
+
   <dialog id="dlg-tun" closedby="any" aria-labelledby="dlg-tun-title">
     <div class="dlg-head">
       <h1 id="dlg-tun-title">Enable TUN Mode?</h1>
@@ -388,7 +394,7 @@
       </span>
       <div class="set-card-text">
         <strong>Check for Updates</strong>
-        <span id="sub-update-status">Current version: v1.7.6</span>
+        <span id="sub-update-status">Current version: v1.7.7</span>
       </div>
       <span class="badge" id="badge-update">CHECK</span>
     </button>
@@ -512,7 +518,7 @@
       </div>
     </div>
 
-    <p class="version-foot">Xenet Desktop v1.7.6 · Shortcuts: Ctrl+Shift+X (Connect) · Ctrl+V (Smart Paste) · Ctrl+T (Speed Test)</p>
+    <p class="version-foot">Xenet Desktop v1.7.7 · Shortcuts: Ctrl+Shift+X (Connect) · Ctrl+V (Smart Paste) · Ctrl+T (Speed Test)</p>
   </dialog>
 
   <!-- Cloudflare Speed Test Dialog -->

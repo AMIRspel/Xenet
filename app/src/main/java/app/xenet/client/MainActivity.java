@@ -28,14 +28,14 @@ public final class MainActivity extends Activity {
  private void openUrl(String url){try{startActivity(new Intent(Intent.ACTION_VIEW,Uri.parse(url)));}catch(Exception e){notice("No app can open this link.");}}
  private void openContact(String id){openUrl("https://t.me/"+id);}
  private void toggleTheme(){int position=list.getFirstVisiblePosition(),offset=list.getChildCount()>0?list.getChildAt(0).getTop():0;dark=!dark;getSharedPreferences("xenet-ui",0).edit().putBoolean("dark",dark).apply();layout();list.setSelectionFromTop(Math.min(position,rows.size()),offset);}
- private void layout(){if(power!=null)power.dispose();ink=Color.parseColor(dark?"#F5F6F8":"#171A20");paper=Color.parseColor(dark?"#101214":"#F7F8FA");card=Color.parseColor(dark?"#1B1E22":"#FFFFFF");muted=Color.parseColor(dark?"#B2B8C2":"#626B78");line=Color.parseColor(dark?"#343B44":"#DFE4EB");FrameLayout screenFrame=new FrameLayout(this);screenFrame.setLayoutDirection(View.LAYOUT_DIRECTION_LTR);screenFrame.setBackgroundColor(paper);root=col();root.setLayoutDirection(View.LAYOUT_DIRECTION_LTR);root.setBackgroundColor(paper);screenFrame.addView(root,new FrameLayout.LayoutParams(-1,-1));setContentView(screenFrame);
+ private void layout(){if(power!=null)power.dispose();ink=Color.parseColor(dark?"#ffffff":"#0e0e0e");paper=Color.parseColor(dark?"#000000":"#f6f6f6");card=Color.parseColor(dark?"#1d1d1d":"#FFFFFF");muted=Color.parseColor(dark?"#bebebe":"#595959");line=Color.parseColor(dark?"#4e4e4e":"#c9c9c9");FrameLayout screenFrame=new FrameLayout(this);screenFrame.setLayoutDirection(View.LAYOUT_DIRECTION_LTR);screenFrame.setBackgroundColor(paper);root=col();root.setLayoutDirection(View.LAYOUT_DIRECTION_LTR);root.setBackgroundColor(paper);screenFrame.addView(root,new FrameLayout.LayoutParams(-1,-1));setContentView(screenFrame);
   if(Build.VERSION.SDK_INT>=30)getWindow().setDecorFitsSystemWindows(false);else getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_LAYOUT_STABLE|View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN);
   screenFrame.setOnApplyWindowInsetsListener((v,i)->{v.setPadding(i.getSystemWindowInsetLeft(),i.getSystemWindowInsetTop(),i.getSystemWindowInsetRight(),i.getSystemWindowInsetBottom());return i;});screenFrame.requestApplyInsets();getWindow().setStatusBarColor(Build.VERSION.SDK_INT<23?Color.BLACK:paper);getWindow().setNavigationBarColor(Build.VERSION.SDK_INT<26?Color.BLACK:paper);if(Build.VERSION.SDK_INT>=23)getWindow().getDecorView().setSystemUiVisibility((getWindow().getDecorView().getSystemUiVisibility()&~View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR)|(dark?0:View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR));
   if(Build.VERSION.SDK_INT>=26){int flags=getWindow().getDecorView().getSystemUiVisibility();getWindow().getDecorView().setSystemUiVisibility(dark?flags&~View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR:flags|View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR);}
   LinearLayout header=row();header.setPadding(dp(20),0,dp(20),0);TextView wordmark=text("Xenet",30,true,ink);Typeface wm=fonts.get("fonts/Manrope-800.ttf");if(wm==null){wm=Typeface.createFromAsset(getAssets(),"fonts/Manrope-800.ttf");fonts.put("fonts/Manrope-800.ttf",wm);}wordmark.setTypeface(wm);wordmark.setLetterSpacing(-.045f);add(header,wordmark,0,-2,1);
-  updateBadge=text("↑ Update",12,true,dark?0xff73efb0:0xff13774a);
+  updateBadge=text("↑ Update",12,true,dark?0xffffffff:0xff121212);
   updateBadge.setGravity(Gravity.CENTER);
-  updateBadge.setBackground(shape(dark?0xff162920:0xffe8f6ee,16));
+  updateBadge.setBackground(shape(dark?0xff2a2a2a:0xffe7e7e7,16));
   updateBadge.setPadding(dp(10),0,dp(10),0);
   tap(updateBadge,16,this::updateGuide);
   FrameLayout badgeBox=new FrameLayout(this);
@@ -99,7 +99,7 @@ public final class MainActivity extends Activity {
   pageDots.removeAllViews();
   for(int i=0;i<count;i++){
    View dot=new View(this);
-   dot.setBackground(shape(i==active?(dark?0xff73efb0:0xff13774a):line,4));
+   dot.setBackground(shape(i==active?(dark?0xffffffff:0xff121212):line,4));
    if(i>0)add(pageDots,new View(this),8,1,0);
    add(pageDots,dot,i==active?20:7,7,0);
   }
@@ -184,88 +184,189 @@ public final class MainActivity extends Activity {
   updatePager();
   adapter.notifyDataSetChanged();if(preserve){int position=index;if(!anchor.isEmpty())for(int i=0;i<rows.size();i++)if(rows.get(i).key().equals(anchor)){position=i+1;break;}list.setSelectionFromTop(Math.min(position,rows.size()),y);}}
  private void append(String id,String title,List<Profile> found,JSONObject group){rows.add(new Row(id,title,null,group,found.size()));if(!collapsed.contains(id))for(Profile p:SpeedRanker.sort(found,results))rows.add(new Row(id,p.name,p,group,0));}
- /** One continuous panel per subscription, reused per view holder with zero scroll allocations. */
- private final class GroupPanel extends Drawable {
-  private boolean first,last;private final Paint paint=new Paint(Paint.ANTI_ALIAS_FLAG);private final RectF box=new RectF();private final Path path=new Path();private final float[] radii=new float[8];
-  GroupPanel(boolean first,boolean last){this.first=first;this.last=last;}
-  void setEdges(boolean f,boolean l){if(first!=f||last!=l){first=f;last=l;invalidateSelf();}}
-  @Override public void draw(Canvas c){box.set(getBounds());box.inset(dp(1),0);float r=dp(20),t=first?r:0,b=last?r:0;radii[0]=radii[1]=radii[2]=radii[3]=t;radii[4]=radii[5]=radii[6]=radii[7]=b;path.reset();path.addRoundRect(box,radii,Path.Direction.CW);paint.setStyle(Paint.Style.FILL);paint.setColor(card);c.drawPath(path,paint);paint.setStyle(Paint.Style.STROKE);paint.setColor(line);paint.setStrokeWidth(dp(1));int save=c.save();c.clipRect(0,first?0:dp(1),getBounds().right,last?getBounds().bottom:getBounds().bottom-dp(1));c.drawPath(path,paint);c.restoreToCount(save);}
-  @Override public void setAlpha(int value){} @Override public void setColorFilter(ColorFilter filter){} @Override public int getOpacity(){return PixelFormat.TRANSLUCENT;}
+ private final class SubscriptionCard extends Drawable {
+  private final Paint paint=new Paint(Paint.ANTI_ALIAS_FLAG);
+  private final Path waves=new Path();
+  private final RectF box=new RectF();
+  private final Path clip=new Path();
+  private Shader gradient;
+  @Override protected void onBoundsChange(Rect bounds){
+   box.set(bounds);
+   box.inset(dp(1),dp(1));
+   float w=box.width(),h=box.height();
+   gradient=new LinearGradient(0,0,w,h,dark?0xff303030:0xffeeeeee,dark?0xff141414:0xffd5d5d5,Shader.TileMode.CLAMP);
+   clip.reset();
+   clip.addRoundRect(box,dp(20),dp(20),Path.Direction.CW);
+   waves.reset();
+   for(int i=0;i<11;i++){
+    float x=w*(.54f+i*.042f);
+    waves.moveTo(x,h+dp(4));
+    waves.cubicTo(x+w*.07f,h*.26f,x+w*.25f,h*.7f,x+w*.31f,-dp(4));
+   }
+  }
+  @Override public void draw(Canvas c){
+   paint.setStyle(Paint.Style.FILL);
+   paint.setShader(gradient);
+   c.drawPath(clip,paint);
+   paint.setShader(null);
+   paint.setStyle(Paint.Style.STROKE);
+   paint.setStrokeWidth(dp(1));
+   paint.setColor(dark?0x38ffffff:0x26000000);
+   int saved=c.save();
+   c.clipPath(clip);
+   c.drawPath(waves,paint);
+   c.restoreToCount(saved);
+   paint.setColor(dark?0xff686868:0xffaaaaaa);
+   c.drawPath(clip,paint);
+  }
+  @Override public void setAlpha(int alpha){paint.setAlpha(alpha);invalidateSelf();}
+  @Override public void setColorFilter(ColorFilter filter){paint.setColorFilter(filter);invalidateSelf();}
+  @Override public int getOpacity(){return PixelFormat.TRANSLUCENT;}
+ }
+ private FrameLayout cardAction(int res,String label,Runnable run){
+  FrameLayout v=new FrameLayout(this);
+  v.setContentDescription(label);
+  v.addView(icon(res,ink),new FrameLayout.LayoutParams(dp(21),dp(21),Gravity.CENTER));
+  tap(v,12,run);
+  return v;
+ }
+ private void groupActions(Row cur){
+  sheet(cur.title,(b,d)->{
+   add(b,button("Smart Connect",R.drawable.ic_bolt,true,()->{d.dismiss();smartConnect(cur.id);}),-1,-2,0);
+   gap(b,10);
+   add(b,button("Test servers",R.drawable.ic_speed,false,()->{d.dismiss();tests(cur.id);}),-1,-2,0);
+   gap(b,10);
+   add(b,button("Delete group",R.drawable.ic_trash,false,()->{d.dismiss();deleteGroup(cur);}),-1,-2,0);
+  });
  }
  private final class Adapter extends BaseAdapter {
-  public int getCount(){return rows.size();}public Object getItem(int n){return rows.get(n);}public long getItemId(int n){return n;}public int getViewTypeCount(){return 2;}public int getItemViewType(int n){return rows.get(n).p==null?0:1;}
-  public View getView(int pos,View recycled,ViewGroup parent){Row r=rows.get(pos);boolean header=r.p==null,empty=r.id.equals("empty"),last=pos==rows.size()-1||rows.get(pos+1).p==null;Holder h;
+  public int getCount(){return rows.size();}
+  public Object getItem(int n){return rows.get(n);}
+  public long getItemId(int n){return n;}
+  public int getViewTypeCount(){return 2;}
+  public int getItemViewType(int n){return rows.get(n).p==null?0:1;}
+  public View getView(int pos,View recycled,ViewGroup parent){
+   Row r=rows.get(pos);
+   boolean header=r.p==null,empty=r.id.equals("empty");
+   Holder h;
    if(recycled==null){
-    h=new Holder();h.outer=col();h.panel=col();h.panel.setPadding(dp(12),0,dp(12),0);h.panelBg=new GroupPanel(header,last);h.panel.setBackground(h.panelBg);add(h.outer,h.panel,-1,-2,0);
-    h.body=row();h.body.setPadding(dp(12),dp(16),dp(12),dp(16));h.mark=icon(R.drawable.ic_right,muted);add(h.body,h.mark,24,24,0);add(h.body,new View(MainActivity.this),10,1,0);
-    LinearLayout texts=col();h.title=text("",16,true,ink);h.title.setMaxLines(3);h.title.setEllipsize(TextUtils.TruncateAt.END);h.sub=text("",14,false,muted);h.sub.setMaxLines(4);add(texts,h.title,-1,-2,0);gap(texts,5);add(texts,h.sub,-1,-2,0);add(h.body,texts,0,-2,1);
-    h.delete=action(R.drawable.ic_trash,"Delete server",()->{});
-    h.plainBg=new RippleDrawable(ColorStateList.valueOf(dark?0x22ffffff:0x11000000),shape(Color.TRANSPARENT,12),shape(Color.WHITE,12));
-    if(!header){
-     h.selectedMarkBg=shape(dark?0xff73efb0:0xff13774a,12);
-     h.selectedBg=new RippleDrawable(ColorStateList.valueOf(dark?0x22ffffff:0x11000000),outlined(dark?0xff183528:0xffe8f6ee,dark?0xff73efb0:0xff13774a,12),shape(Color.WHITE,12));
-     h.edit=action(R.drawable.ic_edit,"Edit SSH server",()->{});
-     add(h.body,new View(MainActivity.this),6,1,0);add(h.body,h.edit,44,44,0);
-     add(h.body,new View(MainActivity.this),6,1,0);add(h.body,h.delete,44,44,0);
-     h.body.setOnClickListener(v->{Row cur=h.boundRow;if(cur!=null&&cur.p!=null&&(data==null||!data.optString("selected").equals(cur.p.id)))edit(d->d.put("selected",cur.p.id),FeedbackPolicy.Event.SELECTED);});
-     h.body.setOnLongClickListener(v->{Row cur=h.boundRow;if(cur!=null&&cur.p!=null)details(cur.p);return true;});
-     h.edit.setOnClickListener(v->{Row cur=h.boundRow;if(cur!=null&&cur.p!=null)sshDialog(cur.p);});
-     h.delete.setOnClickListener(v->{Row cur=h.boundRow;if(cur!=null&&cur.p!=null)confirm("Delete server?","Remove “"+cur.p.name+"”? This cannot be undone.","Delete",()->edit(d->Catalog.deleteProfile(d,cur.p.id),FeedbackPolicy.Event.DELETED));});
-    }else{
-     h.body.setBackground(h.plainBg);
-     h.body.setOnClickListener(v->{Row cur=h.boundRow;if(cur==null)return;if(cur.id.equals("empty"))addMenu();else{if(!collapsed.add(cur.id))collapsed.remove(cur.id);getPreferences(0).edit().putStringSet("collapsed",new HashSet<>(collapsed)).apply();rebuild(true);}});
-     h.quotaBox=col();h.quotaBox.setPadding(dp(12),0,dp(12),dp(10));
-     h.quotaLabel=text("",12.5f,true,muted);add(h.quotaBox,h.quotaLabel,-1,-2,0);gap(h.quotaBox,6);
-     LinearLayout track=row();track.setBackground(shape(line,99));
-     h.quotaFill=new View(MainActivity.this);h.quotaFillBg=shape(dark?0xff73efb0:0xff13774a,99);h.quotaFill.setBackground(h.quotaFillBg);
-     h.quotaRest=new View(MainActivity.this);
-     track.addView(h.quotaFill,new LinearLayout.LayoutParams(0,dp(5),0f));
-     track.addView(h.quotaRest,new LinearLayout.LayoutParams(0,dp(5),1f));
-     add(h.quotaBox,track,-1,5,0);
-     h.quotaTrack=track;
-     h.tools=row();h.tools.setPadding(dp(12),0,dp(12),dp(14));h.bolt=action(R.drawable.ic_bolt,"Smart Connect",()->{});h.refresh=action(R.drawable.ic_refresh,"Update subscription",()->{});h.test=action(R.drawable.ic_speed,"Test this group",()->{});h.caption=text("",14,false,muted);add(h.tools,h.caption,0,-2,1);add(h.tools,h.bolt,44,44,0);add(h.tools,new View(MainActivity.this),6,1,0);add(h.tools,h.refresh,44,44,0);add(h.tools,new View(MainActivity.this),6,1,0);add(h.tools,h.test,44,44,0);add(h.tools,new View(MainActivity.this),6,1,0);add(h.tools,h.delete,44,44,0);add(h.panel,h.tools,-1,-2,0);
-     final View groupBody=h.body;h.caption.setOnClickListener(v->groupBody.performClick());
-     h.bolt.setOnClickListener(v->{Row cur=h.boundRow;if(cur!=null)smartConnect(cur.id);});
-     h.refresh.setOnClickListener(v->{Row cur=h.boundRow;if(cur!=null)refresh(cur.group);});
-     h.test.setOnClickListener(v->{Row cur=h.boundRow;if(cur!=null)tests(cur.id);});
-     h.delete.setOnClickListener(v->{Row cur=h.boundRow;if(cur!=null)deleteGroup(cur);});
+    h=new Holder();
+    h.outer=col();
+    h.outer.setPadding(0,dp(header?0:6),0,dp(header?12:0));
+    LinearLayout panel=col();
+    add(h.outer,panel,-1,-2,0);
+    h.body=row();
+    h.body.setPadding(dp(18),dp(header?14:9),dp(6),dp(header?14:9));
+    if(header){
+     panel.setBackground(new SubscriptionCard());
+     h.body.setBackground(new RippleDrawable(ColorStateList.valueOf(0x18888888),null,shape(Color.WHITE,20)));
+     h.mark=icon(R.drawable.ic_link,ink);
+     add(h.body,h.mark,23,23,0);
+     add(h.body,new View(MainActivity.this),10,1,0);
     }
-    add(h.panel,h.body,-1,-2,0);
-    if(header&&h.tools.getParent()==h.panel){h.panel.removeView(h.tools);add(h.panel,h.quotaBox,-1,-2,0);add(h.panel,h.tools,-1,-2,0);}
-    h.divider=new View(MainActivity.this);h.divider.setBackgroundColor(line);add(h.panel,h.divider,-1,1,0);h.outer.setTag(h);recycled=h.outer;
+    LinearLayout labels=col();
+    h.title=text("",header?18:16,true,ink);
+    h.title.setMaxLines(3);
+    h.title.setEllipsize(TextUtils.TruncateAt.END);
+    h.sub=text("",13,false,muted);
+    h.sub.setMaxLines(4);
+    add(labels,h.title,-1,-2,0);
+    gap(labels,4);
+    add(labels,h.sub,-1,-2,0);
+    add(h.body,labels,0,-2,1);
+    add(panel,h.body,-1,-2,0);
+    if(header){
+     h.body.setOnClickListener(v->{Row cur=h.boundRow;if(cur==null)return;if(cur.id.equals("empty"))addMenu();else{if(!collapsed.add(cur.id))collapsed.remove(cur.id);getPreferences(0).edit().putStringSet("collapsed",new HashSet<>(collapsed)).apply();rebuild(true);}});
+     h.refresh=cardAction(R.drawable.ic_refresh,"Update subscription",()->{
+      Row cur=h.boundRow;
+      if(cur!=null&&cur.group!=null)refresh(cur.group);
+     });
+     add(h.body,h.refresh,44,44,0);
+     h.more=cardAction(R.drawable.ic_more,"Group actions",()->{
+      if(h.boundRow!=null)groupActions(h.boundRow);
+     });
+     h.quotaBox=col();
+     h.quotaBox.setPadding(dp(18),dp(6),dp(18),dp(18));
+     h.quotaLabel=text("",14,true,ink);
+     add(h.quotaBox,h.quotaLabel,-1,-2,0);
+     h.track=row();
+     h.track.setBackground(shape(dark?0xff585858:0xffbbbbbb,99));
+     h.fill=new View(MainActivity.this);
+     h.fill.setBackground(shape(ink,99));
+     h.rest=new View(MainActivity.this);
+     add(h.track,h.fill,0,6,0);
+     add(h.track,h.rest,0,6,1);
+     gap(h.quotaBox,7);
+     add(h.quotaBox,h.track,-1,6,0);
+     add(panel,h.quotaBox,-1,-2,0);
+    }else{
+     h.plainBg=new RippleDrawable(ColorStateList.valueOf(0x24888888),outlined(card,dark?0xff555555:line,12),shape(Color.WHITE,12));
+     h.selectedBg=new RippleDrawable(ColorStateList.valueOf(0x24888888),shape(ink,12),shape(Color.WHITE,12));
+     h.latency=text("",14,true,ink);
+     h.latency.setPadding(dp(6),0,0,0);
+     h.latency.setMaxWidth(dp(86));
+     add(h.body,h.latency,-2,-2,0);
+     h.more=cardAction(R.drawable.ic_more,"Server actions",()->{if(h.boundRow!=null)details(h.boundRow.p);});
+     h.body.setOnClickListener(v->{Row cur=h.boundRow;if(cur!=null&&cur.p!=null&&(data==null||!data.optString("selected").equals(cur.p.id)))edit(d->d.put("selected",cur.p.id),FeedbackPolicy.Event.SELECTED);});
+     h.body.setOnLongClickListener(v->h.more.performClick());
+    }
+    add(h.body,h.more,44,44,0);
+    h.outer.setTag(h);
+    recycled=h.outer;
    }else h=(Holder)recycled.getTag();
    h.boundRow=r;
-   h.outer.setPadding(0,header?dp(12):0,0,last?dp(12):0);h.panelBg.setEdges(header,last);h.panel.setPadding(dp(12),0,dp(12),last&&!header?dp(12):0);h.title.setText(r.title);h.divider.setVisibility(!last?View.VISIBLE:View.GONE);
+   h.title.setText(r.title);
    if(header){
-    h.mark.setImageResource(empty?R.drawable.ic_server:R.drawable.ic_right);h.mark.setRotation(empty?0:!collapsed.contains(r.id)?90:0);h.sub.setText(empty?"Add a config or subscription to get started.":r.id.equals(updating)?"Updating servers…":r.count+" servers");h.tools.setVisibility(empty?View.GONE:View.VISIBLE);h.caption.setText(!collapsed.contains(r.id)?R.string.hide_servers:R.string.show_servers);h.refresh.setVisibility(r.group!=null?View.VISIBLE:View.GONE);h.refresh.setEnabled(!working);h.refresh.setContentDescription(r.id.equals(updating)?"Updating subscription":"Update subscription");h.refresh.setAlpha(working?.4f:1f);h.delete.setContentDescription("Delete "+r.title+" and all its servers");
+    h.mark.setImageResource(empty?R.drawable.ic_server:R.drawable.ic_link);
+    h.mark.setRotation(r.group==null?0:-35);
+    h.refresh.setVisibility(r.group==null?View.GONE:View.VISIBLE);
+    h.refresh.setEnabled(!working);
+    h.refresh.setAlpha(working?.4f:1f);
+    h.more.setVisibility(empty?View.GONE:View.VISIBLE);
+    h.more.setContentDescription("Actions for "+r.title);
+    String count=r.id.equals(updating)?"Updating servers…":r.count+(r.count==1?" server":" servers");
     SubMeta meta=SubMeta.fromGroup(r.group);
-    if(!empty&&meta.hasAny()){
-     long now=System.currentTimeMillis();
-     String summary=meta.formatSummary(now);
-     h.quotaLabel.setText(summary);
-     boolean expired=meta.isExpired(now);
-     float ratio=meta.usageRatio();
-     h.quotaLabel.setTextColor(expired||ratio>=0.9f?(dark?0xffff7675:0xffc0392b):(ratio>=0.75f?(dark?0xfff6b93b:0xffc27803):muted));
-     if(ratio>=0f){
-      h.quotaTrack.setVisibility(View.VISIBLE);
-      int fillColor=expired||ratio>=0.9f?(dark?0xffff7675:0xffc0392b):(ratio>=0.75f?(dark?0xfff6b93b:0xffd97706):(dark?0xff73efb0:0xff13774a));
-      h.quotaFillBg.setColor(fillColor);
-      ((LinearLayout.LayoutParams)h.quotaFill.getLayoutParams()).weight=Math.max(0.02f,ratio);
-      ((LinearLayout.LayoutParams)h.quotaRest.getLayoutParams()).weight=Math.max(0f,1f-ratio);
-      h.quotaTrack.requestLayout();
-     }else{
-      h.quotaTrack.setVisibility(View.GONE);
-     }
-     h.quotaBox.setVisibility(View.VISIBLE);
-    }else{
-     h.quotaBox.setVisibility(View.GONE);
-    }
+    String usage=meta.formatUsage();
+    String expiry=meta.formatExpiry(System.currentTimeMillis());
+    h.sub.setText(empty?"Add a config or subscription to get started.":count+(expiry.isEmpty()?"":" · "+expiry));
+    h.body.setContentDescription(empty?r.title:r.title+", "+h.sub.getText()+", "+getString(collapsed.contains(r.id)?R.string.show_servers:R.string.hide_servers));
+    h.quotaBox.setVisibility(usage.isEmpty()?View.GONE:View.VISIBLE);
+    h.quotaLabel.setText(usage);
+    float ratio=meta.usageRatio();
+    h.track.setVisibility(ratio<0?View.GONE:View.VISIBLE);
+    ((LinearLayout.LayoutParams)h.fill.getLayoutParams()).weight=Math.max(0,ratio);
+    ((LinearLayout.LayoutParams)h.rest.getLayoutParams()).weight=Math.max(0,1-ratio);
+    h.track.requestLayout();
    }else{
-    Profile p=r.p;boolean selected=data!=null&&data.optString("selected").equals(p.id);h.mark.setImageResource(selected?R.drawable.ic_check:R.drawable.ic_server);h.mark.setRotation(0);h.mark.setColorFilter(selected?(dark?paper:Color.WHITE):muted);h.mark.setBackground(selected?h.selectedMarkBg:null);int mp=selected?dp(4):0;h.mark.setPadding(mp,mp,mp,mp);String info=facts(p);h.sub.setText((selected?"Selected · ":"")+info);h.body.setBackground(selected?h.selectedBg:h.plainBg);h.body.setContentDescription(p.name+(selected?", selected, ":", ")+info);h.edit.setVisibility("ssh".equals(p.protocol)?View.VISIBLE:View.GONE);h.edit.setContentDescription("Edit "+p.name);h.delete.setContentDescription("Delete "+p.name);
-   }return recycled;
+    Profile p=r.p;
+    boolean selected=data!=null&&data.optString("selected").equals(p.id);
+    int foreground=selected?paper:ink;
+    h.title.setTextColor(foreground);
+    h.sub.setTextColor(selected?paper:muted);
+    JSONObject result=results.get(p.id);
+    long ping=result==null||!result.optString("error").isEmpty()?-1:result.optLong("ping",-1);
+    String info=facts(p);
+    h.sub.setText(info);
+    h.latency.setVisibility(ping>=0?View.VISIBLE:View.GONE);
+    h.latency.setTextColor(foreground);
+    h.latency.setText(ping+" ms");
+    h.body.setBackground(selected?h.selectedBg:h.plainBg);
+    h.body.setSelected(selected);
+    h.body.setContentDescription(p.name+", "+info+(ping<0?"":", "+ping+" ms"));
+    h.more.setContentDescription("Actions for "+p.name);
+    ((ImageView)h.more.getChildAt(0)).setColorFilter(foreground);
+   }
+   return recycled;
   }
  }
- private static final class Holder {Row boundRow;GroupPanel panelBg;Drawable plainBg,selectedBg,selectedMarkBg;GradientDrawable quotaFillBg;LinearLayout outer,panel,body,tools,quotaBox,quotaTrack;ImageView mark;TextView title,sub,caption,quotaLabel;View bolt,refresh,test,edit,delete,divider,quotaFill,quotaRest;}
+ private static final class Holder {
+  Row boundRow;
+  Drawable plainBg,selectedBg;
+  LinearLayout outer,body,quotaBox,track;
+  ImageView mark;
+  TextView title,sub,latency,quotaLabel;
+  FrameLayout more;View refresh,fill,rest;
+ }
  private String facts(Profile p){
   JSONObject r=results.get(p.id);
   String proto=p.protocol.toUpperCase(Locale.ROOT);
@@ -273,12 +374,10 @@ public final class MainActivity extends Activity {
   String e=r.optString("error");
   if("HTTP_403".equals(e))return "Test blocked (403) · "+proto;
   if(!e.isEmpty())return "Failed ("+shortError(e)+") · "+proto;
-  long ping=r.optLong("ping",-1);
   double speed=r.optDouble("mbps",-1);
   String quality=SpeedRanker.qualityLabel(r);
   StringBuilder b=new StringBuilder();
   if(speed>=0)b.append(String.format(Locale.US,"%.2f Mbps · ",speed));
-  if(ping>=0)b.append(ping).append(" ms · ");
   if(speed<0&&EngineService.REAL.equals(r.optString("kind")))return b.append("Speed unavailable · ").append(proto).toString();
   if(!quality.isEmpty())b.append(quality).append(" · ");
   return b.append(proto).toString();
@@ -364,6 +463,11 @@ public final class MainActivity extends Activity {
    extras.putBoolean(Build.VERSION.SDK_INT>=33?ClipDescription.EXTRA_IS_SENSITIVE:"android.content.extra.IS_SENSITIVE",true);
    clip.getDescription().setExtras(extras);
    ((android.content.ClipboardManager)getSystemService(CLIPBOARD_SERVICE)).setPrimaryClip(clip);notice(FeedbackPolicy.message(FeedbackPolicy.Event.PRIVATE_COPIED));}catch(Exception e){notice("Could not copy this config.");}d.dismiss();}),-1,-2,0);
+  gap(b,10);
+  add(b,button("Delete server",R.drawable.ic_trash,false,()->{
+   d.dismiss();
+   confirm("Delete server?","Remove “"+p.name+"”? This cannot be undone.","Delete",()->edit(doc->Catalog.deleteProfile(doc,p.id),FeedbackPolicy.Event.DELETED));
+  }),-1,-2,0);
  });}
  private void refresh(JSONObject group){if(group==null)return;fetch(group.optString("id"),group.optString("name"),group.optString("url"));}
  private void subscriptionBanner(String value){if(homeNotice!=null)homeNotice.showMessage(value);if(sheetNotice!=null&&currentSheet!=null&&currentSheet.isShowing())notice(value);}
@@ -719,12 +823,12 @@ public final class MainActivity extends Activity {
  private void setTheme(boolean value,Dialog d){d.dismiss();if(dark!=value)toggleTheme();settings();}
  private View settingsCard(int iconRes,String title,String subtitle,String badge,boolean highlight,Runnable onClick){
   LinearLayout box=row();box.setPadding(dp(14),dp(14),dp(14),dp(14));
-  int fill=highlight?(dark?0xff162920:0xffe8f6ee):card;
-  int stroke=highlight?(dark?0xff2e5c45:0xff9fd8ba):line;
-  int accent=highlight?(dark?0xff73efb0:0xff13774a):ink;
+  int fill=highlight?(dark?0xff2a2a2a:0xffe7e7e7):card;
+  int stroke=highlight?(dark?0xff7e7e7e:0xff939393):line;
+  int accent=highlight?(dark?0xffffffff:0xff121212):ink;
   box.setBackground(outlined(fill,stroke,18));
   FrameLayout icBox=new FrameLayout(this);
-  icBox.setBackground(shape(highlight?(dark?0xff1e3a2c:0xffd3efe0):(dark?0xff252a32:0xfff1f3f7),12));
+  icBox.setBackground(shape(highlight?(dark?0xff2c2c2c:0xffe1e1e1):(dark?0xff2b2b2b:0xfff4f4f4),12));
   icBox.addView(icon(iconRes,accent),new FrameLayout.LayoutParams(dp(20),dp(20),Gravity.CENTER));
   add(box,icBox,40,40,0);
   add(box,new View(this),12,1,0);
@@ -734,9 +838,9 @@ public final class MainActivity extends Activity {
   add(box,texts,0,-2,1);
   add(box,new View(this),8,1,0);
   if(badge!=null&&!badge.isEmpty()){
-   TextView b=text(badge,12,true,highlight?(dark?0xff101214:Color.WHITE):ink);
+   TextView b=text(badge,12,true,highlight?(dark?0xff000000:Color.WHITE):ink);
    b.setPadding(dp(11),dp(6),dp(11),dp(6));
-   b.setBackground(shape(highlight?accent:(dark?0xff2c323c:0xffe9edf2),10));
+   b.setBackground(shape(highlight?accent:(dark?0xff333333:0xffededed),10));
    add(box,b,-2,-2,0);
   }else{
    add(box,icon(R.drawable.ic_right,muted),18,18,0);
@@ -912,15 +1016,15 @@ public final class MainActivity extends Activity {
   @Override public boolean performClick(){super.performClick();return true;}
   @Override public boolean onTouchEvent(MotionEvent e){switch(e.getActionMasked()){case MotionEvent.ACTION_DOWN:setPressed(true);pressTo(.95f);return true;case MotionEvent.ACTION_MOVE:if(e.getX()<0||e.getY()<0||e.getX()>getWidth()||e.getY()>getHeight()){setPressed(false);pressTo(1f);}return true;case MotionEvent.ACTION_UP:boolean click=isPressed();setPressed(false);pressTo(1f);if(click)performClick();return true;case MotionEvent.ACTION_CANCEL:setPressed(false);pressTo(1f);return true;default:return true;}}
   private void pressTo(float target){if(press!=null)press.cancel();if(!motion()){squeeze=target;invalidate();return;}press=android.animation.ValueAnimator.ofFloat(squeeze,target);press.setDuration(target==1f?220:110);press.setInterpolator(new android.view.animation.DecelerateInterpolator());press.addUpdateListener(a->{squeeze=(Float)a.getAnimatedValue();invalidate();});press.start();}
-  @Override protected void onSizeChanged(int w,int h,int ow,int oh){super.onSizeChanged(w,h,ow,oh);float x=w/2f,y=h/2f;diskRadius=Math.min(w,h)*.325f;float unit=Math.min(w,h)/256f;haloShader=new RadialGradient(x,y,112*unit,new int[]{0x0040df94,0x2540df94,0x0040df94},new float[]{0f,.78f,1f},Shader.TileMode.CLAMP);tintShader=new RadialGradient(x,y,diskRadius,new int[]{0x0020db80,0x3020db80},null,Shader.TileMode.CLAMP);shadowShader=new RadialGradient(x,y+7*unit,diskRadius+12*unit,new int[]{dark?0x18000000:0x2a000000,0x00000000},new float[]{0.72f,1f},Shader.TileMode.CLAMP);diskShader=new LinearGradient(x-diskRadius,y-diskRadius,x+diskRadius,y+diskRadius,dark?new int[]{0xfffafafa,0xffd9dce2}:new int[]{0xff30343c,0xff101216},null,Shader.TileMode.CLAMP);}
-  @Override protected void onDraw(Canvas c){super.onDraw(c);float x=getWidth()/2f,y=getHeight()/2f,unit=Math.min(getWidth(),getHeight())/256f;boolean connected=state.equals("connected"),working=state.equals("starting")||state.equals("testing")||state.equals("reconnecting")||state.equals("waiting_network"),moving=motion();float phase=moving?MotionPolicy.phase(SystemClock.uptimeMillis()-epoch):0;int key=connected?(dark?0xff73efb0:0xff13774a):(dark?0xfff4f5f7:0xff191d24);
+  @Override protected void onSizeChanged(int w,int h,int ow,int oh){super.onSizeChanged(w,h,ow,oh);float x=w/2f,y=h/2f;diskRadius=Math.min(w,h)*.325f;float unit=Math.min(w,h)/256f;haloShader=new RadialGradient(x,y,112*unit,new int[]{0x00ffffff,0x25ffffff,0x00ffffff},new float[]{0f,.78f,1f},Shader.TileMode.CLAMP);tintShader=new RadialGradient(x,y,diskRadius,new int[]{0x00ffffff,0x30ffffff},null,Shader.TileMode.CLAMP);shadowShader=new RadialGradient(x,y+7*unit,diskRadius+12*unit,new int[]{dark?0x18000000:0x2a000000,0x00000000},new float[]{0.72f,1f},Shader.TileMode.CLAMP);diskShader=new LinearGradient(x-diskRadius,y-diskRadius,x+diskRadius,y+diskRadius,dark?new int[]{0xfffafafa,0xffdddddd}:new int[]{0xff353535,0xff131313},null,Shader.TileMode.CLAMP);}
+  @Override protected void onDraw(Canvas c){super.onDraw(c);float x=getWidth()/2f,y=getHeight()/2f,unit=Math.min(getWidth(),getHeight())/256f;boolean connected=state.equals("connected"),working=state.equals("starting")||state.equals("testing")||state.equals("reconnecting")||state.equals("waiting_network"),moving=motion();float phase=moving?MotionPolicy.phase(SystemClock.uptimeMillis()-epoch):0;int key=connected?(dark?0xffffffff:0xff121212):(dark?0xfff5f5f5:0xff1e1e1e);
    p.setShader(null);p.setStrokeCap(Paint.Cap.ROUND);p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(unit);p.setColor(line);c.drawCircle(x,y,118*unit,p);c.drawCircle(x,y,104*unit,p);
    for(int i=0;i<60;i++){double a=Math.toRadians(i*6-90);p.setColor(i%5==0?muted:line);p.setAlpha(i%5==0?120:200);p.setStrokeWidth(unit);c.drawLine(x+(i%5==0?110:112)*unit*(float)Math.cos(a),y+(i%5==0?110:112)*unit*(float)Math.sin(a),x+114*unit*(float)Math.cos(a),y+114*unit*(float)Math.sin(a),p);}p.setAlpha(255);
    if(connected&&moving){p.setColor(key);p.setAlpha((int)(34*(1-phase)));p.setStrokeWidth(2*unit);c.drawCircle(x,y,(94+24*phase)*unit,p);p.setAlpha(255);}
    p.setColor(key);p.setStrokeWidth(2.5f*unit);arc.set(x-118*unit,y-118*unit,x+118*unit,y+118*unit);float angle=working&&moving?-90+phase*360:-106;c.drawArc(arc,angle,connected?360:working?92:32,false,p);if(working){p.setAlpha(65);c.drawArc(arc,angle+180,42,false,p);p.setAlpha(255);p.setStyle(Paint.Style.FILL);double rad=Math.toRadians(angle+92);c.drawCircle(x+118*unit*(float)Math.cos(rad),y+118*unit*(float)Math.sin(rad),3.5f*unit,p);p.setStyle(Paint.Style.STROKE);}
    if(connected){p.setStyle(Paint.Style.FILL);p.setShader(haloShader);c.drawCircle(x,y,112*unit,p);p.setShader(null);}
    c.save();c.scale(squeeze,squeeze,x,y);p.setStyle(Paint.Style.FILL);p.setShader(shadowShader);c.drawCircle(x,y+7*unit,diskRadius+12*unit,p);p.setShader(diskShader);c.drawCircle(x,y,diskRadius,p);if(connected){p.setShader(tintShader);c.drawCircle(x,y,diskRadius,p);p.setShader(null);}p.setShader(null);
-   p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(unit);p.setColor(connected?(dark?0xff73efb0:0xff4cdb93):(dark?0x55ffffff:0x33ffffff));c.drawCircle(x,y,diskRadius-1.5f*unit,p);int symbol=dark?0xff171a20:0xffffffff;p.setColor(symbol);p.setStrokeWidth(3.4f*unit);float sy=y-12*unit;arc.set(x-19*unit,sy-19*unit,x+19*unit,sy+19*unit);c.drawArc(arc,-47,274,false,p);c.drawLine(x,sy-24*unit,x,sy-3*unit,p);
+   p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(unit);p.setColor(connected?(dark?0xffffffff:0xff181818):(dark?0x55ffffff:0x33ffffff));c.drawCircle(x,y,diskRadius-1.5f*unit,p);int symbol=dark?0xff0e0e0e:0xffffffff;p.setColor(symbol);p.setStrokeWidth(3.4f*unit);float sy=y-12*unit;arc.set(x-19*unit,sy-19*unit,x+19*unit,sy+19*unit);c.drawArc(arc,-47,274,false,p);c.drawLine(x,sy-24*unit,x,sy-3*unit,p);
    String label=connected?"Stop":state.equals("stopping")?"Stopping":busy()?"Cancel":"Connect";p.setStyle(Paint.Style.FILL);p.setTypeface(face(true));p.setTextAlign(Paint.Align.CENTER);float sp=getResources().getDisplayMetrics().scaledDensity;p.setTextSize(17*sp);while(p.measureText(label)>diskRadius*1.65f&&p.getTextSize()>14*sp)p.setTextSize(p.getTextSize()-sp);c.drawText(label,x,y+43*unit,p);c.restore();
   }
  }

@@ -93,13 +93,13 @@ public final class ScanActivity extends Activity implements SurfaceHolder.Callba
    );
   }
   getWindow().setStatusBarColor(Color.TRANSPARENT);
-  getWindow().setNavigationBarColor(0xcc0b0e12);
+  getWindow().setNavigationBarColor(0xcc0e0e0e);
 
   Typeface fontBold = Typeface.createFromAsset(getAssets(), "fonts/Manrope-650.ttf");
   Typeface fontReg = Typeface.createFromAsset(getAssets(), "fonts/Manrope-400.ttf");
 
   FrameLayout root = new FrameLayout(this);
-  root.setBackgroundColor(0xff0b0e12);
+  root.setBackgroundColor(0xff0e0e0e);
   root.setLayoutDirection(View.LAYOUT_DIRECTION_LTR);
 
   // Full-screen camera preview
@@ -135,7 +135,7 @@ public final class ScanActivity extends Activity implements SurfaceHolder.Callba
   closeBtn.setColorFilter(Color.WHITE);
   closeBtn.setScaleType(ImageView.ScaleType.CENTER_INSIDE);
   closeBtn.setPadding(dp(11), dp(11), dp(11), dp(11));
-  closeBtn.setBackground(pill(0x8814181f, 0x33ffffff, 22));
+  closeBtn.setBackground(pill(0x88191919, 0x33ffffff, 22));
   closeBtn.setContentDescription("Close scanner");
   closeBtn.setOnClickListener(v -> finish());
   topBar.addView(closeBtn, new LinearLayout.LayoutParams(dp(44), dp(44)));
@@ -153,7 +153,7 @@ public final class ScanActivity extends Activity implements SurfaceHolder.Callba
   flashBtn.setColorFilter(Color.WHITE);
   flashBtn.setScaleType(ImageView.ScaleType.CENTER_INSIDE);
   flashBtn.setPadding(dp(11), dp(11), dp(11), dp(11));
-  flashBtn.setBackground(pill(0x8814181f, 0x33ffffff, 22));
+  flashBtn.setBackground(pill(0x88191919, 0x33ffffff, 22));
   flashBtn.setContentDescription("Toggle flashlight");
   flashBtn.setOnClickListener(v -> toggleTorch());
   topBar.addView(flashBtn, new LinearLayout.LayoutParams(dp(44), dp(44)));
@@ -173,7 +173,7 @@ public final class ScanActivity extends Activity implements SurfaceHolder.Callba
   hintText.setTypeface(fontReg);
   hintText.setGravity(Gravity.CENTER);
   hintText.setPadding(dp(16), dp(9), dp(16), dp(9));
-  hintText.setBackground(pill(0x9912161c, 0x28ffffff, 99));
+  hintText.setBackground(pill(0x99171717, 0x28ffffff, 99));
   LinearLayout.LayoutParams hintLp = new LinearLayout.LayoutParams(-2, -2);
   hintLp.bottomMargin = dp(18);
   bottomDock.addView(hintText, hintLp);
@@ -190,7 +190,7 @@ public final class ScanActivity extends Activity implements SurfaceHolder.Callba
 
   ImageView galIcon = new ImageView(this);
   galIcon.setImageResource(R.drawable.ic_gallery);
-  galIcon.setColorFilter(0xff101215);
+  galIcon.setColorFilter(0xff121212);
   galIcon.setScaleType(ImageView.ScaleType.FIT_CENTER);
   LinearLayout.LayoutParams giLp = new LinearLayout.LayoutParams(dp(20), dp(20));
   giLp.rightMargin = dp(10);
@@ -198,7 +198,7 @@ public final class ScanActivity extends Activity implements SurfaceHolder.Callba
 
   TextView galLabel = new TextView(this);
   galLabel.setText("Choose from Gallery");
-  galLabel.setTextColor(0xff101215);
+  galLabel.setTextColor(0xff121212);
   galLabel.setTextSize(15.5f);
   galLabel.setTypeface(fontBold);
   galleryBtn.addView(galLabel, new LinearLayout.LayoutParams(-2, -2));
@@ -241,8 +241,8 @@ public final class ScanActivity extends Activity implements SurfaceHolder.Callba
    torchOn = !torchOn;
    p.setFlashMode(torchOn ? Camera.Parameters.FLASH_MODE_TORCH : Camera.Parameters.FLASH_MODE_OFF);
    camera.setParameters(p);
-   flashBtn.setBackground(pill(torchOn ? 0xff73efb0 : 0x8814181f, torchOn ? 0xff73efb0 : 0x33ffffff, 22));
-   flashBtn.setColorFilter(torchOn ? 0xff101215 : Color.WHITE);
+   flashBtn.setBackground(pill(torchOn ? 0xffffffff : 0x88191919, torchOn ? 0xffffffff : 0x33ffffff, 22));
+   flashBtn.setColorFilter(torchOn ? 0xff121212 : Color.WHITE);
   } catch (Exception ignored) {
    torchOn = false;
   }
@@ -446,7 +446,7 @@ public final class ScanActivity extends Activity implements SurfaceHolder.Callba
  private void close() {
   torchOn = false;
   if (flashBtn != null) {
-   flashBtn.setBackground(pill(0x8814181f, 0x33ffffff, 22));
+   flashBtn.setBackground(pill(0x88191919, 0x33ffffff, 22));
    flashBtn.setColorFilter(Color.WHITE);
   }
   if (camera != null) {
@@ -482,7 +482,7 @@ public final class ScanActivity extends Activity implements SurfaceHolder.Callba
   ScanOverlayView() {
    super(ScanActivity.this);
    setLayerType(LAYER_TYPE_SOFTWARE, null);
-   scrimPaint.setColor(0xa80b0e12);
+   scrimPaint.setColor(0xa80e0e0e);
    clearPaint.setXfermode(new PorterDuffXfermode(PorterDuff.Mode.CLEAR));
    borderPaint.setStyle(Paint.Style.STROKE);
    borderPaint.setStrokeWidth(dp(1));
@@ -491,7 +491,7 @@ public final class ScanActivity extends Activity implements SurfaceHolder.Callba
    cornerPaint.setStrokeWidth(dp(4));
    cornerPaint.setStrokeCap(Paint.Cap.ROUND);
    cornerPaint.setStrokeJoin(Paint.Join.ROUND);
-   cornerPaint.setColor(0xff73efb0);
+   cornerPaint.setColor(0xffffffff);
   }
 
   void startAnim() {
@@ -514,7 +514,7 @@ public final class ScanActivity extends Activity implements SurfaceHolder.Callba
    float half = Math.max(1f,side/2f-dp(12));
    beamPaint.setShader(new LinearGradient(
     w/2f-half,0,w/2f+half,0,
-    new int[]{0x0073efb0,0xee73efb0,0x0073efb0},null,Shader.TileMode.CLAMP
+    new int[]{0x00ffffff,0xeeffffff,0x00ffffff},null,Shader.TileMode.CLAMP
    ));
    beamPaint.setStrokeWidth(dp(2));
   }

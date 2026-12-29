@@ -11,6 +11,8 @@
   let confirmAction = null;
 
   const ICONS = {
+    more: '<svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="12" cy="5" r="1.7"/><circle cx="12" cy="12" r="1.7"/><circle cx="12" cy="19" r="1.7"/></svg>',
+    chain: '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7L12 5M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7L12 19"/></svg>',
     chev: '<svg class="group-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>',
     bolt: '<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>',
     refresh: '<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>',
@@ -18,7 +20,6 @@
     trash: '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/></svg>',
     edit: '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>',
     copy: '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>',
-    check: '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>',
     server: '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="6" rx="2"/><rect x="3" y="14" width="18" height="6" rx="2"/></svg>',
   };
 
@@ -61,6 +62,30 @@
       if (d && d.open) d.close();
     });
   });
+
+  function actionButton(name, actions) {
+    const trigger = document.createElement('button');
+    trigger.type = 'button';
+    trigger.className = 'card-action';
+    trigger.setAttribute('aria-label', 'Actions for ' + name);
+    trigger.setAttribute('aria-haspopup', 'dialog');
+    trigger.innerHTML = ICONS.more;
+    trigger.addEventListener('click', event => {
+      event.stopPropagation();
+      const dlg = $('dlg-actions');
+      $('actions-title').textContent = name;
+      $('action-list').replaceChildren(...actions);
+      dlg.showModal();
+    });
+    return trigger;
+  }
+
+  function actionItem(button) {
+    button.className = 'menu-item';
+    button.append(document.createTextNode(button.title));
+    button.addEventListener('click', () => $('dlg-actions').close(), { capture: true });
+    return button;
+  }
 
   function openConfirm(title, copy, label, onYes) {
     $('dlg-confirm-title').textContent = title;
@@ -308,13 +333,20 @@
       head.setAttribute('aria-expanded', String(!isCollapsed));
       head.className = 'group-head';
       const upd = updatingGroupId === sec.id ? 'Updating servers…' : `${sec.items.length} server${sec.items.length === 1 ? '' : 's'}`;
-      head.innerHTML = `${ICONS.chev}<div class="group-meta"><div class="group-title">${esc(sec.name)}</div><div class="group-sub">${upd}</div></div>`;
+      head.title = isCollapsed ? "Show servers" : "Hide servers";
+      head.innerHTML = `${sec.group ? ICONS.chain : ICONS.server}<div class="group-meta"><div class="group-title">${esc(sec.name)}</div><div class="group-sub">${upd}</div></div>`;
       const toggleCollapse = () => {
         if (collapsed.has(sec.id)) collapsed.delete(sec.id); else collapsed.add(sec.id);
         render();
       };
       head.addEventListener('click', toggleCollapse);
-      card.appendChild(head);
+      const subscription = document.createElement('div');
+      subscription.className = 'subscription';
+      const top = document.createElement('div');
+      top.className = 'subscription-top';
+      top.appendChild(head);
+      subscription.appendChild(top);
+      card.appendChild(subscription);
 
       if (sec.group && (sec.group.upload || sec.group.download || sec.group.total || sec.group.expire)) {
         const qb = document.createElement('div');
@@ -323,40 +355,35 @@
         const totalB = sec.group.total || 0;
         const exp = sec.group.expire || 0;
         const nowMs = Date.now();
-        const expired = exp > 0 && exp * 1000 < nowMs;
         const ratio = totalB > 0 ? Math.min(1, Math.max(0, used / totalB)) : -1;
-        const parts = [];
-        if (totalB > 0) parts.push(`${fmtBytes(used)} / ${fmtBytes(totalB)}`);
-        else if (used > 0) parts.push(`${fmtBytes(used)} used`);
         if (exp > 0) {
           const diff = exp * 1000 - nowMs;
-          if (diff <= 0) parts.push('Expired');
-          else {
-            const d = Math.floor(diff / 86400000);
-            const h = Math.max(1, Math.floor((diff % 86400000) / 3600000));
-            parts.push(d >= 1 ? `${d}d left` : `${h}h left`);
-          }
+          const days = Math.floor(diff / 86400000);
+          const hours = Math.max(1, Math.floor(diff / 3600000));
+          const expiry = diff <= 0 ? 'Expired' : days ? days + 'd left' : hours + 'h left';
+          head.querySelector('.group-sub').textContent += ' · ' + expiry;
         }
-        const cls = (expired || ratio >= 0.9) ? ' danger' : (ratio >= 0.75 ? ' warn' : '');
-        qb.innerHTML = `<div class="quota-text${cls}">${esc(parts.join(' · '))}</div>` +
-          (ratio >= 0 ? `<div class="quota-track"><div class="quota-fill${cls}" style="width:${Math.max(2, Math.round(ratio * 100))}%"></div></div>` : '');
-        card.appendChild(qb);
+        if (totalB > 0 || used > 0) {
+          const label = document.createElement('div');
+          label.className = 'quota-text';
+          label.textContent = totalB > 0 ? fmtBytes(used) + ' / ' + fmtBytes(totalB) : fmtBytes(used) + ' used';
+          qb.appendChild(label);
+          if (ratio >= 0) {
+            const track = document.createElement('div');
+            track.className = 'quota-track';
+            const fill = document.createElement('div');
+            fill.className = 'quota-fill';
+            fill.style.width = ratio * 100 + '%';
+            track.appendChild(fill);
+            qb.appendChild(track);
+          }
+          subscription.appendChild(qb);
+        }
       }
 
-      const tools = document.createElement('div');
-      tools.className = 'group-tools';
-      const cap = document.createElement('span');
-      cap.className = 'group-caption';
-      cap.textContent = isCollapsed ? 'Show servers' : 'Hide servers';
-      cap.addEventListener('click', toggleCollapse);
-      tools.appendChild(cap);
-
-      const rowTools = document.createElement('div');
-      rowTools.className = 'tool-row';
-
+      const groupActions = [];
       const bolt = document.createElement('button');
       bolt.type = 'button';
-      bolt.className = 'tool-ic bolt';
       bolt.title = 'Smart Connect';
       bolt.innerHTML = ICONS.bolt;
       bolt.disabled = busy && !connected;
@@ -364,12 +391,12 @@
         smartScope = sec.id;
         $('dlg-smart').showModal();
       });
-      rowTools.appendChild(bolt);
+      groupActions.push(actionItem(bolt));
 
       if (sec.group) {
         const ref = document.createElement('button');
         ref.type = 'button';
-        ref.className = 'tool-ic';
+        ref.className = 'card-action';
         ref.title = 'Update subscription';
         ref.innerHTML = ICONS.refresh;
         ref.addEventListener('click', async () => {
@@ -378,20 +405,18 @@
             showToast(`Updated ${n} servers.`);
           } catch (e) { showToast(friendlyError(String(e))); }
         });
-        rowTools.appendChild(ref);
+        top.appendChild(ref);
       }
 
       const tst = document.createElement('button');
       tst.type = 'button';
-      tst.className = 'tool-ic';
       tst.title = 'Test servers';
       tst.innerHTML = ICONS.speed;
       tst.addEventListener('click', () => { testScope = sec.id; $('dlg-test').showModal(); });
-      rowTools.appendChild(tst);
+      groupActions.push(actionItem(tst));
 
       const del = document.createElement('button');
       del.type = 'button';
-      del.className = 'tool-ic';
       del.title = 'Delete group';
       del.innerHTML = ICONS.trash;
       del.addEventListener('click', () => {
@@ -399,10 +424,9 @@
           callSafe(() => api().DeleteGroup(sec.id));
         });
       });
-      rowTools.appendChild(del);
+      groupActions.push(actionItem(del));
 
-      tools.appendChild(rowTools);
-      card.appendChild(tools);
+      top.appendChild(actionButton(sec.name, groupActions));
 
       if (!isCollapsed && sec.items.length) {
         const listEl = document.createElement('div');
@@ -414,33 +438,27 @@
           const q = qualityLabel(results[p.id]);
           const qHtml = q ? `<span class="pill ${q.cls}">${esc(q.text)}</span>` : '';
           row.innerHTML = `
-            <span class="server-mark">${sel ? ICONS.check : ICONS.server}</span>
             <button type="button" class="server-info" aria-pressed="${sel}">
               <div class="server-name">${esc(p.name)}</div>
-              <div class="server-meta">
-                <span class="pill">${esc(p.protocol.toUpperCase())}</span>
-                <span>${esc(p.host)}:${p.port}</span>
-                ${qHtml}
-              </div>
+              <div class="server-meta">${esc(p.protocol.toUpperCase())}</div>
             </button>
-            <div class="row-actions"></div>
+            ${qHtml}
           `;
+          row.querySelector('.server-info').title = [p.host, p.port].filter(Boolean).join(':');
           row.querySelector('.server-info').dataset.focusKey = 'profile-' + p.id;
           row.addEventListener('click', () => callSafe(() => api().SelectProfile(p.id)));
 
-          const acts = row.querySelector('.row-actions');
+          const acts = [];
           if (p.protocol === 'ssh') {
             const ed = document.createElement('button');
             ed.type = 'button';
-            ed.className = 'row-act';
             ed.title = 'Edit SSH server';
             ed.innerHTML = ICONS.edit;
             ed.addEventListener('click', (e) => { e.stopPropagation(); openEditSSH(p); });
-            acts.appendChild(ed);
+            acts.push(actionItem(ed));
           } else {
             const cp = document.createElement('button');
             cp.type = 'button';
-            cp.className = 'row-act';
             cp.title = 'Copy config JSON';
             cp.innerHTML = ICONS.copy;
             cp.addEventListener('click', async (e) => {
@@ -451,11 +469,10 @@
                 showToast('Config JSON copied.');
               } catch (_) { showToast('Could not copy config.'); }
             });
-            acts.appendChild(cp);
+            acts.push(actionItem(cp));
           }
           const rm = document.createElement('button');
           rm.type = 'button';
-          rm.className = 'row-act';
           rm.title = 'Delete server';
           rm.innerHTML = ICONS.trash;
           rm.addEventListener('click', (e) => {
@@ -464,7 +481,8 @@
               callSafe(() => api().DeleteProfile(p.id));
             });
           });
-          acts.appendChild(rm);
+          acts.push(actionItem(rm));
+          row.appendChild(actionButton(p.name, acts));
           listEl.appendChild(row);
         }
         card.appendChild(listEl);

@@ -47,9 +47,9 @@ public final class InlineNotice extends LinearLayout {
 
   // Determine theme from card brightness
   darkMode=(Color.red(card)+Color.green(card)+Color.blue(card))<=384;
-  int pillBg=darkMode?0xF51A1E24:0xF8FFFFFF;
-  int pillFg=darkMode?0xFFF5F6F8:0xFF14181F;
-  int pillStroke=darkMode?0xFF343B46:0xFFDAE1E9;
+  int pillBg=darkMode?0xF51f1f1f:0xF8FFFFFF;
+  int pillFg=darkMode?0xFFffffff:0xFF191919;
+  int pillStroke=darkMode?0xFF3c3c3c:0xFFe1e1e1;
 
   LinearLayout pill=new LinearLayout(context);
   pill.setOrientation(HORIZONTAL);
@@ -78,12 +78,12 @@ public final class InlineNotice extends LinearLayout {
   iconBadge=new FrameLayout(context);
   badgeBg=new GradientDrawable();
   badgeBg.setCornerRadius(dp(99));
-  badgeBg.setColor(darkMode?0x2673EFB0:0x1C13774A);
+  badgeBg.setColor(darkMode?0x26ffffff:0x1C121212);
   iconBadge.setBackground(badgeBg);
 
   icon=new ImageView(context);
   icon.setImageResource(R.drawable.ic_info);
-  icon.setColorFilter(darkMode?0xFF73EFB0:0xFF13774A);
+  icon.setColorFilter(darkMode?0xFFffffff:0xFF121212);
   icon.setScaleType(ImageView.ScaleType.FIT_CENTER);
   icon.setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
   iconBadge.addView(icon,new FrameLayout.LayoutParams(dp(15),dp(15),Gravity.CENTER));
@@ -110,7 +110,7 @@ public final class InlineNotice extends LinearLayout {
 
   ImageButton close=new ImageButton(context);
   close.setImageResource(R.drawable.ic_close);
-  close.setColorFilter(darkMode?0xFF8C96A5:0xFF6B7482);
+  close.setColorFilter(darkMode?0xFF989898:0xFF767676);
   close.setBackgroundResource(android.R.color.transparent);
   close.setScaleType(ImageView.ScaleType.FIT_CENTER);
   close.setPadding(dp(8),dp(8),dp(8),dp(8));
@@ -136,19 +136,19 @@ public final class InlineNotice extends LinearLayout {
   int bgColor;
   int resId;
   if(isError){
-   fgColor=darkMode?0xFFFF7A7A:0xFFC0392B;
-   bgColor=darkMode?0x2EFF7A7A:0x1AC0392B;
+   fgColor=darkMode?0xFFf5f5f5:0xFF202020;
+   bgColor=darkMode?0x2Ef5f5f5:0x1A202020;
    resId=R.drawable.ic_info;
   }else if(isOngoing){
-   fgColor=darkMode?0xFF7CB4FF:0xFF1D63D8;
-   bgColor=darkMode?0x2E7CB4FF:0x1A1D63D8;
+   fgColor=darkMode?0xFFf0f0f0:0xFF2c2c2c;
+   bgColor=darkMode?0x2Ef0f0f0:0x1A2c2c2c;
    resId=R.drawable.ic_refresh;
   }else if(isSuccess){
-   fgColor=darkMode?0xFF73EFB0:0xFF13774A;
-   bgColor=darkMode?0x2B73EFB0:0x1C13774A;
+   fgColor=darkMode?0xFFffffff:0xFF121212;
+   bgColor=darkMode?0x2Bffffff:0x1C121212;
    resId=R.drawable.ic_check;
   }else{
-   fgColor=darkMode?0xFFE5EAF0:0xFF1E242D;
+   fgColor=darkMode?0xFFeaeaea:0xFF252525;
    bgColor=darkMode?0x24FFFFFF:0x14000000;
    resId=R.drawable.ic_info;
   }
