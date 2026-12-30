@@ -23,25 +23,42 @@
     server: '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="6" rx="2"/><rect x="3" y="14" width="18" height="6" rx="2"/></svg>',
   };
 
-  // Build 60 radial precision ticks around the Power button ring (exact Android Xenet look)
-  (function buildTicks() {
-    const g = $('ring-ticks');
-    if (!g) return;
+  // Each band repeats every 320 units. Only its transform changes during playback.
+  function buildWave(id, direction) {
+    const band = $(id);
     const ns = 'http://www.w3.org/2000/svg';
-    for (let i = 0; i < 60; i++) {
-      const a = (i * 6 - 90) * Math.PI / 180;
-      const major = i % 5 === 0;
-      const r1 = major ? 110 : 112;
-      const r2 = 114.5;
-      const line = document.createElementNS(ns, 'line');
-      line.setAttribute('x1', (128 + r1 * Math.cos(a)).toFixed(2));
-      line.setAttribute('y1', (128 + r1 * Math.sin(a)).toFixed(2));
-      line.setAttribute('x2', (128 + r2 * Math.cos(a)).toFixed(2));
-      line.setAttribute('y2', (128 + r2 * Math.sin(a)).toFixed(2));
-      if (major) line.setAttribute('class', 'major');
-      g.appendChild(line);
+    for (let i = 0; i < 13; i++) {
+      const t = (i - 6) / 6;
+      const path = document.createElementNS(ns, 'path');
+      let points = '';
+      for (let x = -320; x <= 960; x += 4) {
+        const angle = x * Math.PI / 160 + t * .85;
+        const y = 128 + t * 26 + direction * (36 * Math.sin(angle) + 10 * Math.sin(angle * 2 + t));
+        points += (points ? 'L' : 'M') + x + ' ' + y.toFixed(1);
+      }
+      path.setAttribute('d', points);
+      path.setAttribute('opacity', (1 - Math.abs(t) * .78).toFixed(2));
+      band.appendChild(path);
     }
-  })();
+  }
+  buildWave('wave-far', -1);
+  buildWave('wave-near', 1);
+  for (let i = 0; i < 38; i++) {
+    const dot = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+    dot.setAttribute('cx', (i * 197 + 31) % 640);
+    dot.setAttribute('cy', 28 + (i * 71) % 200);
+    dot.setAttribute('r', i % 4 ? 1 : 2);
+    dot.style.animationDelay = -(i % 9) + 's';
+    $('wave-lights').appendChild(dot);
+  }
+
+  const stage = $('power-btn').parentElement;
+  if ('IntersectionObserver' in window) {
+    const observer = new IntersectionObserver(([entry]) => {
+      stage.classList.toggle('offscreen', !entry.isIntersecting);
+    }, { root: $('main-scroll') });
+    observer.observe(stage);
+  }
 
   // Fallback for <dialog closedby="any"> on WebKitGTK
   if (!('closedBy' in HTMLDialogElement.prototype)) {
@@ -241,11 +258,21 @@
     const pBtn = $('power-btn');
     const busy = state !== 'idle';
     const connected = state === 'connected';
-    const working = state === 'starting' || state === 'testing';
+    const working = ['starting', 'testing', 'reconnecting', 'waiting_network'].includes(state);
     pBtn.classList.toggle('connected', connected);
+    stage.classList.toggle('online', connected);
+    if (pBtn.classList.contains('working') && !working) {
+      // Settle from the current angle instead of snapping upright when the engine replies.
+      const logo = pBtn.querySelector('.power-logo');
+      const transform = getComputedStyle(logo).transform;
+      if (transform !== 'none' && logo.animate) {
+        logo.animate([{ transform }, { transform: 'rotate(0deg)' }], { duration: 540, easing: 'ease-out' });
+      }
+    }
     pBtn.classList.toggle('working', working);
-    $('power-label').textContent = connected ? 'Stop' : state === 'stopping' ? 'Stopping' : busy ? 'Cancel' : profiles.length ? 'Connect' : 'Add server';
-    pBtn.setAttribute('aria-label', $('power-label').textContent);
+    const action = connected ? 'Stop' : state === 'stopping' ? 'Stopping' : busy ? 'Cancel' : profiles.length ? 'Connect' : 'Add server';
+    pBtn.setAttribute('aria-label', action);
+    pBtn.title = action;
 
     let title = profiles.length ? 'Ready to connect' : 'No servers yet';
     const selected = profiles.find(p => p.id === data.selected);

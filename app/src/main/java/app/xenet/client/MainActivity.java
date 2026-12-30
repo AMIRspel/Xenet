@@ -28,7 +28,7 @@ public final class MainActivity extends Activity {
  private void openUrl(String url){try{startActivity(new Intent(Intent.ACTION_VIEW,Uri.parse(url)));}catch(Exception e){notice("No app can open this link.");}}
  private void openContact(String id){openUrl("https://t.me/"+id);}
  private void toggleTheme(){int position=list.getFirstVisiblePosition(),offset=list.getChildCount()>0?list.getChildAt(0).getTop():0;dark=!dark;getSharedPreferences("xenet-ui",0).edit().putBoolean("dark",dark).apply();layout();list.setSelectionFromTop(Math.min(position,rows.size()),offset);}
- private void layout(){if(power!=null)power.dispose();ink=Color.parseColor(dark?"#ffffff":"#0e0e0e");paper=Color.parseColor(dark?"#000000":"#f6f6f6");card=Color.parseColor(dark?"#1d1d1d":"#FFFFFF");muted=Color.parseColor(dark?"#bebebe":"#595959");line=Color.parseColor(dark?"#4e4e4e":"#c9c9c9");FrameLayout screenFrame=new FrameLayout(this);screenFrame.setLayoutDirection(View.LAYOUT_DIRECTION_LTR);screenFrame.setBackgroundColor(paper);root=col();root.setLayoutDirection(View.LAYOUT_DIRECTION_LTR);root.setBackgroundColor(paper);screenFrame.addView(root,new FrameLayout.LayoutParams(-1,-1));setContentView(screenFrame);
+ private void layout(){if(power!=null)power.dispose();ink=Color.parseColor(dark?"#ffffff":"#0e0e0e");paper=Color.parseColor(dark?"#000000":"#f6f6f6");card=Color.parseColor(dark?"#1d1d1d":"#FFFFFF");muted=Color.parseColor(dark?"#bebebe":"#595959");line=Color.parseColor(dark?"#4e4e4e":"#c9c9c9");FrameLayout screenFrame=new FrameLayout(this);screenFrame.setLayoutDirection(View.LAYOUT_DIRECTION_LTR);screenFrame.setBackgroundColor(paper);root=col();root.setLayoutDirection(View.LAYOUT_DIRECTION_LTR);root.setBackground(dotPattern());screenFrame.addView(root,new FrameLayout.LayoutParams(-1,-1));setContentView(screenFrame);
   if(Build.VERSION.SDK_INT>=30)getWindow().setDecorFitsSystemWindows(false);else getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_LAYOUT_STABLE|View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN);
   screenFrame.setOnApplyWindowInsetsListener((v,i)->{v.setPadding(i.getSystemWindowInsetLeft(),i.getSystemWindowInsetTop(),i.getSystemWindowInsetRight(),i.getSystemWindowInsetBottom());return i;});screenFrame.requestApplyInsets();getWindow().setStatusBarColor(Build.VERSION.SDK_INT<23?Color.BLACK:paper);getWindow().setNavigationBarColor(Build.VERSION.SDK_INT<26?Color.BLACK:paper);if(Build.VERSION.SDK_INT>=23)getWindow().getDecorView().setSystemUiVisibility((getWindow().getDecorView().getSystemUiVisibility()&~View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR)|(dark?0:View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR));
   if(Build.VERSION.SDK_INT>=26){int flags=getWindow().getDecorView().getSystemUiVisibility();getWindow().getDecorView().setSystemUiVisibility(dark?flags&~View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR:flags|View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR);}
@@ -44,7 +44,7 @@ public final class MainActivity extends Activity {
   add(header,badgeBox,-2,44,0);
   showUpdateBadge(availableVersion);
   add(header,action(R.drawable.ic_settings,"Settings",this::settings),44,44,0);add(root,header,-1,76,0);
-  list=new ServerList();list.setDivider(null);list.setSelector(android.R.color.transparent);list.setVerticalScrollBarEnabled(false);list.setHorizontalScrollBarEnabled(false);list.setOverScrollMode(View.OVER_SCROLL_NEVER);list.setPadding(dp(20),0,dp(20),dp(18));list.setClipToPadding(false);list.setOnScrollListener(new AbsListView.OnScrollListener(){public void onScrollStateChanged(AbsListView v,int s){scrollState=s;if(power!=null)power.setScrolling(s!=SCROLL_STATE_IDLE);if(s==SCROLL_STATE_IDLE&&pendingRebuild){pendingRebuild=false;rebuild(true);}}public void onScroll(AbsListView v,int first,int visible,int total){}});LinearLayout hero=col();FrameLayout f=new FrameLayout(this);power=new Power();f.addView(power,new FrameLayout.LayoutParams(dp(256),dp(256),Gravity.CENTER));add(hero,f,-1,270,0);status=text("",23,true,ink);status.setGravity(Gravity.CENTER);status.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);add(hero,status,-1,-2,0);helper=text("",14,false,muted);helper.setGravity(Gravity.CENTER);helper.setMaxLines(3);add(hero,helper,-1,-2,0);activeLabel=text("",15,true,ink);activeLabel.setGravity(Gravity.CENTER);activeLabel.setPadding(dp(8),dp(10),dp(8),0);activeLabel.setMaxLines(3);add(hero,activeLabel,-1,-2,0);gap(hero,26);sectionBlock=serverHeading();add(hero,sectionBlock,-1,-2,0);gap(hero,10);
+  list=new ServerList();list.setDivider(null);list.setSelector(android.R.color.transparent);list.setVerticalScrollBarEnabled(false);list.setHorizontalScrollBarEnabled(false);list.setOverScrollMode(View.OVER_SCROLL_NEVER);list.setPadding(dp(20),0,dp(20),dp(18));list.setClipToPadding(false);list.setOnScrollListener(new AbsListView.OnScrollListener(){public void onScrollStateChanged(AbsListView v,int s){scrollState=s;if(power!=null)power.setScrolling(s!=SCROLL_STATE_IDLE);if(s==SCROLL_STATE_IDLE&&pendingRebuild){pendingRebuild=false;rebuild(true);}}public void onScroll(AbsListView v,int first,int visible,int total){if(power!=null)power.setInViewport(first==0);}});LinearLayout hero=col();FrameLayout f=new FrameLayout(this);power=new Power();f.addView(power,new FrameLayout.LayoutParams(-1,dp(256),Gravity.CENTER));add(hero,f,-1,270,0);status=text("",23,true,ink);status.setGravity(Gravity.CENTER);status.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);add(hero,status,-1,-2,0);helper=text("",14,false,muted);helper.setGravity(Gravity.CENTER);helper.setMaxLines(3);add(hero,helper,-1,-2,0);activeLabel=text("",15,true,ink);activeLabel.setGravity(Gravity.CENTER);activeLabel.setPadding(dp(8),dp(10),dp(8),0);activeLabel.setMaxLines(3);add(hero,activeLabel,-1,-2,0);gap(hero,26);sectionBlock=serverHeading();add(hero,sectionBlock,-1,-2,0);gap(hero,10);
   pageDots=row();
   pageDots.setGravity(Gravity.CENTER);
   list.addFooterView(pageDots,null,false);
@@ -52,7 +52,7 @@ public final class MainActivity extends Activity {
   LinearLayout dock=col();dock.setPadding(dp(20),dp(10),dp(20),dp(8));add(dock,button("Add Config",R.drawable.ic_server,true,this::addMenu),-1,56,0);gap(dock,8);LinearLayout contacts=row();String[] urls={"https://t.me/XenetVPN","https://t.me/XenetBot","https://t.me/XenetSup","https://github.com/AMIRspel/Xenet"},labels={"Channel","Bot","Support","GitHub"};int[] icons={R.drawable.ic_channel,R.drawable.ic_bot,R.drawable.ic_support,R.drawable.ic_github};for(int j=0;j<4;j++){final String targetUrl=urls[j];LinearLayout cell=row();cell.setGravity(Gravity.CENTER);cell.setContentDescription(labels[j]);add(cell,icon(icons[j],muted),16,16,0);add(cell,new View(this),4,1,0);TextView label=text(labels[j],12.5f,true,muted);label.setGravity(Gravity.CENTER);label.setMaxLines(1);add(cell,label,-2,-2,0);tap(cell,12,()->openUrl(targetUrl));add(contacts,cell,0,44,1);}add(dock,contacts,-1,44,0);add(root,dock,-1,-2,0);homeNotice=new InlineNotice(this,ink,card,line,face(false),true);screenFrame.addView(homeNotice,new FrameLayout.LayoutParams(-1,-2,Gravity.TOP|Gravity.CENTER_HORIZONTAL));rebuild(false);updateStatus();if(SubscriptionJob.running())subscriptionBanner(SubscriptionFeedback.running());
  }
  private void updateStatus(){if(status==null)return;String title="Ready to connect",hint=profiles.isEmpty()?"Add a config to get started.":"Select a server, then tap Connect.";switch(state){case "connected":title="You're connected";hint="Tap the button to disconnect.";break;case "waiting_network":title="Waiting for internet…";hint="Paused while offline — will reconnect automatically.";break;case "reconnecting":title="Reconnecting…";hint="Keeping the tunnel open while the network recovers.";break;case "starting":title=kind.equals(EngineService.VPN)?"Connecting…":kind.equals(EngineService.SMART)?"Comparing servers…":kind.equals(EngineService.DIAG)?"Checking VPN…":"Preparing test…";hint="Tap again to cancel.";break;case "testing":title=kind.equals(EngineService.SMART)?"Comparing servers…":kind.equals(EngineService.DIAG)?"Checking VPN…":"Testing your servers";hint=kind.equals(EngineService.DIAG)?"Verifying connection through your selected server":done+" of "+total+" checked · tap to stop";break;case "stopping":title="Stopping…";hint="Please wait a moment.";break;}
-  if(state.equals("idle")&&!lastError.isEmpty()){title="Something needs attention";hint=message(lastError);}status.setText(title);helper.setText(hint);activeLabel.setVisibility((state.equals("connected")||state.equals("reconnecting"))&&!activeName.isEmpty()?View.VISIBLE:View.GONE);activeLabel.setText((state.equals("reconnecting")?"Reconnecting to: ":"Connected to: ")+activeName);power.stateChanged();power.setContentDescription(busy()?"Stop connection or test":"Connect VPN");}
+  if(state.equals("idle")&&!lastError.isEmpty()){title="Something needs attention";hint=message(lastError);}status.setText(title);helper.setText(hint);activeLabel.setVisibility((state.equals("connected")||state.equals("reconnecting"))&&!activeName.isEmpty()?View.VISIBLE:View.GONE);activeLabel.setText((state.equals("reconnecting")?"Reconnecting to: ":"Connected to: ")+activeName);power.stateChanged();power.setContentDescription(power.label());}
  private interface Edit {void apply(JSONObject d)throws Exception;}
  private void load(){io.execute(()->{try{JSONObject d=new Store(this).transaction(null);apply(d);}catch(Exception e){showError(e);}});}
  private void apply(JSONObject d)throws Exception{List<Profile> p=Store.profiles(d);Map<String,JSONObject> persisted=Store.resultsMap(d);int autoHours=8;try{autoHours=new ConnectionOptions(d.optJSONObject("options")).subAutoUpdateHours;}catch(Exception ignored){}SubAutoUpdater.syncSchedule(this,autoHours);main.post(()->{if(isDestroyed())return;data=d;profiles=p;results.clear();results.putAll(persisted);working=SubscriptionJob.running();updating=working?SubscriptionJob.current().id:"";rebuild(true);updateStatus();});}
@@ -1000,32 +1000,216 @@ public final class MainActivity extends Activity {
  private void command(String type,String profile,String scope){try{if(!type.equals(EngineService.STOP)){kind=type;state="starting";lastError="";updateStatus();}Intent i=new Intent(this,EngineService.class).setAction(type).putExtra("profile",profile).putExtra("scope",scope);if(Build.VERSION.SDK_INT>=26&&!type.equals(EngineService.STOP))startForegroundService(i);else startService(i);}catch(Exception e){state="idle";lastError="CORE_START";updateStatus();}}
  private void stop(){state="stopping";updateStatus();command(EngineService.STOP,"","");}
  private String message(String code){switch(code){case "SSH_HOST_KEY_CHANGED":return "SSH server key changed. Connection blocked. Verify the key with your provider.";case "SSH_HOST_KEY_STORE":return "Could not read or save the trusted SSH server key.";case "BAD_SSH_AUTH":return "SSH config requires a username and password (or private key).";case "SSH_AUTH_FAILED":return "SSH authentication failed. Check your username and password.";case "SSH_CONNECT":return "Could not establish the SSH tunnel. Check the server address, port, and internet.";case "NO_WORKING_SERVER":return "No working server found in this group. Check your internet or update the subscription.";case "BAD_OPTIONS":return "These connection settings are not valid. Restore defaults and try again.";case "NO_APPS_SELECTED":return "Choose at least one installed app in Only selected apps mode, or switch to All apps.";case "RECONNECT_FAILED":return "Could not restore the tunnel after the selected number of retries. Try another server or review connection settings.";case "STORE_TOO_LARGE":return "These configs exceed the 4 MiB encrypted storage limit. No changes were saved.";case "LIMIT_100":return "Maximum 100 configs total. Your existing configs were not changed.";case "SUBSCRIPTION_HTML":return "This link returned a web page, not server configs. Use the raw subscription link from your provider.";case "HTTP_401":case "HTTP_403":return "The provider rejected this link. It may be expired or require access. Check the link with your provider.";case "HTTPS_DOWNGRADE":return "The subscription tried to switch from HTTPS to insecure HTTP. No changes were saved.";case "REDIRECT_LOOP":case "TOO_MANY_REDIRECTS":case "BAD_REDIRECT":return "The subscription redirect could not be followed safely. Ask your provider for the final raw link.";case "BAD_URL":return "Enter a valid HTTP or HTTPS subscription link without a username or password in the URL.";case "NO_PROFILE":return "Add a server first.";case "OTHER_VPN":return "Disconnect other VPNs before testing.";case "TIMEOUT":return "The server took too long to respond. Try again or choose another server.";case "TLS":return "The secure connection could not be verified. Check the server or subscription link.";case "DNS":return "The server address could not be found. Check your internet connection.";case "SHORT_SAMPLE":return "Not enough data arrived to measure speed. Try another server.";case "ENGINE_RESET":return "The connection engine restarted. You can try connecting again.";case "STORE_CORRUPT":return "Your saved configs could not be read. Do not clear app data before recovering your private backup.";case "UNSUPPORTED_PROTOCOL":return "This protocol is not supported by the bundled engine.";case "OUTBOUND_JSON_ONLY":return "Import outbound JSON without routing, inbounds or API settings.";case "INPUT_TOO_LARGE":return "The response is too large. The maximum subscription response is 2 MiB.";default:return "The action could not be completed. Check your connection and config link, then try again.";}}
+ private Drawable dotPattern(){
+  int step=dp(22);
+  Bitmap tile=Bitmap.createBitmap(step,step,Bitmap.Config.ARGB_8888);
+  Paint dot=new Paint(Paint.ANTI_ALIAS_FLAG);
+  dot.setColor(dark?0x19ffffff:0x16000000);
+  new Canvas(tile).drawCircle(step/2f,step/2f,dp(1),dot);
+  BitmapDrawable pattern=new BitmapDrawable(getResources(),tile);
+  pattern.setTileModeXY(Shader.TileMode.REPEAT,Shader.TileMode.REPEAT);
+  return pattern;
+ }
+
  private final class Power extends View {
-  final Paint p=new Paint(Paint.ANTI_ALIAS_FLAG);final RectF arc=new RectF();private final Runnable tick=this::animateFrame;private void animateFrame(){if(rendering()){invalidate();postDelayed(tick,42);}}private android.animation.ValueAnimator press;private float squeeze=1f;private String seen="";private boolean active=true,scrolling=false;private long epoch=SystemClock.uptimeMillis();private float diskRadius;private Shader diskShader,haloShader,tintShader,shadowShader;
+  private final Paint p=new Paint(Paint.ANTI_ALIAS_FLAG);
+  private final Paint key=new Paint(Paint.ANTI_ALIAS_FLAG);
+  private final Path logo=new Path(),wifi=new Path();
+  private float logoScale,settleFrom;
+  private long settleStart;
+  private static final long REVOLUTION_MS=4800;
+  private final Path[] waves=new Path[26];
+  private final Runnable tick=this::animateFrame;
+  private android.animation.ValueAnimator press;
+  private float lift=1f,unit,period;
+  private boolean active=true,scrolling,inViewport=true;
+  private long epoch=SystemClock.uptimeMillis();
+  private String seen="";
+  private Shader surface,mintSurface,edge,mintEdge,halo,onlineHalo;
   Power(){super(MainActivity.this);setFocusable(true);setClickable(true);setOnClickListener(v->{performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);connect();});}
-  private boolean motion(){return android.provider.Settings.Global.getFloat(getContentResolver(),"animator_duration_scale",1)>0;}
-  private boolean rendering(){return !scrolling&&MotionPolicy.animate(state,motion(),active&&isAttachedToWindow()&&isShown());}
-  void setScrolling(boolean s){if(scrolling==s)return;scrolling=s;removeCallbacks(tick);if(rendering())post(tick);}
-  void stateChanged(){if(!seen.equals(state)){seen=state;epoch=SystemClock.uptimeMillis();removeCallbacks(tick);if(rendering())post(tick);}invalidate();}
-  void setActive(boolean value){active=value;removeCallbacks(tick);if(rendering())post(tick);}
+  private boolean motion(){
+   if(Build.VERSION.SDK_INT>=26)return android.animation.ValueAnimator.areAnimatorsEnabled();
+   return android.provider.Settings.Global.getFloat(getContentResolver(),"animator_duration_scale",1)>0;
+  }
+  private boolean rendering(){
+   return active&&inViewport&&!scrolling&&isAttachedToWindow()&&getWindowVisibility()==VISIBLE&&isShown()&&motion();
+  }
+  private void animateFrame(){
+   if(!rendering())return;
+   invalidate();
+   postDelayed(tick,spinning(state)?32:MotionPolicy.animate(state,true,true)?42:66);
+  }
+  private void schedule(){
+   removeCallbacks(tick);
+   if(rendering())post(tick);
+  }
+  void setScrolling(boolean value){if(scrolling!=value){scrolling=value;schedule();}}
+  void setInViewport(boolean value){if(inViewport!=value){inViewport=value;schedule();}}
+  private boolean spinning(String value){
+   return value.equals("starting")||value.equals("reconnecting")||value.equals("testing")||value.equals("waiting_network");
+  }
+  private float logoAngle(long now){
+   if(now==0)return 0;
+   if(spinning(seen))return ((now-epoch)%REVOLUTION_MS)*360f/REVOLUTION_MS;
+   // Ease back to the nearest upright orientation when the engine reports a result.
+   float left=Math.max(0,1-(now-settleStart)/540f);
+   return settleFrom*left*left;
+  }
+  void stateChanged(){
+   if(!state.equals(seen)){
+    long now=SystemClock.uptimeMillis();
+    float angle=rendering()?logoAngle(now):0;
+    settleFrom=angle>180?angle-360:angle;
+    settleStart=now;
+    epoch=now-(long)(angle*REVOLUTION_MS/360);
+    seen=state;
+    schedule();
+   }
+   invalidate();
+  }
+  void setActive(boolean value){active=value;schedule();invalidate();}
   void dispose(){active=false;removeCallbacks(tick);if(press!=null)press.cancel();}
-  @Override protected void onAttachedToWindow(){super.onAttachedToWindow();active=true;stateChanged();if(rendering()){removeCallbacks(tick);post(tick);}}
+  @Override protected void onAttachedToWindow(){super.onAttachedToWindow();active=true;schedule();}
   @Override protected void onDetachedFromWindow(){dispose();super.onDetachedFromWindow();}
-  @Override protected void onWindowVisibilityChanged(int value){super.onWindowVisibilityChanged(value);removeCallbacks(tick);if(value==VISIBLE&&rendering())post(tick);}
-  @Override public void onInitializeAccessibilityNodeInfo(android.view.accessibility.AccessibilityNodeInfo node){super.onInitializeAccessibilityNodeInfo(node);node.setClassName("android.widget.Button");}
-  @Override public boolean performClick(){super.performClick();return true;}
-  @Override public boolean onTouchEvent(MotionEvent e){switch(e.getActionMasked()){case MotionEvent.ACTION_DOWN:setPressed(true);pressTo(.95f);return true;case MotionEvent.ACTION_MOVE:if(e.getX()<0||e.getY()<0||e.getX()>getWidth()||e.getY()>getHeight()){setPressed(false);pressTo(1f);}return true;case MotionEvent.ACTION_UP:boolean click=isPressed();setPressed(false);pressTo(1f);if(click)performClick();return true;case MotionEvent.ACTION_CANCEL:setPressed(false);pressTo(1f);return true;default:return true;}}
-  private void pressTo(float target){if(press!=null)press.cancel();if(!motion()){squeeze=target;invalidate();return;}press=android.animation.ValueAnimator.ofFloat(squeeze,target);press.setDuration(target==1f?220:110);press.setInterpolator(new android.view.animation.DecelerateInterpolator());press.addUpdateListener(a->{squeeze=(Float)a.getAnimatedValue();invalidate();});press.start();}
-  @Override protected void onSizeChanged(int w,int h,int ow,int oh){super.onSizeChanged(w,h,ow,oh);float x=w/2f,y=h/2f;diskRadius=Math.min(w,h)*.325f;float unit=Math.min(w,h)/256f;haloShader=new RadialGradient(x,y,112*unit,new int[]{0x00ffffff,0x25ffffff,0x00ffffff},new float[]{0f,.78f,1f},Shader.TileMode.CLAMP);tintShader=new RadialGradient(x,y,diskRadius,new int[]{0x00ffffff,0x30ffffff},null,Shader.TileMode.CLAMP);shadowShader=new RadialGradient(x,y+7*unit,diskRadius+12*unit,new int[]{dark?0x18000000:0x2a000000,0x00000000},new float[]{0.72f,1f},Shader.TileMode.CLAMP);diskShader=new LinearGradient(x-diskRadius,y-diskRadius,x+diskRadius,y+diskRadius,dark?new int[]{0xfffafafa,0xffdddddd}:new int[]{0xff353535,0xff131313},null,Shader.TileMode.CLAMP);}
-  @Override protected void onDraw(Canvas c){super.onDraw(c);float x=getWidth()/2f,y=getHeight()/2f,unit=Math.min(getWidth(),getHeight())/256f;boolean connected=state.equals("connected"),working=state.equals("starting")||state.equals("testing")||state.equals("reconnecting")||state.equals("waiting_network"),moving=motion();float phase=moving?MotionPolicy.phase(SystemClock.uptimeMillis()-epoch):0;int key=connected?(dark?0xffffffff:0xff121212):(dark?0xfff5f5f5:0xff1e1e1e);
-   p.setShader(null);p.setStrokeCap(Paint.Cap.ROUND);p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(unit);p.setColor(line);c.drawCircle(x,y,118*unit,p);c.drawCircle(x,y,104*unit,p);
-   for(int i=0;i<60;i++){double a=Math.toRadians(i*6-90);p.setColor(i%5==0?muted:line);p.setAlpha(i%5==0?120:200);p.setStrokeWidth(unit);c.drawLine(x+(i%5==0?110:112)*unit*(float)Math.cos(a),y+(i%5==0?110:112)*unit*(float)Math.sin(a),x+114*unit*(float)Math.cos(a),y+114*unit*(float)Math.sin(a),p);}p.setAlpha(255);
-   if(connected&&moving){p.setColor(key);p.setAlpha((int)(34*(1-phase)));p.setStrokeWidth(2*unit);c.drawCircle(x,y,(94+24*phase)*unit,p);p.setAlpha(255);}
-   p.setColor(key);p.setStrokeWidth(2.5f*unit);arc.set(x-118*unit,y-118*unit,x+118*unit,y+118*unit);float angle=working&&moving?-90+phase*360:-106;c.drawArc(arc,angle,connected?360:working?92:32,false,p);if(working){p.setAlpha(65);c.drawArc(arc,angle+180,42,false,p);p.setAlpha(255);p.setStyle(Paint.Style.FILL);double rad=Math.toRadians(angle+92);c.drawCircle(x+118*unit*(float)Math.cos(rad),y+118*unit*(float)Math.sin(rad),3.5f*unit,p);p.setStyle(Paint.Style.STROKE);}
-   if(connected){p.setStyle(Paint.Style.FILL);p.setShader(haloShader);c.drawCircle(x,y,112*unit,p);p.setShader(null);}
-   c.save();c.scale(squeeze,squeeze,x,y);p.setStyle(Paint.Style.FILL);p.setShader(shadowShader);c.drawCircle(x,y+7*unit,diskRadius+12*unit,p);p.setShader(diskShader);c.drawCircle(x,y,diskRadius,p);if(connected){p.setShader(tintShader);c.drawCircle(x,y,diskRadius,p);p.setShader(null);}p.setShader(null);
-   p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(unit);p.setColor(connected?(dark?0xffffffff:0xff181818):(dark?0x55ffffff:0x33ffffff));c.drawCircle(x,y,diskRadius-1.5f*unit,p);int symbol=dark?0xff0e0e0e:0xffffffff;p.setColor(symbol);p.setStrokeWidth(3.4f*unit);float sy=y-12*unit;arc.set(x-19*unit,sy-19*unit,x+19*unit,sy+19*unit);c.drawArc(arc,-47,274,false,p);c.drawLine(x,sy-24*unit,x,sy-3*unit,p);
-   String label=connected?"Stop":state.equals("stopping")?"Stopping":busy()?"Cancel":"Connect";p.setStyle(Paint.Style.FILL);p.setTypeface(face(true));p.setTextAlign(Paint.Align.CENTER);float sp=getResources().getDisplayMetrics().scaledDensity;p.setTextSize(17*sp);while(p.measureText(label)>diskRadius*1.65f&&p.getTextSize()>14*sp)p.setTextSize(p.getTextSize()-sp);c.drawText(label,x,y+43*unit,p);c.restore();
+  @Override protected void onWindowVisibilityChanged(int value){super.onWindowVisibilityChanged(value);schedule();}
+  @Override public void onInitializeAccessibilityNodeInfo(android.view.accessibility.AccessibilityNodeInfo node){
+   super.onInitializeAccessibilityNodeInfo(node);
+   node.setClassName("android.widget.Button");
+  }
+  String label(){
+   if(state.equals("connected"))return "Stop";
+   if(state.equals("stopping"))return "Stopping";
+   if(busy())return "Cancel";
+   return profiles.isEmpty()?"Add server":"Connect";
+  }
+  private boolean hit(MotionEvent e){
+   float radius=350*logoScale;
+   return Math.abs(e.getX()-getWidth()/2f)<=radius&&Math.abs(e.getY()-getHeight()/2f)<=radius;
+  }
+  @Override public boolean onTouchEvent(MotionEvent e){
+   if(e.getActionMasked()==MotionEvent.ACTION_DOWN&&!hit(e))return false;
+   if(e.getActionMasked()==MotionEvent.ACTION_MOVE&&!hit(e)&&isPressed()){
+    setPressed(false);
+   }
+   return super.onTouchEvent(e);
+  }
+  @Override public void setPressed(boolean value){
+   if(value!=isPressed())pressTo(value ? .3f : 1f);
+   super.setPressed(value);
+  }
+  private void pressTo(float target){if(press!=null)press.cancel();if(!motion()){lift=target;invalidate();return;}press=android.animation.ValueAnimator.ofFloat(lift,target);press.setDuration(target==1f?220:110);press.setInterpolator(new android.view.animation.DecelerateInterpolator());press.addUpdateListener(a->{lift=(Float)a.getAnimatedValue();invalidate();});press.start();}
+
+  // Coordinates use the 640-unit artwork in design/xenet-logo.svg.
+  private void buildLogo(){
+   logo.moveTo(0,0);
+   logo.lineTo(229,0);logo.lineTo(324,139);logo.lineTo(415,0);
+   logo.lineTo(640,0);logo.lineTo(640,63);logo.lineTo(457,315);
+   logo.lineTo(640,569);logo.lineTo(640,640);logo.lineTo(406,640);
+   logo.lineTo(318,504);logo.lineTo(232,640);logo.lineTo(0,640);
+   logo.lineTo(0,571);logo.lineTo(177,322);logo.lineTo(0,71);
+   logo.close();
+   wifi.moveTo(192,282);wifi.quadTo(320,174,448,282);
+   wifi.lineTo(427,306);wifi.quadTo(320,225,215,306);wifi.close();
+   wifi.moveTo(233,323);wifi.quadTo(321,256,409,323);
+   wifi.lineTo(384,348);wifi.quadTo(321,304,258,348);wifi.close();
+   wifi.moveTo(276,366);wifi.quadTo(321,335,366,366);
+   wifi.lineTo(321,411);wifi.close();
+  }
+  private Shader metal(int top,int middle,int base){
+   return new LinearGradient(128,0,480,640,new int[]{top,middle,base},new float[]{0,.48f,1},Shader.TileMode.CLAMP);
+  }
+  private Shader bevel(int shade,int highlight){
+   return new LinearGradient(0,0,640,0,new int[]{shade,highlight,shade,highlight,shade},null,Shader.TileMode.CLAMP);
+  }
+  @Override protected void onSizeChanged(int w,int h,int oldW,int oldH){
+   super.onSizeChanged(w,h,oldW,oldH);
+   unit=Math.min(w,h)/256f;
+   float x=w/2f,y=h/2f;
+   logoScale=unit*178/730f;
+   if(logo.isEmpty())buildLogo();
+   surface=dark?metal(Color.WHITE,0xffd5d5d5,0xffbebebe):metal(0xff0e0e0e,0xff353535,0xff595959);
+   mintSurface=metal(0xffe2fff0,0xffa4dec0,0xff72b996);
+   edge=dark?bevel(0xff4e4e4e,0xffbebebe):bevel(0xffc9c9c9,0xff595959);
+   mintEdge=bevel(0xff376d57,0xff72b996);
+   halo=new RadialGradient(x,y,128*unit,new int[]{paper,paper,0x18999999,0x00999999},new float[]{0,.49f,.65f,1},Shader.TileMode.CLAMP);
+   onlineHalo=new RadialGradient(x,y,128*unit,new int[]{paper,0x4478cda4,0x0078cda4},new float[]{0,.63f,1},Shader.TileMode.CLAMP);
+   // Cache both periodic ribbons so every frame is a translation, not a path rebuild.
+   period=w/2f;
+   for(int i=0;i<waves.length;i++){
+    Path wave=new Path();
+    float t=(i%13-6)/6f;
+    for(int j=-80;j<=240;j++){
+     double angle=j*Math.PI/40+t*.85;
+     float offset=(float)(36*Math.sin(angle)+10*Math.sin(2*angle+t));
+     float py=y+unit*(26*t+(i<13?-offset:offset));
+     if(j==-80)wave.moveTo(-period,py);
+     else wave.lineTo(j*period/80,py);
+    }
+    waves[i]=wave;
+   }
+  }
+  private void drawField(Canvas c,long time,int signal){
+   p.setColor(signal);
+   p.setStyle(Paint.Style.STROKE);
+   p.setStrokeWidth(.8f*unit);
+   for(int i=0;i<waves.length;i++){
+    float fade=1-Math.abs(i%13-6)*.13f;
+    p.setAlpha((int)((i<13?57:102)*fade));
+    float shift=i<13?-period*(time%26000)/26000f:period*(time%18000)/18000f;
+    c.save();
+    c.translate(shift,0);
+    c.drawPath(waves[i],p);
+    c.restore();
+   }
+   p.setStyle(Paint.Style.FILL);
+   for(int i=0;i<38;i++){
+    float phase=(float)Math.sin(time*.00045+i*1.7);
+    p.setAlpha((int)(117+phase*78));
+    float x=((i*197+31)%640)*getWidth()/640f;
+    float y=(28+(i*71)%200+8*phase)*unit;
+    c.drawCircle(x,y,(i%4==0?2:1)*unit,p);
+   }
+   p.setAlpha(255);
+  }
+  @Override protected void onDraw(Canvas c){
+   super.onDraw(c);
+   if(unit<=0)return;
+   boolean connected=state.equals("connected");
+   long time=motion()?SystemClock.uptimeMillis():0;
+   float x=getWidth()/2f,y=getHeight()/2f;
+   int signal=connected?(dark?0xff88c9ab:0xff478366):ink;
+   drawField(c,time,signal);
+   p.setShader(connected?onlineHalo:halo);
+   c.drawCircle(x,y,128*unit,p);
+   p.setShader(null);
+
+   c.save();
+   c.translate(x,y);
+   c.scale(logoScale,logoScale);
+   c.rotate(logoAngle(time));
+   c.translate(-320,-340);
+   key.setStyle(Paint.Style.FILL_AND_STROKE);
+   key.setStrokeJoin(Paint.Join.ROUND);
+   key.setStrokeWidth(10);
+   key.setShader(connected?mintEdge:edge);
+   for(int depth=40;depth>0;depth-=8){
+    c.save();
+    c.translate(0,depth);
+    c.drawPath(logo,key);
+    c.restore();
+   }
+   c.translate(0,40*(1-lift));
+   key.setStrokeWidth(7);
+   key.setShader(null);
+   key.setColor(connected?0xffd3f6e5:ink);
+   c.drawPath(logo,key);
+   key.setStyle(Paint.Style.FILL);
+   key.setShader(connected?mintSurface:surface);
+   c.drawPath(logo,key);
+   key.setShader(null);
+   key.setColor(connected?0xff133529:paper);
+   c.drawPath(wifi,key);
+   c.restore();
   }
  }
 }

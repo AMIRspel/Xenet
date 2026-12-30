@@ -36,33 +36,43 @@
 
     <main class="content" id="main-scroll">
       <section class="hero">
-        <button type="button" class="power-btn" id="power-btn" aria-label="Connect VPN">
-          <svg class="power-ring" viewBox="0 0 256 256" aria-hidden="true">
-            <defs>
-              <radialGradient id="haloGrad" cx="50%" cy="50%" r="50%">
-                <stop offset="0%" stop-color="#ffffff" stop-opacity="0" />
-                <stop offset="76%" stop-color="#ffffff" stop-opacity="0.16" />
-                <stop offset="100%" stop-color="#ffffff" stop-opacity="0" />
-              </radialGradient>
-            </defs>
-            <circle class="ring-halo" cx="128" cy="128" r="112" fill="url(#haloGrad)"></circle>
-            <circle class="ring-pulse" cx="128" cy="128" r="96"></circle>
-            <circle class="ring-track" cx="128" cy="128" r="118"></circle>
-            <circle class="ring-inner" cx="128" cy="128" r="104"></circle>
-            <g class="ring-ticks" id="ring-ticks"></g>
-            <g class="ring-spinner">
-              <circle class="ring-arc" cx="128" cy="128" r="118"></circle>
-              <circle class="ring-dot" cx="128" cy="10" r="3.6"></circle>
-            </g>
+        <div class="power-stage">
+          <svg class="signal-field" aria-hidden="true" viewBox="0 0 640 256" preserveAspectRatio="none">
+            <g id="wave-far"></g>
+            <g id="wave-near"></g>
+            <g id="wave-lights"></g>
           </svg>
-          <span class="power-disk">
-            <svg class="power-glyph" viewBox="0 0 24 24" width="38" height="38" fill="none" stroke="currentColor" stroke-width="2.35" stroke-linecap="round" aria-hidden="true">
-              <path d="M18.36 6.64a9 9 0 1 1-12.73 0"></path>
-              <line x1="12" y1="2" x2="12" y2="11.5"></line>
+          <button type="button" class="power-btn" id="power-btn" aria-label="Connect VPN">
+            <svg class="power-logo" viewBox="-20 -36 680 730" aria-hidden="true">
+              <defs>
+                <path id="x-face" d="M0 0L229 0L324 139L415 0L640 0L640 63L457 315L640 569L640 640L406 640L318 504L232 640L0 640L0 571L177 322L0 71Z"/>
+                <linearGradient id="x-surface" x1="20%" y1="0%" x2="75%" y2="100%">
+                  <stop stop-color="var(--x-top)"/>
+                  <stop offset=".48" stop-color="var(--x-mid)"/>
+                  <stop offset="1" stop-color="var(--x-base)"/>
+                </linearGradient>
+                <linearGradient id="x-edge">
+                  <stop stop-color="var(--x-side)"/>
+                  <stop offset=".25" stop-color="var(--x-base)"/>
+                  <stop offset=".5" stop-color="var(--x-side)"/>
+                  <stop offset=".78" stop-color="var(--x-base)"/>
+                  <stop offset="1" stop-color="var(--x-side)"/>
+                </linearGradient>
+              </defs>
+              <g fill="url(#x-edge)" stroke="url(#x-edge)" stroke-width="10" stroke-linejoin="round">
+                <use href="#x-face" y="40"/>
+                <use href="#x-face" y="32"/>
+                <use href="#x-face" y="24"/>
+                <use href="#x-face" y="16"/>
+                <use href="#x-face" y="8"/>
+              </g>
+              <g class="x-key">
+                <use href="#x-face" fill="url(#x-surface)" stroke="var(--x-rim)" stroke-width="7" stroke-linejoin="round"/>
+                <path fill="var(--x-cut)" d="M192 282 Q320 174 448 282 L427 306 Q320 225 215 306 Z M233 323 Q321 256 409 323 L384 348 Q321 304 258 348 Z M276 366 Q321 335 366 366 L321 411 Z"/>
+              </g>
             </svg>
-            <span class="power-label" id="power-label">Connect</span>
-          </span>
-        </button>
+          </button>
+        </div>
 
         <h2 class="status-title" id="status-title">Ready to connect</h2>
         <p class="status-sub" id="status-sub">Add a config to get started.</p>
@@ -394,7 +404,7 @@
       </span>
       <div class="set-card-text">
         <strong>Check for Updates</strong>
-        <span id="sub-update-status">Current version: v1.7.7</span>
+        <span id="sub-update-status">Current version: v1.7.8</span>
       </div>
       <span class="badge" id="badge-update">CHECK</span>
     </button>
@@ -518,7 +528,7 @@
       </div>
     </div>
 
-    <p class="version-foot">Xenet Desktop v1.7.7 · Shortcuts: Ctrl+Shift+X (Connect) · Ctrl+V (Smart Paste) · Ctrl+T (Speed Test)</p>
+    <p class="version-foot">Xenet Desktop v1.7.8 · Shortcuts: Ctrl+Shift+X (Connect) · Ctrl+V (Smart Paste) · Ctrl+T (Speed Test)</p>
   </dialog>
 
   <!-- Cloudflare Speed Test Dialog -->
