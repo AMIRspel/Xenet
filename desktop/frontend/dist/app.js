@@ -23,33 +23,51 @@
     server: '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="6" rx="2"/><rect x="3" y="14" width="18" height="6" rx="2"/></svg>',
   };
 
-  // Each band repeats every 320 units. Only its transform changes during playback.
-  function buildWave(id, direction) {
-    const band = $(id);
-    const ns = 'http://www.w3.org/2000/svg';
-    for (let i = 0; i < 13; i++) {
-      const t = (i - 6) / 6;
-      const path = document.createElementNS(ns, 'path');
-      let points = '';
-      for (let x = -320; x <= 960; x += 4) {
-        const angle = x * Math.PI / 160 + t * .85;
-        const y = 128 + t * 26 + direction * (36 * Math.sin(angle) + 10 * Math.sin(angle * 2 + t));
-        points += (points ? 'L' : 'M') + x + ' ' + y.toFixed(1);
-      }
-      path.setAttribute('d', points);
-      path.setAttribute('opacity', (1 - Math.abs(t) * .78).toFixed(2));
-      band.appendChild(path);
+  const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)');
+  const logo = $('power-btn').querySelector('.power-logo');
+  let spinStart = null, frame, finish, previousState;
+  function showConnection(state) {
+    const now = performance.now();
+    const starting = ['starting', 'testing', 'reconnecting', 'waiting_network'].includes(state);
+    const success = state === 'connected';
+    const fresh = success && previousState && !['connected', 'testing', 'starting', 'reconnecting'].includes(previousState);
+    previousState = state;
+    if (finish && success && !reduceMotion.matches) return 'starting';
+    if (reduceMotion.matches || (!starting && !success)) {
+      cancelAnimationFrame(frame);
+      finish?.cancel();
+      finish = spinStart = null;
+      logo.style.transform = '';
+      return state;
     }
-  }
-  buildWave('wave-far', -1);
-  buildWave('wave-near', 1);
-  for (let i = 0; i < 38; i++) {
-    const dot = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
-    dot.setAttribute('cx', (i * 197 + 31) % 640);
-    dot.setAttribute('cy', 28 + (i * 71) % 200);
-    dot.setAttribute('r', i % 4 ? 1 : 2);
-    dot.style.animationDelay = -(i % 9) + 's';
-    $('wave-lights').appendChild(dot);
+    // The engine can finish between two frames. Complete the visible turn independently.
+    const period = 2400;
+    function rotate(time) {
+      logo.style.transform = `rotate(${(time-spinStart)*360/period}deg)`;
+      frame = requestAnimationFrame(rotate);
+    }
+    if ((starting || fresh) && spinStart === null) {
+      spinStart = now;
+      frame = requestAnimationFrame(rotate);
+    }
+    if (starting && finish) {
+      finish.cancel();
+      finish = null;
+    }
+    if (!success || spinStart === null) return state;
+
+    cancelAnimationFrame(frame);
+    const angle = (now-spinStart)*360/period % 360;
+    const duration = Math.max(280, (360-angle)*4.3);
+    logo.style.transform = '';
+    spinStart = null;
+    finish = logo.animate([{transform: `rotate(${angle}deg)`}, {transform: 'rotate(360deg)'}],
+      {duration, easing: 'cubic-bezier(.32,.20,.27,1)'});
+    finish.onfinish = () => {
+      finish = null;
+      render();
+    };
+    return 'starting';
   }
 
   const stage = $('power-btn').parentElement;
@@ -198,13 +216,26 @@
     pageIndex = target;
     pageId = null;
     render();
-    if (offscreen) heading.scrollIntoView({ block: 'start' });
+    if (offscreen) heading.scrollIntoView({ block: 'start', behavior: reduceMotion.matches ? 'instant' : 'smooth' });
+    if (!reduceMotion.matches) {
+      serverArea.querySelector('.group-card')?.animate([
+        { opacity: .25, transform: `perspective(700px) translateX(${delta*35}px) rotateY(${delta*10}deg)` },
+        { opacity: 1, transform: 'none' }
+      ], {duration: 380, easing: 'ease-out'});
+    }
   }
 
   $('prev-page').innerHTML = $('next-page').innerHTML = ICONS.chev;
   $('prev-page').onclick = () => movePage(-1);
   $('next-page').onclick = () => movePage(1);
 
+  const entrance = window.IntersectionObserver && new IntersectionObserver(entries => {
+    for (const {target, isIntersecting} of entries) {
+      if (!isIntersecting) continue;
+      entrance.unobserve(target);
+      if (!reduceMotion.matches) target.animate([{transform:'translateY(9px)',opacity:.55},{transform:'none',opacity:1}], {duration:240,easing:'ease-out'});
+    }
+  }, {root: $('main-scroll')});
   const serverArea = $('groups-container');
   let touchStart;
   serverArea.addEventListener('touchstart', e => {
@@ -243,7 +274,8 @@
 
   function render() {
     if (!snap) return;
-    const { state, kind, activeName, done, total, error, tun, data, updatingGroupId, connectedAt } = snap;
+    const state = showConnection(snap.state);
+    const { kind, activeName, done, total, error, tun, data, updatingGroupId, connectedAt } = snap;
     const opts = (data && data.options) || {};
     const profiles = (data && data.profiles) || [];
     const groups = (data && data.groups) || [];
@@ -258,19 +290,9 @@
     const pBtn = $('power-btn');
     const busy = state !== 'idle';
     const connected = state === 'connected';
-    const working = ['starting', 'testing', 'reconnecting', 'waiting_network'].includes(state);
     pBtn.classList.toggle('connected', connected);
     stage.classList.toggle('online', connected);
-    if (pBtn.classList.contains('working') && !working) {
-      // Settle from the current angle instead of snapping upright when the engine replies.
-      const logo = pBtn.querySelector('.power-logo');
-      const transform = getComputedStyle(logo).transform;
-      if (transform !== 'none' && logo.animate) {
-        logo.animate([{ transform }, { transform: 'rotate(0deg)' }], { duration: 540, easing: 'ease-out' });
-      }
-    }
-    pBtn.classList.toggle('working', working);
-    const action = connected ? 'Stop' : state === 'stopping' ? 'Stopping' : busy ? 'Cancel' : profiles.length ? 'Connect' : 'Add server';
+    const action = snap.state === 'connected' ? 'Stop' : state === 'stopping' ? 'Stopping' : busy ? 'Cancel' : profiles.length ? 'Connect' : 'Add server';
     pBtn.setAttribute('aria-label', action);
     pBtn.title = action;
 
@@ -325,6 +347,7 @@
     $('opt-autoupdate').value = String(opts.subAutoUpdateHours ?? 8);
     $('opt-pingurl').value = opts.pingUrl || 'gstatic';
 
+    entrance?.disconnect();
     const container = $('groups-container');
     const focusedKey = container.contains(document.activeElement)
       ? document.activeElement.dataset.focusKey : null;
@@ -408,52 +431,49 @@
         }
       }
 
-      const groupActions = [];
-      const bolt = document.createElement('button');
-      bolt.type = 'button';
-      bolt.title = 'Smart Connect';
-      bolt.innerHTML = ICONS.bolt;
-      bolt.disabled = busy && !connected;
-      bolt.addEventListener('click', () => {
+      const active = connected && sec.items.some(p => p.id === snap.activeId);
+      routeGlobe(subscription, active && (connectedAt || snap.activeId), active && snap.sourceCountry, active && snap.exitCountry);
+      const actions = document.createElement('div');
+      actions.className = 'subscription-actions';
+      subscription.appendChild(actions);
+      actions.setAttribute('role', 'group');
+      actions.setAttribute('aria-label', sec.name);
+      function addAction(label, icon, title, handle) {
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.innerHTML = icon;
+        button.append(label);
+        button.title = title;
+        button.setAttribute('aria-label', title);
+        button.dataset.focusKey = sec.id + '-' + label;
+        button.addEventListener('click', handle);
+        actions.appendChild(button);
+        return button;
+      }
+      const smart = addAction('Smart Connect', ICONS.bolt, 'Smart Connect', () => {
         smartScope = sec.id;
         $('dlg-smart').showModal();
       });
-      groupActions.push(actionItem(bolt));
-
+      smart.disabled = busy && snap.state !== 'connected';
+      addAction('Speed Test', ICONS.speed, 'Speed Test', () => {
+        testScope = sec.id;
+        $('dlg-test').showModal();
+      });
       if (sec.group) {
-        const ref = document.createElement('button');
-        ref.type = 'button';
-        ref.className = 'card-action';
-        ref.title = 'Update subscription';
-        ref.innerHTML = ICONS.refresh;
-        ref.addEventListener('click', async () => {
+        const refresh = addAction('Update', ICONS.refresh, 'Update subscription', async () => {
           try {
             const n = await api().RefreshSubscription(sec.id);
             showToast(`Updated ${n} servers.`);
           } catch (e) { showToast(friendlyError(String(e))); }
         });
-        top.appendChild(ref);
+        refresh.disabled = !!updatingGroupId;
+        refresh.setAttribute('aria-busy', String(updatingGroupId === sec.id));
       }
-
-      const tst = document.createElement('button');
-      tst.type = 'button';
-      tst.title = 'Test servers';
-      tst.innerHTML = ICONS.speed;
-      tst.addEventListener('click', () => { testScope = sec.id; $('dlg-test').showModal(); });
-      groupActions.push(actionItem(tst));
-
-      const del = document.createElement('button');
-      del.type = 'button';
-      del.title = 'Delete group';
-      del.innerHTML = ICONS.trash;
-      del.addEventListener('click', () => {
+      addAction('Delete', ICONS.trash, 'Delete group', () => {
         openConfirm('Delete group?', `Remove "${sec.name}" and all ${sec.items.length} servers? This cannot be undone.`, 'Delete', () => {
           callSafe(() => api().DeleteGroup(sec.id));
         });
       });
-      groupActions.push(actionItem(del));
-
-      top.appendChild(actionButton(sec.name, groupActions));
 
       if (!isCollapsed && sec.items.length) {
         const listEl = document.createElement('div');
@@ -463,7 +483,13 @@
           const sel = data.selected === p.id;
           row.className = 'server-row' + (sel ? ' selected' : '');
           const q = qualityLabel(results[p.id]);
-          const qHtml = q ? `<span class="pill ${q.cls}">${esc(q.text)}</span>` : '';
+          const measurement = results[p.id];
+          const ping = measurement && !measurement.error && measurement.ping > 0 ? measurement.ping : '—';
+          const speed = measurement?.mbps > 0 ? measurement.mbps.toFixed(1) : '—';
+          const qHtml = `<span class="measurements" title="${q ? esc(q.text) : 'Not tested'}">
+            <span>${ping} ms <svg viewBox="0 0 18 16"><path d="M1 8h4l3-6 3 12 3-6h3"/></svg></span>
+            <span>${speed} Mbps <svg viewBox="0 0 18 16"><path d="M9 1v10m-4-4 4 4 4-4M3 14h12"/></svg></span>
+          </span>`;
           row.innerHTML = `
             <button type="button" class="server-info" aria-pressed="${sel}">
               <div class="server-name">${esc(p.name)}</div>
@@ -511,6 +537,7 @@
           acts.push(actionItem(rm));
           row.appendChild(actionButton(p.name, acts));
           listEl.appendChild(row);
+          if (entrance && !reduceMotion.matches) entrance.observe(row);
         }
         card.appendChild(listEl);
       }

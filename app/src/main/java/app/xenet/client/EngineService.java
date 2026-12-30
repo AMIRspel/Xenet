@@ -29,6 +29,36 @@ public final class EngineService extends VpnService {
   reconnectGate.clear();kind=action;state="starting";error="";done=0;diagJson="";results.clear();foreground();publish();String profile=intent.getStringExtra("profile"),scope=intent.getStringExtra("scope");
   io.execute(()->run(job,profile,scope==null?"":scope));return START_NOT_STICKY;
  }
+ private volatile String sourceCountry="",exitCountry="";
+ private volatile okhttp3.Call sourceCall,exitCall;
+
+ private void locate(int port){
+  boolean source=port==0;
+  okhttp3.Call previous=source?sourceCall:exitCall;
+  if(previous!=null)previous.cancel();
+  if(source)sourceCountry="";else exitCountry="";
+  try{
+   okhttp3.Call call=NetDiagnostics.countryCall(this,port);
+   if(source)sourceCall=call;else exitCall=call;
+   if(call==null)return;
+   call.enqueue(new okhttp3.Callback(){
+    public void onFailure(okhttp3.Call request,IOException e){}
+    public void onResponse(okhttp3.Call request,okhttp3.Response response){
+     try(okhttp3.Response r=response){
+      if(!r.isSuccessful()||r.body()==null)return;
+      String code=new JSONObject(r.peekBody(16384).string()).optString("country","");
+      if(!code.matches("[A-Z]{2}"))return;
+      main.post(()->{
+       if(request.isCanceled()||request!=(source?sourceCall:exitCall))return;
+       if(source)sourceCountry=code;else exitCountry=code;
+       publish();
+      });
+     }catch(Exception ignored){}
+    }
+   });
+  }catch(RuntimeException ignored){}
+ }
+
  private void run(Tasks.Job job,String selected,String scope){
   Store store=new Store(this);
   try {
@@ -36,9 +66,11 @@ public final class EngineService extends VpnService {
    total=target.size();job.check();
    if(VPN.equals(job.kind)){
     Profile p=null;for(Profile row:all)if(row.id.equals(selected))p=row;if(p==null)throw new IOException("NO_PROFILE");
+    if(!hasVpn())locate(0);
     runVpnLoop(job,p,false);
    } else if(SMART.equals(job.kind)){
     if(hasVpn())throw new IOException("OTHER_VPN");if(target.isEmpty())throw new IOException("NO_PROFILE");
+    locate(0);
     watchNetworks();
     Profile best=chooseTunnel(job,target,store,data,SmartSelector.SPEED.equals(selected),null);
     runVpnLoop(job,best,true);
@@ -206,7 +238,7 @@ public final class EngineService extends VpnService {
   conservativeMtu=false;
   activeProfileId=p.id;activeProfileName=p.name;
   if(!started){watchNetworks();startVpn(job,p);}
-  job.check();state="connected";publish();
+  job.check();state="connected";locate(vpnHttp);publish();
   long seen=networkVersion,stable=SystemClock.elapsedRealtime();int attempts=0,offlineTicks=0;
   TunnelHealth health=new TunnelHealth();
   health.reset(stable);
@@ -225,7 +257,7 @@ public final class EngineService extends VpnService {
     boolean speed=SmartSelector.SPEED.equals(request.getStringExtra("profile"));
     p=chooseTunnel(job,group,store,data,speed,p);
     seen=networkVersion;stable=SystemClock.elapsedRealtime();health.reset(stable);
-    state="connected";publish();
+    state="connected";locate(vpnHttp);publish();
     continue;
    }
    boolean manual=reconnectGate.take();
@@ -261,7 +293,8 @@ public final class EngineService extends VpnService {
      catch(InterruptedException stop){throw stop;}
      catch(Exception retry){if(attempts>=maxRetries)throw new IOException("RECONNECT_FAILED");}
     }
-    job.check();seen=networkVersion;stable=SystemClock.elapsedRealtime();health.reset(stable);state="connected";publish();
+    job.check();if(offline||changed||networkVersion!=seen)locate(0);
+    seen=networkVersion;stable=SystemClock.elapsedRealtime();health.reset(stable);state="connected";locate(vpnHttp);publish();
     continue;
    }
    if(manual||failed||(options.reconnect&&changed)){
@@ -280,7 +313,8 @@ public final class EngineService extends VpnService {
      catch(InterruptedException stop){throw stop;}
      catch(Exception retry){if(attempts>=options.retryCount)throw new IOException("RECONNECT_FAILED");}
     }
-    job.check();seen=networkVersion;stable=SystemClock.elapsedRealtime();health.reset(stable);state="connected";publish();
+    job.check();if(offline||changed||networkVersion!=seen)locate(0);
+    seen=networkVersion;stable=SystemClock.elapsedRealtime();health.reset(stable);state="connected";locate(vpnHttp);publish();
    }
    pause(job,500);
   }
@@ -511,9 +545,14 @@ public final class EngineService extends VpnService {
   main.postDelayed(()->{if(tasks.requiresReset(j)){XenetTileService.saveState(this,"idle","");java.lang.Process p=tunnelProcess;if(p!=null)p.destroy();try{if(tun!=null)tun.close();}catch(Exception ignored){}stopForeground(true);android.os.Process.killProcess(android.os.Process.myPid());}},3000);
  }
  private void stopNativeOnly(){
+  okhttp3.Call previous=exitCall;exitCall=null;if(previous!=null)previous.cancel();
+  exitCountry="";
   if(usingHev){TProxyService.stop();usingHev=false;}
   java.lang.Process p=tunnelProcess;tunnelProcess=null;if(p!=null){p.destroy();try{if(Build.VERSION.SDK_INT>=26)p.waitFor(250,TimeUnit.MILLISECONDS);else Thread.sleep(80);}catch(Exception ignored){}}stopCore();stopProbeCores();}
- private void cleanup(){pendingComparison.set(null);reconnectGate.clear();if(watcher!=null)try{((ConnectivityManager)getSystemService(CONNECTIVITY_SERVICE)).unregisterNetworkCallback(watcher);}catch(Exception ignored){}watcher=null;stopNativeOnly();try{if(tun!=null)tun.close();}catch(Exception ignored){}tun=null;activeProfileId="";activeProfileName="";}
+ private void cleanup(){
+  okhttp3.Call previous=sourceCall;sourceCall=null;if(previous!=null)previous.cancel();
+  sourceCountry="";
+  pendingComparison.set(null);reconnectGate.clear();if(watcher!=null)try{((ConnectivityManager)getSystemService(CONNECTIVITY_SERVICE)).unregisterNetworkCallback(watcher);}catch(Exception ignored){}watcher=null;stopNativeOnly();try{if(tun!=null)tun.close();}catch(Exception ignored){}tun=null;activeProfileId="";activeProfileName="";}
  private void pause(Tasks.Job job,int ms)throws InterruptedException{long end=SystemClock.elapsedRealtime()+ms;while(SystemClock.elapsedRealtime()<end){job.check();Thread.sleep(Math.min(100,Math.max(1,end-SystemClock.elapsedRealtime())));}job.check();}
  private boolean physicalNetwork(){ConnectivityManager cm=(ConnectivityManager)getSystemService(CONNECTIVITY_SERVICE);if(cm==null)return false;for(Network n:cm.getAllNetworks()){NetworkCapabilities c=cm.getNetworkCapabilities(n);if(c!=null&&c.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)&&!c.hasTransport(NetworkCapabilities.TRANSPORT_VPN))return true;}return false;}
  private void watchNetworks(){
@@ -552,7 +591,7 @@ public final class EngineService extends VpnService {
   Notification.Builder publicBuilder=Build.VERSION.SDK_INT>=26?new Notification.Builder(this,"xenet_engine"):new Notification.Builder(this);builder.setPublicVersion(publicBuilder.setShowWhen(false).setUsesChronometer(false).setSmallIcon(R.drawable.notice).setContentTitle("Xenet").setContentText("VPN or connection test is running").setVisibility(Notification.VISIBILITY_PUBLIC).build());
   Notification n=builder.build();if(Build.VERSION.SDK_INT>=34)startForeground(17,n,ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE);else startForeground(17,n);
  }
- private Bundle snapshot(){Bundle b=new Bundle();b.putString("state",state);b.putString("kind",kind);b.putString("error",error);b.putString("activeProfileId",activeProfileId);b.putString("activeProfileName",activeProfileName);b.putInt("done",done);b.putInt("total",total);b.putInt("subscriptionProxyPort",subscriptionProxyPort);b.putString("diagResult",diagJson);JSONArray a=new JSONArray();synchronized(results){for(Net.Result r:results.values())try{a.put(r.json());}catch(Exception ignored){}}b.putString("results",a.toString());return b;}
+ private Bundle snapshot(){Bundle b=new Bundle();b.putString("state",state);b.putString("kind",kind);b.putString("error",error);b.putString("activeProfileId",activeProfileId);b.putString("sourceCountry",sourceCountry);b.putString("exitCountry",exitCountry);b.putString("activeProfileName",activeProfileName);b.putInt("done",done);b.putInt("total",total);b.putInt("subscriptionProxyPort",subscriptionProxyPort);b.putString("diagResult",diagJson);JSONArray a=new JSONArray();synchronized(results){for(Net.Result r:results.values())try{a.put(r.json());}catch(Exception ignored){}}b.putString("results",a.toString());return b;}
  private void send(Messenger m){try{Message msg=Message.obtain(null,STATE);msg.setData(snapshot());m.send(msg);}catch(RemoteException e){clients.remove(m);}}
  private void publish(){XenetTileService.saveState(this,state,activeProfileName);main.post(()->{if(!state.equals("idle"))foreground();for(Messenger m:new ArrayList<>(clients))send(m);});}
  @Override public void onRevoke(){cancel();}

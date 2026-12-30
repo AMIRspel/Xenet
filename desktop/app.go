@@ -32,6 +32,8 @@ type App struct {
 	state           string
 	kind            string
 	activeID        string
+	sourceCountry   string
+	exitCountry     string
 	activeName      string
 	connectedAt     int64
 	activeTun       bool
@@ -44,6 +46,7 @@ type App struct {
 	restoreProxy    func() error
 	lifecycle       sync.Mutex // Serializes engine, proxy and test transitions.
 	taskCancel      context.CancelFunc
+	sourceCancel    context.CancelFunc
 	smartCancel     context.CancelFunc
 	stopAutoSub     chan struct{}
 	shutdownOnce    sync.Once
@@ -143,6 +146,7 @@ func (a *App) GetSnapshot() model.AppSnapshot {
 	activeTun := a.activeTun
 	kind := a.kind
 	activeID := a.activeID
+	source, exit := a.sourceCountry, a.exitCountry
 	activeName := a.activeName
 	connectedAt := a.connectedAt
 	done := a.done
@@ -170,6 +174,8 @@ func (a *App) GetSnapshot() model.AppSnapshot {
 		Kind:            kind,
 		Mode:            mode,
 		ActiveID:        activeID,
+		SourceCountry:   source,
+		ExitCountry:     exit,
 		ActiveName:      activeName,
 		Done:            done,
 		Total:           total,
@@ -569,6 +575,21 @@ func (a *App) launch(p model.Profile, opts model.ConnectionOptions, health *reco
 	a.mu.Unlock()
 	a.emit()
 
+	// TUN changes kernel routes. Finish the direct probe before installing it.
+	// Proxy mode leaves direct sockets alone, so startup can run concurrently.
+	if enableTUN {
+		a.locateSource(context.Background())
+	} else {
+		ctx, cancel := context.WithCancel(context.Background())
+		a.mu.Lock()
+		a.sourceCountry = ""
+		a.sourceCancel = cancel
+		a.mu.Unlock()
+		go func() {
+			defer cancel()
+			a.locateSource(ctx)
+		}()
+	}
 	inst, err := core.Start(p, health.runtimeOptions(opts), enableTUN, true)
 	return a.attachTunnel(inst, err, p, opts, health, enableTUN)
 }
@@ -596,6 +617,7 @@ func (a *App) attachTunnel(inst *core.Instance, err error, p model.Profile, opts
 
 	a.mu.Lock()
 	a.engine = inst
+	a.exitCountry = ""
 	a.restoreProxy = restore
 	a.activeTun = enableTUN
 	a.connectedAt = time.Now().UnixMilli()
@@ -608,6 +630,17 @@ func (a *App) attachTunnel(inst *core.Instance, err error, p model.Profile, opts
 	a.taskCancel = cancel
 	a.mu.Unlock()
 	go a.watch(ctx, inst, p, opts, health)
+	go func() {
+		country := nettest.Country(ctx, inst.HTTPPort)
+		a.mu.Lock()
+		if a.engine != inst || ctx.Err() != nil || country == "" {
+			a.mu.Unlock()
+			return
+		}
+		a.exitCountry = country
+		a.mu.Unlock()
+		a.emit()
+	}()
 	return nil
 }
 
@@ -622,6 +655,10 @@ func (a *App) disconnectLocked() error {
 	a.recoveryID++
 	a.mu.Lock()
 	cancel := a.taskCancel
+	if a.sourceCancel != nil {
+		a.sourceCancel()
+		a.sourceCancel = nil
+	}
 	if a.smartCancel != nil {
 		a.smartCancel()
 		a.smartCancel = nil
@@ -652,6 +689,7 @@ func (a *App) disconnectLocked() error {
 	a.activeName = ""
 	a.connectedAt = 0
 	a.activeTun = false
+	a.exitCountry = ""
 	if restoreErr != nil {
 		a.lastErr = restoreErr.Error()
 	} else {
@@ -805,7 +843,7 @@ func (a *App) StartRealTest(scope string) error {
 	return nil
 }
 
-const DesktopVersion = "1.7.8"
+const DesktopVersion = "1.7.9"
 
 // RunSpeedTest runs the dedicated Cloudflare Speed Test (Direct + VPN if connected).
 func (a *App) RunSpeedTest() model.SpeedReport {
@@ -873,5 +911,21 @@ func (a *App) autoSubLoop() {
 		case <-a.stopAutoSub:
 			return
 		}
+	}
+}
+
+// An unavailable source is shown as unknown. Discard replies from a previous connection.
+func (a *App) locateSource(ctx context.Context) {
+	source := nettest.Country(ctx, 0)
+	a.mu.Lock()
+	if ctx.Err() != nil {
+		a.mu.Unlock()
+		return
+	}
+	a.sourceCountry = source
+	visible := a.engine != nil && source != ""
+	a.mu.Unlock()
+	if visible {
+		a.emit()
 	}
 }

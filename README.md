@@ -4,9 +4,9 @@
 
 [Website](https://amirspel.github.io/Xenet/) · [Release notes](https://github.com/AMIRspel/Xenet/releases/latest) · [Support](https://t.me/XenetSup)
 
-### Download Xenet · v1.7.8
+### Download Xenet · v1.7.9
 
-<a href="https://github.com/AMIRspel/Xenet/releases/download/v1.7.8/Xenet-1.7.8-universal.apk"><img src="design/readme/android.svg" width="156" alt="Download Android · Universal APK"></a> <a href="https://github.com/AMIRspel/Xenet/releases/download/v1.7.8/Xenet-1.7.8-windows-amd64.zip"><img src="design/readme/windows.svg" width="156" alt="Download Windows · ZIP"></a> <a href="https://github.com/AMIRspel/Xenet/releases/download/v1.7.8/Xenet-1.7.8-linux-amd64.deb"><img src="design/readme/debian.svg" width="156" alt="Download Linux · DEB"></a> <a href="https://github.com/AMIRspel/Xenet/releases/download/v1.7.8/Xenet-1.7.8-linux-amd64.tar.gz"><img src="design/readme/portable.svg" width="156" alt="Download Linux · TAR.GZ"></a>
+<a href="https://github.com/AMIRspel/Xenet/releases/download/v1.7.9/Xenet-1.7.9-universal.apk"><img src="design/readme/android.svg" width="156" alt="Download Android · Universal APK"></a> <a href="https://github.com/AMIRspel/Xenet/releases/download/v1.7.9/Xenet-1.7.9-windows-amd64.zip"><img src="design/readme/windows.svg" width="156" alt="Download Windows · ZIP"></a> <a href="https://github.com/AMIRspel/Xenet/releases/download/v1.7.9/Xenet-1.7.9-linux-amd64.deb"><img src="design/readme/debian.svg" width="156" alt="Download Linux · DEB"></a> <a href="https://github.com/AMIRspel/Xenet/releases/download/v1.7.9/Xenet-1.7.9-linux-amd64.tar.gz"><img src="design/readme/portable.svg" width="156" alt="Download Linux · TAR.GZ"></a>
 
 <sub>Android 7+ · Windows 10 / 11 · Linux x86_64</sub>
 
@@ -15,11 +15,11 @@
 <details>
 <summary><b>Which file should I choose?</b></summary>
 
-- **Android** — The universal APK works across supported devices. For a smaller file, choose [ARM64](https://github.com/AMIRspel/Xenet/releases/download/v1.7.8/Xenet-1.7.8-arm64-v8a.apk), [ARMv7](https://github.com/AMIRspel/Xenet/releases/download/v1.7.8/Xenet-1.7.8-armeabi-v7a.apk), [x86](https://github.com/AMIRspel/Xenet/releases/download/v1.7.8/Xenet-1.7.8-x86.apk) or [x86_64](https://github.com/AMIRspel/Xenet/releases/download/v1.7.8/Xenet-1.7.8-x86_64.apk). Back up your profiles before upgrading from v1.1 or v1.2 because the signing key changed.
+- **Android** — The universal APK works across supported devices. For a smaller file, choose [ARM64](https://github.com/AMIRspel/Xenet/releases/download/v1.7.9/Xenet-1.7.9-arm64-v8a.apk), [ARMv7](https://github.com/AMIRspel/Xenet/releases/download/v1.7.9/Xenet-1.7.9-armeabi-v7a.apk), [x86](https://github.com/AMIRspel/Xenet/releases/download/v1.7.9/Xenet-1.7.9-x86.apk) or [x86_64](https://github.com/AMIRspel/Xenet/releases/download/v1.7.9/Xenet-1.7.9-x86_64.apk). Back up your profiles before upgrading from v1.1 or v1.2 because the signing key changed.
 - **Windows** — Extract the entire ZIP into a writable folder and run `Xenet.exe`. Keep the bundled files together.
 - **Linux** — Open the DEB on Debian or Ubuntu. For a portable copy, extract the TAR.GZ archive and run `./Xenet` from its folder.
 
-**SHA-256**　[Android](https://github.com/AMIRspel/Xenet/releases/download/v1.7.8/SHA256SUMS.txt) · [Windows & Linux](https://github.com/AMIRspel/Xenet/releases/download/v1.7.8/DESKTOP-SHA256SUMS.txt)
+**SHA-256**　[Android](https://github.com/AMIRspel/Xenet/releases/download/v1.7.9/SHA256SUMS.txt) · [Windows & Linux](https://github.com/AMIRspel/Xenet/releases/download/v1.7.9/DESKTOP-SHA256SUMS.txt)
 
 </details>
 
@@ -60,6 +60,8 @@ On Windows or Linux, switch to **TUN** if your calling app ignores the system pr
 
 <details>
 <summary><b>What does Xenet check in the background?</b></summary>
+
+For the subscription globe, Xenet requests country codes from Cloudflare’s `speed.cloudflare.com/meta` on the original connection and through the active tunnel. Each request exposes that connection’s public IP to Cloudflare. Xenet keeps only the two country codes in memory for the map. The dots mark approximate country centers. An unavailable country appears as **Unknown**.
 
 While connected, Xenet sends a small HTTPS request through the tunnel about once a minute to the selected Google or Cloudflare endpoint. If it fails, Xenet tries the other provider. Repeated failures can trigger recovery. Auto MTU can retry at 1280 bytes. A manual MTU stays fixed.
 

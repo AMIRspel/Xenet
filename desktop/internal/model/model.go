@@ -115,6 +115,8 @@ type AppSnapshot struct {
 	Kind            string    `json:"kind"`  // "vpn", "ping", "real", "smart"
 	Mode            string    `json:"mode"`  // "proxy", "tun"
 	ActiveID        string    `json:"activeId"`
+	SourceCountry   string    `json:"sourceCountry"`
+	ExitCountry     string    `json:"exitCountry"`
 	ActiveName      string    `json:"activeName"`
 	Done            int       `json:"done"`
 	Total           int       `json:"total"`

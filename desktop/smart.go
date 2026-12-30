@@ -50,6 +50,9 @@ func (a *App) SmartConnect(scope, mode string) error {
 	a.emit()
 	go func() {
 		defer cancel()
+		if port == 0 {
+			a.locateSource(ctx)
+		}
 		a.selectTunnel(ctx, cancel, profiles, opts, mode, id, port)
 	}()
 	return nil
