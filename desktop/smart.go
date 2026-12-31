@@ -13,11 +13,11 @@ import (
 	"app.xenet.desktop/internal/sysnet"
 )
 
-func (a *App) ConnectBest(scope string) error { return a.SmartConnect(scope, "daily") }
+func (a *App) ConnectBest(scope string) error { return a.SmartConnect(scope, "speed") }
 
 // SmartConnect keeps the current engine and recovery watcher alive during comparisons.
 func (a *App) SmartConnect(scope, mode string) error {
-	if mode != "daily" && mode != "speed" {
+	if mode != "speed" {
 		return errors.New("BAD_OPTIONS")
 	}
 	a.lifecycle.Lock()

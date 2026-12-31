@@ -10,12 +10,12 @@ public final class MainActivity extends Activity {
  private final Messenger receiver=new Messenger(new Handler(Looper.getMainLooper(),m->{if(m.what==EngineService.STATE){Bundle b=m.getData();state=b.getString("state","idle");activeName=b.getString("activeProfileName","");activeId=b.getString("activeProfileId","");sourceCountry=b.getString("sourceCountry","");exitCountry=b.getString("exitCountry","");if(data!=null&&!activeId.isEmpty()&&EngineService.VPN.equals(b.getString("kind",""))){try{data.put("selected",activeId);}catch(Exception ignored){}}String next=b.getString("kind","");if(!next.isEmpty())kind=next;done=b.getInt("done");total=b.getInt("total");subscriptionProxyPort=b.getInt("subscriptionProxyPort");checkEntryUpdate();String e=b.getString("error","");lastError=e.equals("CANCELLED")||e.equals("BUSY")||EngineService.DIAG.equals(kind)?"":e;try{JSONArray a=new JSONArray(b.getString("results","[]"));for(int i=0;i<a.length();i++){JSONObject r=a.getJSONObject(i);results.put(r.getString("id"),r);}}catch(Exception ignored){}if(state.equals("idle")&&!pendingApplyProfile.isEmpty()){String reconnectId=pendingApplyProfile;pendingApplyProfile="";command(EngineService.VPN,reconnectId,"");}updateStatus();rebuild(true);}return true;}));
  private final SubscriptionJob.Listener subscriptionListener=this::subscriptionChanged;
  private final ServiceConnection connection=new ServiceConnection(){public void onServiceConnected(ComponentName n,IBinder b){remote=new Messenger(b);try{Message m=Message.obtain(null,EngineService.REGISTER);m.replyTo=receiver;remote.send(m);}catch(Exception ignored){}}public void onServiceDisconnected(ComponentName n){remote=null;state="idle";lastError="ENGINE_RESET";updateStatus();}};
- @Override public void onCreate(Bundle saved){super.onCreate(saved);dark=getSharedPreferences("xenet-ui",0).getBoolean("dark",false);collapsed.addAll(getPreferences(0).getStringSet("collapsed",new HashSet<>()));if(saved!=null){pendingProfile=saved.getString("profile","");pageId=saved.getString("serverPage");}layout();load();}
+ @Override public void onCreate(Bundle saved){super.onCreate(saved);dark=getSharedPreferences("xenet-ui",0).getBoolean("dark",false);collapsed.addAll(getPreferences(0).getStringSet("collapsed",new HashSet<>()));if(saved!=null){pendingProfile=saved.getString("profile","");pageId=saved.getString("serverPage");pendingSmartScope=saved.getString("smartScope","");}layout();load();}
  @Override protected void onStart(){super.onStart();checkOnEntry=true;SubscriptionJob.attach(subscriptionListener);if(power!=null)power.setActive(true);bound=bindService(new Intent(this,EngineService.class).setAction(EngineService.CONTROL),connection,BIND_AUTO_CREATE);}
  @Override protected void onResume(){super.onResume();checkAutoUpdateSubscriptions();}
  @Override protected void onStop(){checkOnEntry=false;SubscriptionJob.detach(subscriptionListener);if(power!=null)power.setActive(false);if(bound){try{if(remote!=null){Message unregister=Message.obtain(null,EngineService.UNREGISTER);unregister.replyTo=receiver;remote.send(unregister);}unbindService(connection);}catch(Exception ignored){}bound=false;}super.onStop();}
  @Override protected void onDestroy(){if(currentSheet!=null&&currentSheet.isShowing())try{currentSheet.dismiss();}catch(Exception ignored){}io.shutdown();super.onDestroy();}
- @Override protected void onSaveInstanceState(Bundle b){b.putString("profile",pendingProfile);b.putString("serverPage",pageId);super.onSaveInstanceState(b);}
+ @Override protected void onSaveInstanceState(Bundle b){b.putString("profile",pendingProfile);b.putString("serverPage",pageId);b.putString("smartScope",pendingSmartScope);super.onSaveInstanceState(b);}
  private boolean busy(){return !state.equals("idle");}private int dp(int x){return (int)(x*getResources().getDisplayMetrics().density+.5f);}private void notice(String s){if(isDestroyed()||s==null||s.isEmpty())return;if(sheetNotice!=null&&currentSheet!=null&&currentSheet.isShowing()){sheetNotice.showMessage(s);ScrollView shown=sheetScroll;if(shown!=null)shown.post(()->shown.smoothScrollTo(0,0));}else if(homeNotice!=null)homeNotice.showMessage(s);}
  private Typeface face(boolean bold){String f=bold?"fonts/Manrope-650.ttf":"fonts/Manrope-400.ttf";Typeface t=fonts.get(f);if(t==null){t=Typeface.createFromAsset(getAssets(),f);fonts.put(f,t);}return t;}
  private TextView text(String value,int size,boolean bold,int color){TextView t=new TextView(this);t.setText(value);t.setTextSize(size);t.setTypeface(face(bold));t.setTextColor(color);t.setIncludeFontPadding(false);t.setLineSpacing(0,1.15f);t.setGravity(Gravity.CENTER_VERTICAL);return t;}
@@ -30,7 +30,7 @@ public final class MainActivity extends Activity {
  private void openUrl(String url){try{startActivity(new Intent(Intent.ACTION_VIEW,Uri.parse(url)));}catch(Exception e){notice("No app can open this link.");}}
  private void openContact(String id){openUrl("https://t.me/"+id);}
  private void toggleTheme(){int position=list.getFirstVisiblePosition(),offset=list.getChildCount()>0?list.getChildAt(0).getTop():0;dark=!dark;getSharedPreferences("xenet-ui",0).edit().putBoolean("dark",dark).apply();layout();list.setSelectionFromTop(Math.min(position,rows.size()),offset);}
- private void layout(){if(power!=null)power.dispose();ink=Color.parseColor(dark?"#ffffff":"#0e0e0e");paper=Color.parseColor(dark?"#000000":"#f6f6f6");card=Color.parseColor(dark?"#1d1d1d":"#FFFFFF");muted=Color.parseColor(dark?"#bebebe":"#595959");line=Color.parseColor(dark?"#4e4e4e":"#c9c9c9");FrameLayout screenFrame=new FrameLayout(this);screenFrame.setLayoutDirection(View.LAYOUT_DIRECTION_LTR);screenFrame.setBackgroundColor(paper);screenFrame.addView(new AmbientWaves(this,dark),new FrameLayout.LayoutParams(-1,-1));root=col();root.setLayoutDirection(View.LAYOUT_DIRECTION_LTR);screenFrame.addView(root,new FrameLayout.LayoutParams(-1,-1));setContentView(screenFrame);
+ private void layout(){if(power!=null)power.dispose();ink=Color.parseColor(dark?"#ffffff":"#0e0e0e");paper=Color.parseColor(dark?"#000000":"#f6f6f6");card=Color.parseColor(dark?"#1d1d1d":"#FFFFFF");muted=Color.parseColor(dark?"#bebebe":"#595959");line=Color.parseColor(dark?"#4e4e4e":"#c9c9c9");FrameLayout screenFrame=new FrameLayout(this);screenFrame.setLayoutDirection(View.LAYOUT_DIRECTION_LTR);screenFrame.setBackgroundColor(paper);root=col();root.setLayoutDirection(View.LAYOUT_DIRECTION_LTR);screenFrame.addView(root,new FrameLayout.LayoutParams(-1,-1));setContentView(screenFrame);
   if(Build.VERSION.SDK_INT>=30)getWindow().setDecorFitsSystemWindows(false);else getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_LAYOUT_STABLE|View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN);
   screenFrame.setOnApplyWindowInsetsListener((v,i)->{v.setPadding(i.getSystemWindowInsetLeft(),i.getSystemWindowInsetTop(),i.getSystemWindowInsetRight(),i.getSystemWindowInsetBottom());return i;});screenFrame.requestApplyInsets();getWindow().setStatusBarColor(Build.VERSION.SDK_INT<23?Color.BLACK:paper);getWindow().setNavigationBarColor(Build.VERSION.SDK_INT<26?Color.BLACK:paper);if(Build.VERSION.SDK_INT>=23)getWindow().getDecorView().setSystemUiVisibility((getWindow().getDecorView().getSystemUiVisibility()&~View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR)|(dark?0:View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR));
   if(Build.VERSION.SDK_INT>=26){int flags=getWindow().getDecorView().getSystemUiVisibility();getWindow().getDecorView().setSystemUiVisibility(dark?flags&~View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR:flags|View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR);}
@@ -61,7 +61,7 @@ public final class MainActivity extends Activity {
   LinearLayout dock=col();dock.setPadding(dp(20),dp(10),dp(20),dp(8));add(dock,button("Add Config",R.drawable.ic_server,true,this::addMenu),-1,56,0);gap(dock,8);LinearLayout contacts=row();String[] urls={"https://t.me/XenetVPN","https://t.me/XenetBot","https://t.me/XenetSup","https://github.com/AMIRspel/Xenet"},labels={"Channel","Bot","Support","GitHub"};int[] icons={R.drawable.ic_channel,R.drawable.ic_bot,R.drawable.ic_support,R.drawable.ic_github};for(int j=0;j<4;j++){final String targetUrl=urls[j];LinearLayout cell=row();cell.setGravity(Gravity.CENTER);cell.setContentDescription(labels[j]);add(cell,icon(icons[j],muted),16,16,0);add(cell,new View(this),4,1,0);TextView label=text(labels[j],12.5f,true,muted);label.setGravity(Gravity.CENTER);label.setMaxLines(1);add(cell,label,-2,-2,0);tap(cell,12,()->openUrl(targetUrl));add(contacts,cell,0,44,1);}add(dock,contacts,-1,44,0);add(root,dock,-1,-2,0);homeNotice=new InlineNotice(this,ink,card,line,face(false),true);screenFrame.addView(homeNotice,new FrameLayout.LayoutParams(-1,-2,Gravity.TOP|Gravity.CENTER_HORIZONTAL));rebuild(false);updateStatus();if(SubscriptionJob.running())subscriptionBanner(SubscriptionFeedback.running());
  }
  private void updateStatus(){if(status==null)return;String title="Ready to connect",hint=profiles.isEmpty()?"Add a config to get started.":"Select a server, then tap Connect.";power.stateChanged();String visibleState=power.presentedState();
-  routeTimeline.update(this,visibleState.equals("connected"),activeId,sourceCountry,exitCountry);
+  routeTimeline.update(this,visibleState.equals("connected"),power.animateRoute,activeId,sourceCountry,exitCountry);
   switch(visibleState){case "connected":title="You're connected";hint="Tap the button to disconnect.";break;case "waiting_network":title="Waiting for internet…";hint="Paused while offline — will reconnect automatically.";break;case "reconnecting":title="Reconnecting…";hint="Keeping the tunnel open while the network recovers.";break;case "starting":title=kind.equals(EngineService.VPN)?"Connecting…":kind.equals(EngineService.SMART)?"Comparing servers…":kind.equals(EngineService.DIAG)?"Checking VPN…":"Preparing test…";hint="Tap again to cancel.";break;case "testing":title=kind.equals(EngineService.SMART)?"Comparing servers…":kind.equals(EngineService.DIAG)?"Checking VPN…":"Testing your servers";hint=kind.equals(EngineService.DIAG)?"Verifying connection through your selected server":done+" of "+total+" checked · tap to stop";break;case "stopping":title="Stopping…";hint="Please wait a moment.";break;}
   if(state.equals("idle")&&!lastError.isEmpty()){title="Something needs attention";hint=message(lastError);}status.setText(title);
   helper.setVisibility(visibleState.equals("connected")?View.GONE:View.VISIBLE);
@@ -279,7 +279,12 @@ public final class MainActivity extends Activity {
     LinearLayout labels=col();
     h.title=text("",header?18:15,true,header?Color.WHITE:ink);
     if(header)h.title.setTypeface(fonts.get("fonts/Manrope-800.ttf"));
+    // Keep the name column physically on the left even when the first
+    // strong character follows a flag, warning sign or RTL marker.
+    h.title.setLayoutDirection(View.LAYOUT_DIRECTION_LTR);
+    h.title.setTextDirection(View.TEXT_DIRECTION_LTR);
     h.title.setTextAlignment(View.TEXT_ALIGNMENT_VIEW_START);
+    h.title.setGravity(Gravity.START|Gravity.CENTER_VERTICAL);
     h.title.setMaxLines(header?2:1);
     h.title.setEllipsize(TextUtils.TruncateAt.END);
     h.sub=text("",header?14:13,false,header?0xffbebebe:muted);
@@ -362,7 +367,7 @@ public final class MainActivity extends Activity {
    h.boundRow=r;
    String title=r.title;
    if(!header&&title.trim().isEmpty())title=r.p.host.isEmpty()?r.p.protocol.toUpperCase(Locale.ROOT):r.p.host;
-   h.title.setText(title);
+   h.title.setText(android.text.BidiFormatter.getInstance(false).unicodeWrap(title));
    if(header)h.title.setMaxLines(empty?2:1);
    if(header){
     int refreshVisibility=r.group==null?View.GONE:View.VISIBLE;
@@ -878,24 +883,13 @@ public final class MainActivity extends Activity {
    });
   });
  }
- private String pendingSmartMode=SmartSelector.DAILY;
  private void smartConnect(String scope){
   if(!state.equals("connected")&&!canEdit())return;
   if(working){notice("Wait for the subscription update to finish.");return;}
-  sheet("Smart Connect",(box,dialog)->{
-   add(box,text("Everyday favors a stable response while downloading. Maximum speed compares longer downloads and uses more data.",16,false,muted),-1,-2,0);
-   gap(box,16);
-   add(box,button("Everyday",R.drawable.ic_bolt,true,()->{dialog.dismiss();prepareSmart(scope,SmartSelector.DAILY);}),-1,-2,0);
-   gap(box,10);
-   add(box,button("Maximum speed",R.drawable.ic_speed,false,()->{dialog.dismiss();prepareSmart(scope,SmartSelector.SPEED);}),-1,-2,0);
-  });
- }
- private void prepareSmart(String scope,String mode){
-  pendingSmartMode=mode;
   int n=0;for(Profile p:profiles)if(p.inScope(scope))n++;
   if(n==0){notice("Add a server first.");return;}
   if(!getSharedPreferences("xenet-controls",0).getBoolean("consent",false)){
-   confirm("Before connecting","Xenet routes other apps through your selected server. Engine connections bypass the tunnel to avoid loops. Subscription updates use the active Xenet proxy when available; otherwise they connect directly. Only use trusted servers. This experimental build has not passed security or leak audits.","Continue",()->{getSharedPreferences("xenet-controls",0).edit().putBoolean("consent",true).apply();prepareSmart(scope,mode);});
+   confirm("Before connecting","Xenet routes other apps through your selected server. Engine connections bypass the tunnel to avoid loops. Subscription updates use the active Xenet proxy when available; otherwise they connect directly. Only use trusted servers. This experimental build has not passed security or leak audits.","Continue",()->{getSharedPreferences("xenet-controls",0).edit().putBoolean("consent",true).apply();smartConnect(scope);});
    return;
   }
   pendingSmartScope=scope;
@@ -907,7 +901,7 @@ public final class MainActivity extends Activity {
   });
  }
  private void launchSmartConnect(String scope){
-  command(EngineService.SMART,pendingSmartMode,scope);
+  command(EngineService.SMART,"",scope);
  }
  private void openDiagnostics(){
   boolean vpnOn=state.equals("connected")&&subscriptionProxyPort>0;
@@ -1119,6 +1113,7 @@ public final class MainActivity extends Activity {
   private boolean active=true,scrolling,inViewport=true;
   private long epoch=SystemClock.uptimeMillis();
   private String seen="";
+  private boolean animateRoute;
   private Shader surface,mintSurface,edge,mintEdge,halo,onlineHalo;
   Power(){super(MainActivity.this);setFocusable(true);setClickable(true);setOnClickListener(v->{performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);connect();});}
   private boolean motion(){
@@ -1129,9 +1124,9 @@ public final class MainActivity extends Activity {
    return active&&inViewport&&!scrolling&&isAttachedToWindow()&&getWindowVisibility()==VISIBLE&&isShown()&&motion();
   }
   private void animateFrame(){
-   if(!rendering())return;
-   invalidate();
-   postDelayed(tick,spinning(state)||finishDuration>0?16:66);
+   if(!rendering()||(!spinning(seen)&&finishDuration==0))return;
+   postInvalidateOnAnimation();
+   postOnAnimation(tick);
   }
   private void schedule(){
    removeCallbacks(tick);
@@ -1157,7 +1152,9 @@ public final class MainActivity extends Activity {
     float angle=logoAngle(now);
     removeCallbacks(reveal);
     finishDuration=0;
-    if(state.equals("connected")&&rendering()&&(spinning(seen)||seen.equals("idle"))){
+    // A service snapshot after binding can jump straight from idle to connected.
+    animateRoute=state.equals("connected")&&spinning(seen)&&rendering();
+    if(animateRoute){
      settleFrom=angle;
      settleStart=now;
      finishDuration=Math.max(280,Math.round((360-angle)*4.3f));
@@ -1169,7 +1166,17 @@ public final class MainActivity extends Activity {
    }
    invalidate();
   }
-  void setActive(boolean value){active=value;schedule();invalidate();}
+  void setActive(boolean value){
+   active=value;
+   if(!value){
+    removeCallbacks(reveal);
+    finishDuration=0;
+    seen="";
+    animateRoute=false;
+   }
+   schedule();
+   invalidate();
+  }
   void dispose(){removeCallbacks(reveal);finishDuration=0;active=false;removeCallbacks(tick);if(press!=null)press.cancel();}
   @Override protected void onAttachedToWindow(){super.onAttachedToWindow();active=true;schedule();}
   @Override protected void onDetachedFromWindow(){dispose();super.onDetachedFromWindow();}

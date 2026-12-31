@@ -43,7 +43,7 @@ final class RouteMap extends FrameLayout {
         private long started;
         private JSONArray from, to;
 
-        void update(Context context, boolean connected, String id, String origin, String exit) {
+        void update(Context context, boolean connected, boolean animate, String id, String origin, String exit) {
             String next = connected ? id + "/" + origin + "/" + exit : "";
             if (next.equals(key)) return;
             if (connected && countries.isEmpty()) {
@@ -59,7 +59,7 @@ final class RouteMap extends FrameLayout {
                 }
             }
             key = next;
-            started = SystemClock.uptimeMillis();
+            started = animate ? SystemClock.uptimeMillis() : 0;
             from = connected ? countries.get(origin) : null;
             to = connected ? countries.get(exit) : null;
         }
@@ -99,9 +99,9 @@ final class RouteMap extends FrameLayout {
             from = a;
             to = b;
             started = timeline.started;
-            motion = Build.VERSION.SDK_INT>=26 ? ValueAnimator.areAnimatorsEnabled()
+            motion = started != 0 && (Build.VERSION.SDK_INT>=26 ? ValueAnimator.areAnimatorsEnabled()
                 : Settings.Global.getFloat(getContext().getContentResolver(),
-                    Settings.Global.ANIMATOR_DURATION_SCALE,1)>0;
+                    Settings.Global.ANIMATOR_DURATION_SCALE,1)>0);
             requestLayout();
             invalidate();
         }

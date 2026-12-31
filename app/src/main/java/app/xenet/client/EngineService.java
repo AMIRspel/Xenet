@@ -62,7 +62,7 @@ public final class EngineService extends VpnService {
     if(hasVpn())throw new IOException("OTHER_VPN");if(target.isEmpty())throw new IOException("NO_PROFILE");
     locate(0);
     watchNetworks();
-    Profile best=chooseTunnel(job,target,store,data,SmartSelector.SPEED.equals(selected),null);
+    Profile best=chooseTunnel(job,target,store,data,null);
     runVpnLoop(job,best,true);
    } else if(DIAG.equals(job.kind)){
     if(hasVpn())throw new IOException("OTHER_VPN");
@@ -134,7 +134,9 @@ public final class EngineService extends VpnService {
    }
   }
  }
- private Profile chooseTunnel(Tasks.Job job,List<Profile> target,Store store,JSONObject data,boolean speed,Profile active)throws Exception{
+ private Profile chooseTunnel(Tasks.Job job,List<Profile> target,Store store,JSONObject data,Profile active)throws Exception{
+  // Both a new tunnel and a switch on an active VPN use the same speed ranking.
+  final boolean speed=true;
   String current=active==null?"":active.id;
   String link=physicalKey();
   long now=System.currentTimeMillis();
@@ -244,8 +246,7 @@ public final class EngineService extends VpnService {
     for(Profile row:Store.profiles(data)){
      if(scope==null||scope.isEmpty()||row.group.equals(scope)||("manual".equals(scope)&&row.group.isEmpty()))group.add(row);
     }
-    boolean speed=SmartSelector.SPEED.equals(request.getStringExtra("profile"));
-    p=chooseTunnel(job,group,store,data,speed,p);
+    p=chooseTunnel(job,group,store,data,p);
     seen=networkVersion;stable=SystemClock.elapsedRealtime();health.reset(stable);
     state="connected";locate(vpnHttp);publish();
     continue;

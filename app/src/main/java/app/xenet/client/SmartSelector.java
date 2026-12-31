@@ -5,7 +5,6 @@ import java.util.concurrent.*;
 
 /** Two-stage selection. History only schedules probes, never substitutes for live evidence. */
 final class SmartSelector {
- static final String DAILY="daily", SPEED="speed";
  interface Probe { Sample run(Profile p,boolean full)throws Exception; }
  interface Progress { void update(int done,int total); }
 

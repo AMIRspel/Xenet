@@ -48,7 +48,7 @@ const routeMap = (() => {
     route.bezierCurveTo(x+.45*dx+bend,y,u-.45*dx-bend,v,u,v);
     function frame(now) {
       if (!canvas.isConnected) return;
-      const elapsed = reduced.matches ? 2600 : now-started;
+      const elapsed = reduced.matches ? 2600 : Math.min(2600,now-started);
       const t = Math.min(1,Math.max(0,elapsed/1700));
       const travel = t*t*(3-2*t);
       ctx.clearRect(0,0,w,h);
@@ -74,7 +74,7 @@ const routeMap = (() => {
     if (a || b) frame(performance.now());
   }
 
-  return async (card, session, source, exit) => {
+  return async (card, session, source, exit, animate) => {
     observer?.disconnect();
     const canvas = document.createElement('canvas');
     canvas.setAttribute('aria-hidden','true');
@@ -89,7 +89,7 @@ const routeMap = (() => {
       const key = [session,source,exit].join('/');
       if (lastKey !== key) {
         lastKey = key;
-        started = performance.now();
+        started = animate ? performance.now() : -Infinity;
       }
       if (a && b) label.textContent = a[2] + '  →  ' + b[2];
       else if (b) label.textContent = 'VPN exit  ·  ' + b[2];

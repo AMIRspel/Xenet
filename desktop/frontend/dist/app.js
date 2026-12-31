@@ -23,13 +23,14 @@
 
   const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)');
   const logo = $('power-btn').querySelector('.power-logo');
-  let spinStart = null, frame, finish, previousState;
+  let spinStart = null, frame, finish, animateRoute = false;
   function showConnection(state) {
     const now = performance.now();
     const starting = ['starting', 'testing', 'reconnecting', 'waiting_network'].includes(state);
     const success = state === 'connected';
-    const fresh = success && previousState && !['connected', 'testing', 'starting', 'reconnecting'].includes(previousState);
-    previousState = state;
+    // A snapshot can describe an existing tunnel when the window opens.
+    // Only settle a turn the user actually saw start.
+    if (!success) animateRoute = starting;
     if (finish && success && !reduceMotion.matches) return 'starting';
     if (reduceMotion.matches || (!starting && !success)) {
       cancelAnimationFrame(frame);
@@ -44,7 +45,7 @@
       logo.style.transform = `rotate(${(time-spinStart)*360/period}deg)`;
       frame = requestAnimationFrame(rotate);
     }
-    if ((starting || fresh) && spinStart === null) {
+    if (starting && spinStart === null) {
       spinStart = now;
       frame = requestAnimationFrame(rotate);
     }
@@ -413,7 +414,7 @@
       }
 
       const active = connected && sec.items.some(p => p.id === snap.activeId);
-      routeMap(subscription, active && (connectedAt || snap.activeId), active && snap.sourceCountry, active && snap.exitCountry);
+      routeMap(subscription, active && (connectedAt || snap.activeId), active && snap.sourceCountry, active && snap.exitCountry, animateRoute);
       const actions = document.createElement('div');
       actions.className = 'subscription-actions';
       subscription.appendChild(actions);
@@ -432,8 +433,7 @@
         return button;
       }
       const smart = addAction('Smart Connect', ICONS.bolt, 'Smart Connect', () => {
-        smartScope = sec.id;
-        $('dlg-smart').showModal();
+        callSafe(() => api().SmartConnect(sec.id, 'speed'));
       });
       smart.disabled = busy && snap.state !== 'connected';
       const speed = addAction('Speed Test', ICONS.speed, 'Speed Test', () => openTests(sec.id));
@@ -475,7 +475,7 @@
             : '';
           row.innerHTML = `
             <button type="button" class="server-info" aria-pressed="${sel}">
-              <div class="server-name" dir="auto">${esc(p.name?.trim() || p.host || p.protocol.toUpperCase())}</div>
+              <div class="server-name" dir="ltr"><bdi dir="auto">${esc(p.name?.trim() || p.host || p.protocol.toUpperCase())}</bdi></div>
               <div class="server-meta">${esc(p.protocol.toUpperCase())}</div>
             </button>
             ${qHtml}
@@ -866,13 +866,6 @@
     } catch (e) { $('ssh-error').textContent = friendlyError(String(e)); }
   });
 
-  let smartScope = '';
-  for (const mode of ['daily', 'speed']) {
-    $(`smart-${mode}`).addEventListener('click', () => {
-      $('dlg-smart').close();
-      callSafe(() => api().SmartConnect(smartScope, mode));
-    });
-  }
   function openTests(scope) {
     testScope = scope;
     const single = scope.startsWith('profile:');
@@ -1160,32 +1153,6 @@
       $('dlg-speed').showModal();
     }
   });
-
-  // Paint once per resize. Only the composited layer moves.
-  const waves = $('ambient-waves');
-  function paintWaves() {
-    const ratio = Math.min(2, window.devicePixelRatio || 1);
-    const w = waves.width = Math.round(innerWidth * ratio);
-    const h = waves.height = Math.round(innerHeight * ratio);
-    const ctx = waves.getContext('2d');
-    if (!ctx || !w || !h) return;
-    const ink = ctx.createLinearGradient(0, 0, w, 0);
-    ink.addColorStop(0, '#98a4b340');
-    ink.addColorStop(.5, '#98a4b300');
-    ink.addColorStop(1, '#98a4b340');
-    ctx.strokeStyle = ink;
-    ctx.lineWidth = ratio * .7;
-    for (let i = 0; i <= 16; i++) {
-      const t = i / 16;
-      ctx.moveTo(0, h * (.095 + .185*t));
-      ctx.bezierCurveTo(.35*w, h*(.29+.03*t), .65*w, h*(.045+.06*t), w, h*(.185+.085*t));
-      ctx.moveTo(0, h * (.61 + .09*t));
-      ctx.bezierCurveTo(.40*w, h*(.93+.05*t), .64*w, h*(.52+.12*t), w, h*(.67+.20*t));
-    }
-    ctx.stroke();
-  }
-  paintWaves();
-  window.addEventListener('resize', paintWaves);
 
   async function init() {
     if (!api()) { setTimeout(init, 100); return; }
