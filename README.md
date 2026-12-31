@@ -4,9 +4,9 @@
 
 [Website](https://amirspel.github.io/Xenet/) · [Release notes](https://github.com/AMIRspel/Xenet/releases/latest) · [Support](https://t.me/XenetSup)
 
-### Download Xenet · v1.8.0
+### Download Xenet · v1.8.1
 
-<a href="https://github.com/AMIRspel/Xenet/releases/download/v1.8.0/Xenet-1.8.0-universal.apk"><img src="design/readme/android.svg" width="156" alt="Download Android · Universal APK"></a> <a href="https://github.com/AMIRspel/Xenet/releases/download/v1.8.0/Xenet-1.8.0-windows-amd64.zip"><img src="design/readme/windows.svg" width="156" alt="Download Windows · ZIP"></a> <a href="https://github.com/AMIRspel/Xenet/releases/download/v1.8.0/Xenet-1.8.0-linux-amd64.deb"><img src="design/readme/debian.svg" width="156" alt="Download Linux · DEB"></a> <a href="https://github.com/AMIRspel/Xenet/releases/download/v1.8.0/Xenet-1.8.0-linux-amd64.tar.gz"><img src="design/readme/portable.svg" width="156" alt="Download Linux · TAR.GZ"></a>
+<a href="https://github.com/AMIRspel/Xenet/releases/download/v1.8.1/Xenet-1.8.1-universal.apk"><img src="design/readme/android.svg" width="156" alt="Download Android · Universal APK"></a> <a href="https://github.com/AMIRspel/Xenet/releases/download/v1.8.1/Xenet-1.8.1-windows-amd64.zip"><img src="design/readme/windows.svg" width="156" alt="Download Windows · ZIP"></a> <a href="https://github.com/AMIRspel/Xenet/releases/download/v1.8.1/Xenet-1.8.1-linux-amd64.deb"><img src="design/readme/debian.svg" width="156" alt="Download Linux · DEB"></a> <a href="https://github.com/AMIRspel/Xenet/releases/download/v1.8.1/Xenet-1.8.1-linux-amd64.tar.gz"><img src="design/readme/portable.svg" width="156" alt="Download Linux · TAR.GZ"></a>
 
 <sub>Android 7+ · Windows 10 / 11 · Linux x86_64</sub>
 
@@ -15,11 +15,11 @@
 <details>
 <summary><b>Which file should I choose?</b></summary>
 
-- **Android** — The universal APK works across supported devices. For a smaller file, choose [ARM64](https://github.com/AMIRspel/Xenet/releases/download/v1.8.0/Xenet-1.8.0-arm64-v8a.apk), [ARMv7](https://github.com/AMIRspel/Xenet/releases/download/v1.8.0/Xenet-1.8.0-armeabi-v7a.apk), [x86](https://github.com/AMIRspel/Xenet/releases/download/v1.8.0/Xenet-1.8.0-x86.apk) or [x86_64](https://github.com/AMIRspel/Xenet/releases/download/v1.8.0/Xenet-1.8.0-x86_64.apk). Back up your profiles before upgrading from v1.1 or v1.2 because the signing key changed.
+- **Android** — The universal APK works across supported devices. For a smaller file, choose [ARM64](https://github.com/AMIRspel/Xenet/releases/download/v1.8.1/Xenet-1.8.1-arm64-v8a.apk), [ARMv7](https://github.com/AMIRspel/Xenet/releases/download/v1.8.1/Xenet-1.8.1-armeabi-v7a.apk), [x86](https://github.com/AMIRspel/Xenet/releases/download/v1.8.1/Xenet-1.8.1-x86.apk) or [x86_64](https://github.com/AMIRspel/Xenet/releases/download/v1.8.1/Xenet-1.8.1-x86_64.apk). Back up your profiles before upgrading from v1.1 or v1.2 because the signing key changed.
 - **Windows** — Extract the entire ZIP into a writable folder and run `Xenet.exe`. Keep the bundled files together.
 - **Linux** — Open the DEB on Debian or Ubuntu. For a portable copy, extract the TAR.GZ archive and run `./Xenet` from its folder.
 
-**SHA-256**　[Android](https://github.com/AMIRspel/Xenet/releases/download/v1.8.0/SHA256SUMS.txt) · [Windows & Linux](https://github.com/AMIRspel/Xenet/releases/download/v1.8.0/DESKTOP-SHA256SUMS.txt)
+**SHA-256**　[Android](https://github.com/AMIRspel/Xenet/releases/download/v1.8.1/SHA256SUMS.txt) · [Windows & Linux](https://github.com/AMIRspel/Xenet/releases/download/v1.8.1/DESKTOP-SHA256SUMS.txt)
 
 </details>
 

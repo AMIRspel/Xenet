@@ -30,7 +30,7 @@ public final class MainActivity extends Activity {
  private void openUrl(String url){try{startActivity(new Intent(Intent.ACTION_VIEW,Uri.parse(url)));}catch(Exception e){notice("No app can open this link.");}}
  private void openContact(String id){openUrl("https://t.me/"+id);}
  private void toggleTheme(){int position=list.getFirstVisiblePosition(),offset=list.getChildCount()>0?list.getChildAt(0).getTop():0;dark=!dark;getSharedPreferences("xenet-ui",0).edit().putBoolean("dark",dark).apply();layout();list.setSelectionFromTop(Math.min(position,rows.size()),offset);}
- private void layout(){if(power!=null)power.dispose();ink=Color.parseColor(dark?"#ffffff":"#0e0e0e");paper=Color.parseColor(dark?"#000000":"#f6f6f6");card=Color.parseColor(dark?"#1d1d1d":"#FFFFFF");muted=Color.parseColor(dark?"#bebebe":"#595959");line=Color.parseColor(dark?"#4e4e4e":"#c9c9c9");FrameLayout screenFrame=new FrameLayout(this);screenFrame.setLayoutDirection(View.LAYOUT_DIRECTION_LTR);screenFrame.setBackgroundColor(paper);root=col();root.setLayoutDirection(View.LAYOUT_DIRECTION_LTR);screenFrame.addView(root,new FrameLayout.LayoutParams(-1,-1));setContentView(screenFrame);
+ private void layout(){if(power!=null)power.dispose();ink=Color.parseColor(dark?"#ffffff":"#0e0e0e");paper=Color.parseColor(dark?"#000000":"#f6f6f6");card=Color.parseColor(dark?"#1d1d1d":"#FFFFFF");muted=Color.parseColor(dark?"#bebebe":"#595959");line=Color.parseColor(dark?"#4e4e4e":"#c9c9c9");FrameLayout screenFrame=new FrameLayout(this);screenFrame.setLayoutDirection(View.LAYOUT_DIRECTION_LTR);screenFrame.setBackgroundColor(paper);screenFrame.addView(new AmbientWaves(this,dark),new FrameLayout.LayoutParams(-1,-1));root=col();root.setLayoutDirection(View.LAYOUT_DIRECTION_LTR);screenFrame.addView(root,new FrameLayout.LayoutParams(-1,-1));setContentView(screenFrame);
   if(Build.VERSION.SDK_INT>=30)getWindow().setDecorFitsSystemWindows(false);else getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_LAYOUT_STABLE|View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN);
   screenFrame.setOnApplyWindowInsetsListener((v,i)->{v.setPadding(i.getSystemWindowInsetLeft(),i.getSystemWindowInsetTop(),i.getSystemWindowInsetRight(),i.getSystemWindowInsetBottom());return i;});screenFrame.requestApplyInsets();getWindow().setStatusBarColor(Build.VERSION.SDK_INT<23?Color.BLACK:paper);getWindow().setNavigationBarColor(Build.VERSION.SDK_INT<26?Color.BLACK:paper);if(Build.VERSION.SDK_INT>=23)getWindow().getDecorView().setSystemUiVisibility((getWindow().getDecorView().getSystemUiVisibility()&~View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR)|(dark?0:View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR));
   if(Build.VERSION.SDK_INT>=26){int flags=getWindow().getDecorView().getSystemUiVisibility();getWindow().getDecorView().setSystemUiVisibility(dark?flags&~View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR:flags|View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR);}
@@ -45,17 +45,13 @@ public final class MainActivity extends Activity {
   badgeBox.setPadding(0,0,dp(10),0);
   add(header,badgeBox,-2,44,0);
   showUpdateBadge(availableVersion);
-  add(header,action(R.drawable.ic_settings,"Settings",this::settings),44,44,0);add(root,header,-1,66,0);
+  add(header,cardAction(R.drawable.ic_settings,"Settings",this::settings),44,44,0);add(root,header,-1,66,0);
   list=new ServerList();list.setDivider(null);list.setSelector(android.R.color.transparent);list.setVerticalScrollBarEnabled(false);list.setHorizontalScrollBarEnabled(false);list.setOverScrollMode(View.OVER_SCROLL_NEVER);list.setPadding(dp(20),0,dp(20),dp(18));list.setClipToPadding(false);list.setOnScrollListener(new AbsListView.OnScrollListener(){public void onScrollStateChanged(AbsListView v,int s){scrollState=s;if(power!=null)power.setScrolling(s!=SCROLL_STATE_IDLE);if(s==SCROLL_STATE_IDLE&&pendingRebuild){pendingRebuild=false;rebuild(true);}}public void onScroll(AbsListView v,int first,int visible,int total){if(power!=null)power.setInViewport(first==0);
-   if(scrollState!=0&&power!=null&&power.motion())for(int i=0;i<v.getChildCount();i++){
-    View item=v.getChildAt(i);
-    if(item.getTag() instanceof Holder){
-     float amount=Math.max(0,Math.min(1,(v.getHeight()-item.getTop())/(float)dp(52)));
-     item.setAlpha(.55f+.45f*amount);
-     item.setTranslationY(dp(8)*(1-amount));
-    }
-   }}});LinearLayout hero=col();FrameLayout f=new FrameLayout(this);power=new Power();
-  int powerSize=Math.max(146,Math.min(186,getResources().getConfiguration().screenHeightDp/5));
+  }});
+  LinearLayout hero=col();
+  FrameLayout f=new FrameLayout(this);
+  power=new Power();
+  int powerSize=Math.max(168,Math.min(216,getResources().getConfiguration().screenHeightDp/4));
   f.addView(power,new FrameLayout.LayoutParams(-1,dp(powerSize),Gravity.CENTER));
   add(hero,f,-1,powerSize+6,0);status=text("",23,true,ink);status.setGravity(Gravity.CENTER);status.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);add(hero,status,-1,-2,0);helper=text("",14,false,muted);helper.setGravity(Gravity.CENTER);helper.setMaxLines(3);add(hero,helper,-1,-2,0);activeLabel=text("",15,true,ink);activeLabel.setGravity(Gravity.CENTER);activeLabel.setPadding(dp(8),dp(10),dp(8),0);activeLabel.setMaxLines(3);add(hero,activeLabel,-1,-2,0);gap(hero,13);sectionBlock=serverHeading();add(hero,sectionBlock,-1,-2,0);gap(hero,10);
   pageDots=row();
@@ -88,9 +84,9 @@ public final class MainActivity extends Activity {
  private LinearLayout serverHeading(){
   LinearLayout heading=row();
   add(heading,text("Your servers",16,true,ink),0,-2,1);
-  previousPage=action(R.drawable.ic_left,"Previous subscription",()->movePage(-1));
-  nextPage=action(R.drawable.ic_right,"Next subscription",()->movePage(1));
-  pageNumber=text("",14,true,muted);
+  previousPage=cardAction(R.drawable.ic_left,"Previous subscription",()->movePage(-1));
+  nextPage=cardAction(R.drawable.ic_right,"Next subscription",()->movePage(1));
+  pageNumber=text("",12,true,muted);
   pageNumber.setGravity(Gravity.CENTER);
   pageNumber.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
   add(heading,previousPage,44,44,0);
@@ -103,7 +99,7 @@ public final class MainActivity extends Activity {
   previousPage.setVisibility(visibility);
   nextPage.setVisibility(visibility);
   pageNumber.setVisibility(visibility);
-  pageNumber.setText("  "+(pageIndex+1)+" / "+pageCount+"  ");
+  pageNumber.setText((pageIndex+1)+"/"+pageCount);
   previousPage.setEnabled(pageIndex>0);
   nextPage.setEnabled(pageIndex+1<pageCount);
   previousPage.setAlpha(previousPage.isEnabled()?1f:.35f);
@@ -131,18 +127,23 @@ public final class MainActivity extends Activity {
   pageId="";
   rebuild(false);
   list.setSelectionFromTop(heroVisible?0:1,top);
-  if(power.motion())list.post(()->{
-   for(int i=0;i<list.getChildCount();i++){
-    View v=list.getChildAt(i);
-    if(!(v.getTag() instanceof Holder))continue;
-    v.animate().cancel();
-    v.setCameraDistance(dp(1000));
-    v.setRotationY(delta*9);
-    v.setTranslationX(delta*dp(32));
-    v.setAlpha(.3f);
-    v.animate().rotationY(0).translationX(0).alpha(1).setDuration(350).setInterpolator(new android.view.animation.DecelerateInterpolator()).start();
-   }
-  });
+  if(power.motion()){
+   list.getViewTreeObserver().addOnPreDrawListener(new ViewTreeObserver.OnPreDrawListener(){
+    @Override public boolean onPreDraw(){
+     list.getViewTreeObserver().removeOnPreDrawListener(this);
+     for(int i=0;i<list.getChildCount();i++){
+      View item=list.getChildAt(i);
+      if(!(item.getTag() instanceof Holder))continue;
+      item.animate().cancel();
+      item.setTranslationX(delta*dp(26));
+      item.setAlpha(.65f);
+      item.animate().translationX(0).alpha(1).setDuration(420)
+       .setInterpolator(new android.view.animation.PathInterpolator(.22f,1,.36f,1)).start();
+     }
+     return true;
+    }
+   });
+  }
  }
  private final class ServerList extends ListView {
   private float startX,startY;
@@ -242,8 +243,9 @@ public final class MainActivity extends Activity {
 
  private FrameLayout cardAction(int res,String label,Runnable run){
   FrameLayout v=new FrameLayout(this);
+  int size=(res==R.drawable.ic_left||res==R.drawable.ic_right)?16:res==R.drawable.ic_settings?24:21;
   v.setContentDescription(label);
-  v.addView(icon(res,ink),new FrameLayout.LayoutParams(dp(21),dp(21),Gravity.CENTER));
+  v.addView(icon(res,ink),new FrameLayout.LayoutParams(dp(size),dp(size),Gravity.CENTER));
   tap(v,12,run);
   return v;
  }
@@ -268,21 +270,19 @@ public final class MainActivity extends Activity {
     if(!header)h.body.setMinimumHeight(dp(68));
     LinearLayout info=panel;
     if(header){
-     GradientDrawable surface=new GradientDrawable(GradientDrawable.Orientation.TL_BR,
-       new int[]{0xff151619,0xff212327,0xff17181b});
-     surface.setCornerRadius(dp(20));
-     surface.setStroke(dp(1),0xff414245);
-     panel.setBackground(surface);
+     panel.setBackground(outlined(Color.BLACK,0xff303030,20));
      LinearLayout overview=row();
      info=col();
      h.globe=new RouteGlobe(MainActivity.this);
-     add(overview,info,0,-2,.51f);
-     add(overview,h.globe,0,156,.49f);
+     int globeSize=Math.min(210,Math.round((getResources().getConfiguration().screenWidthDp-40)*.54f));
+     add(overview,info,0,-2,.46f);
+     add(overview,h.globe,0,globeSize,.54f);
      add(panel,overview,-1,-2,0);
      h.body.setBackground(new RippleDrawable(ColorStateList.valueOf(0x18888888),null,shape(Color.WHITE,20)));
     }
     LinearLayout labels=col();
     h.title=text("",header?17:15,true,header?Color.WHITE:ink);
+    h.title.setTextAlignment(View.TEXT_ALIGNMENT_VIEW_START);
     h.title.setMaxLines(header?2:1);
     h.title.setEllipsize(TextUtils.TruncateAt.END);
     h.sub=text("",13,false,header?0xffbebebe:muted);
@@ -340,16 +340,6 @@ public final class MainActivity extends Activity {
      add(metrics,h.latency,-2,-2,0);
      add(metrics,h.speed,-2,-2,0);
      h.speed.setPadding(0,dp(4),0,0);
-     h.test=text("Test",12,true,ink);
-     h.test.setGravity(Gravity.CENTER);
-     h.test.setPadding(dp(10),0,dp(10),0);
-     h.test.setMinHeight(dp(44));
-     h.test.setCompoundDrawablePadding(dp(5));
-     tap(h.test,12,()->{
-      Row cur=h.boundRow;
-      if(cur!=null&&cur.p!=null)tests("profile:"+cur.p.id);
-     });
-     add(metrics,h.test,-2,-2,0);
      add(h.body,metrics,-2,-2,0);
      h.more=cardAction(R.drawable.ic_more,"Server actions",()->{if(h.boundRow!=null)details(h.boundRow.p);});
      h.body.setOnClickListener(v->{Row cur=h.boundRow;if(cur!=null&&cur.p!=null&&(data==null||!data.optString("selected").equals(cur.p.id)))edit(d->d.put("selected",cur.p.id),FeedbackPolicy.Event.SELECTED);});
@@ -359,8 +349,9 @@ public final class MainActivity extends Activity {
     h.outer.setTag(h);
     recycled=h.outer;
    }else h=(Holder)recycled.getTag();
+   recycled.animate().cancel();
    recycled.setAlpha(1f);
-   recycled.setTranslationY(0);
+   recycled.setTranslationX(0);
    h.boundRow=r;
    String title=r.title;
    if(!header&&title.trim().isEmpty())title=r.p.host.isEmpty()?r.p.protocol.toUpperCase(Locale.ROOT):r.p.host;
@@ -411,28 +402,12 @@ public final class MainActivity extends Activity {
     double speed=result==null?-1:result.optDouble("mbps",-1);
     boolean hasPing=ping>0;
     boolean hasSpeed=speed>0;
-    boolean measured=hasPing||hasSpeed;
     h.latency.setVisibility(hasPing?View.VISIBLE:View.GONE);
     h.speed.setVisibility(hasSpeed?View.VISIBLE:View.GONE);
-    h.test.setVisibility(measured?View.GONE:View.VISIBLE);
     h.latency.setTextColor(foreground);
     h.speed.setTextColor(foreground);
     h.latency.setText(hasPing?ping+" ms  ∿":"");
     h.speed.setText(hasSpeed?String.format(Locale.US,"%.1f Mbps  ↓",speed):"");
-    if(!measured){
-     boolean failed=result!=null&&!result.optString("error").isEmpty();
-     h.test.setText(failed?"Retry":"Test");
-     h.test.setTextColor(foreground);
-     h.test.setEnabled(!working&&(!busy()||state.equals("connected")));
-     h.test.setAlpha(h.test.isEnabled()?1f:.52f);
-     h.test.setBackground(new RippleDrawable(ColorStateList.valueOf(0x28888888),
-       outlined(selected?0x10888888:0x08888888,selected?0x39888888:line,12),shape(Color.WHITE,12)));
-     h.test.setContentDescription((failed?"Retry test for ":"Test ")+title);
-     Drawable meter=getDrawable(R.drawable.ic_speed).mutate();
-     meter.setTint(foreground);
-     meter.setBounds(0,0,dp(16),dp(16));
-     h.test.setCompoundDrawables(meter,null,null,null);
-    }
     h.body.setBackground(selected?h.selectedBg:h.plainBg);
     h.body.setSelected(selected);
     h.body.setContentDescription(title+", "+info+(hasPing?", "+ping+" ms":"")+
@@ -447,7 +422,7 @@ public final class MainActivity extends Activity {
   Row boundRow;
   Drawable plainBg,selectedBg;
   LinearLayout outer,body,quotaBox,track;
-  TextView title,sub,latency,quotaLabel,route,speed,smart,test;
+  TextView title,sub,latency,quotaLabel,route,speed,smart;
   RouteGlobe globe;
   LinearLayout actions;
   TextView refresh;
@@ -541,6 +516,11 @@ public final class MainActivity extends Activity {
    add(b,report,-1,-2,0);
    gap(b,14);
   }
+  add(b,button("Test server",R.drawable.ic_speed,false,()->{
+   d.dismiss();
+   tests("profile:"+p.id);
+  }),-1,-2,0);
+  gap(b,10);
   if("ssh".equals(p.protocol)){
    add(b,button("Edit SSH server",R.drawable.ic_edit,true,()->{d.dismiss();sshDialog(p);}),-1,-2,0);
    gap(b,10);
@@ -1111,7 +1091,6 @@ public final class MainActivity extends Activity {
   private float logoScale,settleFrom;
   private long settleStart;
   private static final long REVOLUTION_MS=2400;
-  private Shader light;
   private long finishDuration;
   private final Runnable reveal=()->{
    finishDuration=0;
@@ -1235,26 +1214,18 @@ public final class MainActivity extends Activity {
    super.onSizeChanged(w,h,oldW,oldH);
    unit=Math.min(w,h)/256f;
    float x=w/2f,y=h/2f;
-   logoScale=unit*178/730f;
+   logoScale=unit*201/730f;
    if(logo.isEmpty())buildLogo();
    surface=dark?metal(Color.WHITE,0xffd5d5d5,0xffbebebe):metal(0xff0e0e0e,0xff353535,0xff595959);
    mintSurface=metal(0xffe2fff0,0xffa4dec0,0xff72b996);
    edge=dark?bevel(0xff4e4e4e,0xffbebebe):bevel(0xffc9c9c9,0xff595959);
    mintEdge=bevel(0xff376d57,0xff72b996);
-   halo=new RadialGradient(x,y,128*unit,new int[]{paper,paper,0x18999999,0x00999999},new float[]{0,.49f,.65f,1},Shader.TileMode.CLAMP);
-   onlineHalo=new RadialGradient(x,y,128*unit,new int[]{paper,0x4478cda4,0x0078cda4},new float[]{0,.63f,1},Shader.TileMode.CLAMP);
-   light=new RadialGradient(0,0,145*unit,dark?0x17ffffff:0x13000000,0x00888888,Shader.TileMode.CLAMP);
+   halo=keyGlow(x,y,dark?0x65edf4ff:0x5c222831);
+   onlineHalo=keyGlow(x,y,dark?0x937beab5:0x9138946b);
   }
-  private void drawLight(Canvas canvas,long now){
-   float drift=(float)Math.sin(now*Math.PI/8500);
-   p.setShader(light);
-   for(int side=-1;side<=1;side+=2){
-    canvas.save();
-    canvas.translate(getWidth()/2f+side*(104+35*drift)*unit,getHeight()/2f+side*22*unit*drift);
-    canvas.drawCircle(0,0,145*unit,p);
-    canvas.restore();
-   }
-   p.setShader(null);
+  private Shader keyGlow(float x,float y,int tint){
+   return new RadialGradient(x,y,128*unit,
+     new int[]{tint,tint,tint & 0x00ffffff},new float[]{0,.58f,.95f},Shader.TileMode.CLAMP);
   }
   @Override protected void onDraw(Canvas c){
    super.onDraw(c);
@@ -1262,7 +1233,6 @@ public final class MainActivity extends Activity {
    boolean connected=presentedState().equals("connected");
    long time=motion()?SystemClock.uptimeMillis():0;
    float x=getWidth()/2f,y=getHeight()/2f;
-   drawLight(c,time);
    p.setShader(connected?onlineHalo:halo);
    c.drawCircle(x,y,128*unit,p);
    p.setShader(null);

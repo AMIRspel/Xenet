@@ -68,14 +68,6 @@
     return 'starting';
   }
 
-  const stage = $('power-btn').parentElement;
-  if ('IntersectionObserver' in window) {
-    const observer = new IntersectionObserver(([entry]) => {
-      stage.classList.toggle('offscreen', !entry.isIntersecting);
-    }, { root: $('main-scroll') });
-    observer.observe(stage);
-  }
-
   // Fallback for <dialog closedby="any"> on WebKitGTK
   if (!('closedBy' in HTMLDialogElement.prototype)) {
     const outside = (e, d) => {
@@ -217,9 +209,9 @@
     if (offscreen) heading.scrollIntoView({ block: 'start', behavior: reduceMotion.matches ? 'instant' : 'smooth' });
     if (!reduceMotion.matches) {
       serverArea.querySelector('.group-card')?.animate([
-        { opacity: .25, transform: `perspective(700px) translateX(${delta*35}px) rotateY(${delta*10}deg)` },
+        { opacity: .65, transform: `translateX(${delta * 26}px)` },
         { opacity: 1, transform: 'none' }
-      ], {duration: 380, easing: 'ease-out'});
+      ], {duration: 420, easing: 'cubic-bezier(.22, 1, .36, 1)'});
     }
   }
 
@@ -227,13 +219,6 @@
   $('prev-page').onclick = () => movePage(-1);
   $('next-page').onclick = () => movePage(1);
 
-  const entrance = window.IntersectionObserver && new IntersectionObserver(entries => {
-    for (const {target, isIntersecting} of entries) {
-      if (!isIntersecting) continue;
-      entrance.unobserve(target);
-      if (!reduceMotion.matches) target.animate([{transform:'translateY(9px)',opacity:.55},{transform:'none',opacity:1}], {duration:240,easing:'ease-out'});
-    }
-  }, {root: $('main-scroll')});
   const serverArea = $('groups-container');
   let touchStart;
   serverArea.addEventListener('touchstart', e => {
@@ -258,7 +243,7 @@
     if (pageCount < 2) return;
     $('prev-page').disabled = pageIndex === 0;
     $('next-page').disabled = pageIndex === pageCount - 1;
-    $('page-number').textContent = (pageIndex + 1) + ' / ' + pageCount;
+    $('page-number').textContent = (pageIndex + 1) + '/' + pageCount;
     const count = Math.min(7, pageCount);
     const start = Math.max(0, Math.min(pageIndex - 3, pageCount - count));
     const dots = $('page-dots');
@@ -289,7 +274,6 @@
     const busy = state !== 'idle';
     const connected = state === 'connected';
     pBtn.classList.toggle('connected', connected);
-    stage.classList.toggle('online', connected);
     const action = snap.state === 'connected' ? 'Stop' : state === 'stopping' ? 'Stopping' : busy ? 'Cancel' : profiles.length ? 'Connect' : 'Add server';
     pBtn.setAttribute('aria-label', action);
     pBtn.title = action;
@@ -345,7 +329,6 @@
     $('opt-autoupdate').value = String(opts.subAutoUpdateHours ?? 8);
     $('opt-pingurl').value = opts.pingUrl || 'gstatic';
 
-    entrance?.disconnect();
     const container = $('groups-container');
     const focusedKey = container.contains(document.activeElement)
       ? document.activeElement.dataset.focusKey : null;
@@ -489,29 +472,25 @@
           }
           const qHtml = details.length
             ? `<span class="measurements" title="${q ? esc(q.text) : ''}">${details.join('')}</span>`
-            : `<button type="button" class="profile-test" ${busy && snap.state !== "connected" ? 'disabled' : ''}>${ICONS.speed}${measurement?.error ? 'Retry' : 'Test'}</button>`;
+            : '';
           row.innerHTML = `
             <button type="button" class="server-info" aria-pressed="${sel}">
-              <div class="server-name">${esc(p.name?.trim() || p.host || p.protocol.toUpperCase())}</div>
+              <div class="server-name" dir="auto">${esc(p.name?.trim() || p.host || p.protocol.toUpperCase())}</div>
               <div class="server-meta">${esc(p.protocol.toUpperCase())}</div>
             </button>
             ${qHtml}
           `;
-          const test = row.querySelector('.profile-test');
-          if (test) {
-            test.title = q?.text || 'Test this server';
-            test.setAttribute('aria-label', test.textContent + ' ' + p.name);
-            test.dataset.focusKey = 'test-' + p.id;
-            test.addEventListener('click', event => {
-              event.stopPropagation();
-              openTests('profile:' + p.id);
-            });
-          }
           row.querySelector('.server-info').title = [p.host, p.port].filter(Boolean).join(':');
           row.querySelector('.server-info').dataset.focusKey = 'profile-' + p.id;
           row.addEventListener('click', () => callSafe(() => api().SelectProfile(p.id)));
 
-          const acts = [];
+          const test = document.createElement('button');
+          test.type = 'button';
+          test.title = 'Test server';
+          test.innerHTML = ICONS.speed;
+          test.disabled = speed.disabled;
+          test.onclick = () => openTests('profile:' + p.id);
+          const acts = [actionItem(test)];
           if (p.protocol === 'ssh') {
             const ed = document.createElement('button');
             ed.type = 'button';
@@ -547,7 +526,6 @@
           acts.push(actionItem(rm));
           row.appendChild(actionButton(p.name, acts));
           listEl.appendChild(row);
-          if (entrance && !reduceMotion.matches) entrance.observe(row);
         }
         card.appendChild(listEl);
       }
@@ -1182,6 +1160,32 @@
       $('dlg-speed').showModal();
     }
   });
+
+  // Paint once per resize. Only the composited layer moves.
+  const waves = $('ambient-waves');
+  function paintWaves() {
+    const ratio = Math.min(2, window.devicePixelRatio || 1);
+    const w = waves.width = Math.round(innerWidth * ratio);
+    const h = waves.height = Math.round(innerHeight * ratio);
+    const ctx = waves.getContext('2d');
+    if (!ctx || !w || !h) return;
+    const ink = ctx.createLinearGradient(0, 0, w, 0);
+    ink.addColorStop(0, '#98a4b340');
+    ink.addColorStop(.5, '#98a4b300');
+    ink.addColorStop(1, '#98a4b340');
+    ctx.strokeStyle = ink;
+    ctx.lineWidth = ratio * .7;
+    for (let i = 0; i <= 16; i++) {
+      const t = i / 16;
+      ctx.moveTo(0, h * (.095 + .185*t));
+      ctx.bezierCurveTo(.35*w, h*(.29+.03*t), .65*w, h*(.045+.06*t), w, h*(.185+.085*t));
+      ctx.moveTo(0, h * (.61 + .09*t));
+      ctx.bezierCurveTo(.40*w, h*(.93+.05*t), .64*w, h*(.52+.12*t), w, h*(.67+.20*t));
+    }
+    ctx.stroke();
+  }
+  paintWaves();
+  window.addEventListener('resize', paintWaves);
 
   async function init() {
     if (!api()) { setTimeout(init, 100); return; }
