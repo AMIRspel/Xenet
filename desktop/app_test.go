@@ -75,3 +75,20 @@ func TestDeleteDuringRefresh(t *testing.T) {
 		t.Fatal("deleted group restored")
 	}
 }
+
+func TestServerTestScope(t *testing.T) {
+	a := isolatedApp(t)
+	_, err := a.store.Update(func(d *model.StoreData) error {
+		d.Profiles = []model.Profile{{ID: "one", Group: "g"}, {ID: "two", Group: "g"}, {ID: "three"}}
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for scope, count := range map[string]int{"": 3, "manual": 1, "g": 2, "profile:one": 1, "profile:missing": 0} {
+		profiles, _ := a.scopedProfiles(scope)
+		if len(profiles) != count || (scope == "profile:one" && profiles[0].ID != "one") {
+			t.Errorf("Unexpected selection for %q", scope)
+		}
+	}
+}

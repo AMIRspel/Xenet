@@ -4,6 +4,15 @@ public class GroupAndRankTest {
  Profile p(String name,String group)throws Exception {return new Profile(name,group,name,"x",443,"vless","[{\"protocol\":\"vless\"}]");}
  JSONObject data()throws Exception{return Parser.obj("profiles",new JSONArray(),"groups",new JSONArray(),"selected","");}
  JSONObject score(double n,long ping,String err)throws Exception{return Parser.obj("mbps",n,"ping",ping,"error",err);}
+ @Test public void rowTestsStayOnTheRequestedProfile()throws Exception{
+  Profile a=p("one","g"),b=p("two","g"),manual=p("three","");
+  assertTrue(a.inScope("profile:"+a.id));
+  assertFalse(b.inScope("profile:"+a.id));
+  assertFalse(a.inScope("profile:deleted"));
+  assertTrue(b.inScope("g"));
+  assertTrue(manual.inScope("manual"));
+  assertTrue(a.inScope(""));
+ }
  @Test public void oversizedStoreRejectedBeforeEncryption()throws Exception{JSONObject d=data();char[] large=new char[4*1024*1024];Arrays.fill(large,'x');d.put("padding",new String(large));try{Store.validate(d);fail();}catch(IllegalArgumentException e){assertEquals("STORE_TOO_LARGE",e.getMessage());}}
  @Test public void fastestFirst()throws Exception{Profile a=p("a","g"),b=p("b","g");Map<String,JSONObject> r=new HashMap<>();r.put("a",score(5,20,""));r.put("b",score(9,40,""));assertEquals("b",SpeedRanker.sort(Arrays.asList(a,b),r).get(0).id);}
  @Test public void tiesUsePing()throws Exception{Map<String,JSONObject> r=new HashMap<>();r.put("a",score(5,50,""));r.put("b",score(5,20,""));assertEquals("b",SpeedRanker.sort(Arrays.asList(p("a","g"),p("b","g")),r).get(0).id);}

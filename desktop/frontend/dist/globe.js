@@ -193,8 +193,11 @@ const routeGlobe = (() => {
         lastRoute = key;
         started = performance.now();
       }
-      label.textContent = (a?.[2] || 'Unknown') + '  →  ' + (b?.[2] || 'Unknown');
-      label.title = 'Network origin → VPN exit';
+      if (a && b) label.textContent = `${a[2]}  →  ${b[2]}`;
+      else if (b) label.textContent = `VPN exit  ·  ${b[2]}`;
+      else if (a) label.textContent = `Origin  ·  ${a[2]}`;
+      else label.textContent = '●  Connected';
+      label.title = a && b ? 'Network origin → VPN exit' : 'The route needs both country codes';
     }
     if (data) draw(canvas,data.land,a,b,performance.now());
   };

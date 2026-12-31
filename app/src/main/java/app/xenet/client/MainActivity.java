@@ -45,7 +45,7 @@ public final class MainActivity extends Activity {
   badgeBox.setPadding(0,0,dp(10),0);
   add(header,badgeBox,-2,44,0);
   showUpdateBadge(availableVersion);
-  add(header,action(R.drawable.ic_settings,"Settings",this::settings),44,44,0);add(root,header,-1,76,0);
+  add(header,action(R.drawable.ic_settings,"Settings",this::settings),44,44,0);add(root,header,-1,66,0);
   list=new ServerList();list.setDivider(null);list.setSelector(android.R.color.transparent);list.setVerticalScrollBarEnabled(false);list.setHorizontalScrollBarEnabled(false);list.setOverScrollMode(View.OVER_SCROLL_NEVER);list.setPadding(dp(20),0,dp(20),dp(18));list.setClipToPadding(false);list.setOnScrollListener(new AbsListView.OnScrollListener(){public void onScrollStateChanged(AbsListView v,int s){scrollState=s;if(power!=null)power.setScrolling(s!=SCROLL_STATE_IDLE);if(s==SCROLL_STATE_IDLE&&pendingRebuild){pendingRebuild=false;rebuild(true);}}public void onScroll(AbsListView v,int first,int visible,int total){if(power!=null)power.setInViewport(first==0);
    if(scrollState!=0&&power!=null&&power.motion())for(int i=0;i<v.getChildCount();i++){
     View item=v.getChildAt(i);
@@ -54,7 +54,10 @@ public final class MainActivity extends Activity {
      item.setAlpha(.55f+.45f*amount);
      item.setTranslationY(dp(8)*(1-amount));
     }
-   }}});LinearLayout hero=col();FrameLayout f=new FrameLayout(this);power=new Power();f.addView(power,new FrameLayout.LayoutParams(-1,dp(256),Gravity.CENTER));add(hero,f,-1,270,0);status=text("",23,true,ink);status.setGravity(Gravity.CENTER);status.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);add(hero,status,-1,-2,0);helper=text("",14,false,muted);helper.setGravity(Gravity.CENTER);helper.setMaxLines(3);add(hero,helper,-1,-2,0);activeLabel=text("",15,true,ink);activeLabel.setGravity(Gravity.CENTER);activeLabel.setPadding(dp(8),dp(10),dp(8),0);activeLabel.setMaxLines(3);add(hero,activeLabel,-1,-2,0);gap(hero,26);sectionBlock=serverHeading();add(hero,sectionBlock,-1,-2,0);gap(hero,10);
+   }}});LinearLayout hero=col();FrameLayout f=new FrameLayout(this);power=new Power();
+  int powerSize=Math.max(146,Math.min(186,getResources().getConfiguration().screenHeightDp/5));
+  f.addView(power,new FrameLayout.LayoutParams(-1,dp(powerSize),Gravity.CENTER));
+  add(hero,f,-1,powerSize+6,0);status=text("",23,true,ink);status.setGravity(Gravity.CENTER);status.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);add(hero,status,-1,-2,0);helper=text("",14,false,muted);helper.setGravity(Gravity.CENTER);helper.setMaxLines(3);add(hero,helper,-1,-2,0);activeLabel=text("",15,true,ink);activeLabel.setGravity(Gravity.CENTER);activeLabel.setPadding(dp(8),dp(10),dp(8),0);activeLabel.setMaxLines(3);add(hero,activeLabel,-1,-2,0);gap(hero,13);sectionBlock=serverHeading();add(hero,sectionBlock,-1,-2,0);gap(hero,10);
   pageDots=row();
   pageDots.setGravity(Gravity.CENTER);
   list.addFooterView(pageDots,null,false);
@@ -64,7 +67,10 @@ public final class MainActivity extends Activity {
  private void updateStatus(){if(status==null)return;String title="Ready to connect",hint=profiles.isEmpty()?"Add a config to get started.":"Select a server, then tap Connect.";power.stateChanged();String visibleState=power.presentedState();
   routeTimeline.update(this,visibleState.equals("connected"),activeId,sourceCountry,exitCountry);
   switch(visibleState){case "connected":title="You're connected";hint="Tap the button to disconnect.";break;case "waiting_network":title="Waiting for internet…";hint="Paused while offline — will reconnect automatically.";break;case "reconnecting":title="Reconnecting…";hint="Keeping the tunnel open while the network recovers.";break;case "starting":title=kind.equals(EngineService.VPN)?"Connecting…":kind.equals(EngineService.SMART)?"Comparing servers…":kind.equals(EngineService.DIAG)?"Checking VPN…":"Preparing test…";hint="Tap again to cancel.";break;case "testing":title=kind.equals(EngineService.SMART)?"Comparing servers…":kind.equals(EngineService.DIAG)?"Checking VPN…":"Testing your servers";hint=kind.equals(EngineService.DIAG)?"Verifying connection through your selected server":done+" of "+total+" checked · tap to stop";break;case "stopping":title="Stopping…";hint="Please wait a moment.";break;}
-  if(state.equals("idle")&&!lastError.isEmpty()){title="Something needs attention";hint=message(lastError);}status.setText(title);helper.setText(hint);activeLabel.setVisibility((visibleState.equals("connected")||state.equals("reconnecting"))&&!activeName.isEmpty()?View.VISIBLE:View.GONE);activeLabel.setText((state.equals("reconnecting")?"Reconnecting to: ":"Connected to: ")+activeName);power.setContentDescription(power.label());}
+  if(state.equals("idle")&&!lastError.isEmpty()){title="Something needs attention";hint=message(lastError);}status.setText(title);
+  helper.setVisibility(visibleState.equals("connected")?View.GONE:View.VISIBLE);
+  helper.setText(hint);
+  activeLabel.setVisibility((visibleState.equals("connected")||state.equals("reconnecting"))&&!activeName.isEmpty()?View.VISIBLE:View.GONE);activeLabel.setText(state.equals("reconnecting")?"Reconnecting to: "+activeName:activeName);power.setContentDescription(power.label());}
  private interface Edit {void apply(JSONObject d)throws Exception;}
  private void load(){io.execute(()->{try{JSONObject d=new Store(this).transaction(null);apply(d);}catch(Exception e){showError(e);}});}
  private void apply(JSONObject d)throws Exception{List<Profile> p=Store.profiles(d);Map<String,JSONObject> persisted=Store.resultsMap(d);int autoHours=8;try{autoHours=new ConnectionOptions(d.optJSONObject("options")).subAutoUpdateHours;}catch(Exception ignored){}SubAutoUpdater.syncSchedule(this,autoHours);main.post(()->{if(isDestroyed())return;data=d;profiles=p;results.clear();results.putAll(persisted);working=SubscriptionJob.running();updating=working?SubscriptionJob.current().id:"";rebuild(true);updateStatus();});}
@@ -217,7 +223,7 @@ public final class MainActivity extends Activity {
   int size=getResources().getConfiguration().screenWidthDp<380?11:12;
   TextView button=text(label,size,true,0xffdedfe1);
   button.setGravity(Gravity.CENTER);
-  button.setMinimumHeight(dp(58));
+  button.setMinimumHeight(dp(60));
   button.setPadding(dp(1),dp(7),dp(1),dp(7));
   Drawable glyph=getDrawable(iconId).mutate();
   glyph.setTint(Color.WHITE);
@@ -228,7 +234,9 @@ public final class MainActivity extends Activity {
   button.setBackground(new RippleDrawable(ColorStateList.valueOf(0x26ffffff),null,shape(Color.WHITE,12)));
   button.setFocusable(true);
   button.setOnClickListener(v->run.run());
-  add(bar,button,0,-1,weight);
+  // MATCH_PARENT in a wrapping horizontal row would let the short
+  // dividers determine the height instead of measuring the captions.
+  add(bar,button,0,-2,weight);
   return button;
  }
 
@@ -256,7 +264,8 @@ public final class MainActivity extends Activity {
     LinearLayout panel=col();
     add(h.outer,panel,-1,-2,0);
     h.body=row();
-    h.body.setPadding(dp(18),dp(header?14:9),dp(6),dp(header?14:9));
+    h.body.setPadding(dp(header?16:14),dp(header?12:8),dp(4),dp(header?12:8));
+    if(!header)h.body.setMinimumHeight(dp(68));
     LinearLayout info=panel;
     if(header){
      GradientDrawable surface=new GradientDrawable(GradientDrawable.Orientation.TL_BR,
@@ -268,28 +277,26 @@ public final class MainActivity extends Activity {
      info=col();
      h.globe=new RouteGlobe(MainActivity.this);
      add(overview,info,0,-2,.51f);
-     add(overview,h.globe,0,164,.49f);
+     add(overview,h.globe,0,156,.49f);
      add(panel,overview,-1,-2,0);
      h.body.setBackground(new RippleDrawable(ColorStateList.valueOf(0x18888888),null,shape(Color.WHITE,20)));
-     h.mark=icon(R.drawable.ic_link,Color.WHITE);
-     add(h.body,h.mark,23,23,0);
-     add(h.body,new View(MainActivity.this),10,1,0);
     }
     LinearLayout labels=col();
-    h.title=text("",header?18:16,true,header?Color.WHITE:ink);
-    h.title.setMaxLines(header?2:3);
+    h.title=text("",header?17:15,true,header?Color.WHITE:ink);
+    h.title.setMaxLines(header?2:1);
     h.title.setEllipsize(TextUtils.TruncateAt.END);
     h.sub=text("",13,false,header?0xffbebebe:muted);
-    h.sub.setMaxLines(4);
+    h.sub.setMaxLines(header?3:1);
     add(labels,h.title,-1,-2,0);
     gap(labels,4);
     add(labels,h.sub,-1,-2,0);
     add(h.body,labels,0,-2,1);
+    if(!header)add(h.body,new Space(MainActivity.this),8,1,0);
     add(info,h.body,-1,-2,0);
     if(header){
      h.body.setOnClickListener(v->{Row cur=h.boundRow;if(cur==null)return;if(cur.id.equals("empty"))addMenu();else{if(!collapsed.add(cur.id))collapsed.remove(cur.id);getPreferences(0).edit().putStringSet("collapsed",new HashSet<>(collapsed)).apply();rebuild(true);}});
      h.quotaBox=col();
-     h.quotaBox.setPadding(dp(18),dp(2),dp(4),dp(8));
+     h.quotaBox.setPadding(dp(16),dp(2),dp(4),dp(7));
      h.quotaLabel=text("",13,true,Color.WHITE);
      add(h.quotaBox,h.quotaLabel,-1,-2,0);
      h.track=row();
@@ -302,10 +309,10 @@ public final class MainActivity extends Activity {
      gap(h.quotaBox,7);
      add(h.quotaBox,h.track,-1,6,0);
      add(info,h.quotaBox,-1,-2,0);
-     h.route=text("",13,true,Color.WHITE);
-     h.route.setPadding(dp(16),0,dp(16),dp(9));
+     h.route=text("",12,true,0xffafe7cd);
+     h.route.setPadding(dp(16),dp(3),dp(4),dp(12));
      h.route.setTextDirection(View.TEXT_DIRECTION_LTR);
-     add(panel,h.route,-1,-2,0);
+     add(info,h.route,-1,-2,0);
      h.actions=row();
      h.actions.setBackground(outlined(0x99101113,0x1affffff,15));
      h.actions.setPadding(dp(3),dp(3),dp(3),dp(3));
@@ -325,14 +332,24 @@ public final class MainActivity extends Activity {
     }else{
      h.plainBg=new RippleDrawable(ColorStateList.valueOf(0x24888888),outlined(card,dark?0xff555555:line,12),shape(Color.WHITE,12));
      h.selectedBg=new RippleDrawable(ColorStateList.valueOf(0x24888888),shape(ink,12),shape(Color.WHITE,12));
+     // MATCH_PARENT values here would consume the weighted name column.
      LinearLayout metrics=col();
+     metrics.setGravity(Gravity.END|Gravity.CENTER_VERTICAL);
      h.latency=text("",12,true,ink);
      h.speed=text("",12,true,ink);
-     h.latency.setGravity(Gravity.END);
-     h.speed.setGravity(Gravity.END);
-     add(metrics,h.latency,-1,-2,0);
-     gap(metrics,4);
-     add(metrics,h.speed,-1,-2,0);
+     add(metrics,h.latency,-2,-2,0);
+     add(metrics,h.speed,-2,-2,0);
+     h.speed.setPadding(0,dp(4),0,0);
+     h.test=text("Test",12,true,ink);
+     h.test.setGravity(Gravity.CENTER);
+     h.test.setPadding(dp(10),0,dp(10),0);
+     h.test.setMinHeight(dp(44));
+     h.test.setCompoundDrawablePadding(dp(5));
+     tap(h.test,12,()->{
+      Row cur=h.boundRow;
+      if(cur!=null&&cur.p!=null)tests("profile:"+cur.p.id);
+     });
+     add(metrics,h.test,-2,-2,0);
      add(h.body,metrics,-2,-2,0);
      h.more=cardAction(R.drawable.ic_more,"Server actions",()->{if(h.boundRow!=null)details(h.boundRow.p);});
      h.body.setOnClickListener(v->{Row cur=h.boundRow;if(cur!=null&&cur.p!=null&&(data==null||!data.optString("selected").equals(cur.p.id)))edit(d->d.put("selected",cur.p.id),FeedbackPolicy.Event.SELECTED);});
@@ -345,11 +362,11 @@ public final class MainActivity extends Activity {
    recycled.setAlpha(1f);
    recycled.setTranslationY(0);
    h.boundRow=r;
-   h.title.setText(r.title);
+   String title=r.title;
+   if(!header&&title.trim().isEmpty())title=r.p.host.isEmpty()?r.p.protocol.toUpperCase(Locale.ROOT):r.p.host;
+   h.title.setText(title);
+   if(header)h.title.setMaxLines(empty?2:1);
    if(header){
-    h.mark.setColorFilter(Color.WHITE);
-    h.mark.setImageResource(empty?R.drawable.ic_server:R.drawable.ic_link);
-    h.mark.setRotation(r.group==null?0:-35);
     int refreshVisibility=r.group==null?View.GONE:View.VISIBLE;
     h.refresh.setVisibility(refreshVisibility);
     h.refreshDivider.setVisibility(refreshVisibility);
@@ -392,14 +409,35 @@ public final class MainActivity extends Activity {
     String info=facts(p);
     h.sub.setText(p.protocol.toUpperCase(Locale.ROOT));
     double speed=result==null?-1:result.optDouble("mbps",-1);
+    boolean hasPing=ping>0;
+    boolean hasSpeed=speed>0;
+    boolean measured=hasPing||hasSpeed;
+    h.latency.setVisibility(hasPing?View.VISIBLE:View.GONE);
+    h.speed.setVisibility(hasSpeed?View.VISIBLE:View.GONE);
+    h.test.setVisibility(measured?View.GONE:View.VISIBLE);
     h.latency.setTextColor(foreground);
     h.speed.setTextColor(foreground);
-    h.latency.setText((ping<=0?"—":Long.toString(ping))+" ms  ∿");
-    h.speed.setText((speed>0?String.format(Locale.US,"%.1f",speed):"—")+" Mbps  ↓");
+    h.latency.setText(hasPing?ping+" ms  ∿":"");
+    h.speed.setText(hasSpeed?String.format(Locale.US,"%.1f Mbps  ↓",speed):"");
+    if(!measured){
+     boolean failed=result!=null&&!result.optString("error").isEmpty();
+     h.test.setText(failed?"Retry":"Test");
+     h.test.setTextColor(foreground);
+     h.test.setEnabled(!working&&(!busy()||state.equals("connected")));
+     h.test.setAlpha(h.test.isEnabled()?1f:.52f);
+     h.test.setBackground(new RippleDrawable(ColorStateList.valueOf(0x28888888),
+       outlined(selected?0x10888888:0x08888888,selected?0x39888888:line,12),shape(Color.WHITE,12)));
+     h.test.setContentDescription((failed?"Retry test for ":"Test ")+title);
+     Drawable meter=getDrawable(R.drawable.ic_speed).mutate();
+     meter.setTint(foreground);
+     meter.setBounds(0,0,dp(16),dp(16));
+     h.test.setCompoundDrawables(meter,null,null,null);
+    }
     h.body.setBackground(selected?h.selectedBg:h.plainBg);
     h.body.setSelected(selected);
-    h.body.setContentDescription(p.name+", "+info+(ping<0?"":", "+ping+" ms"));
-    h.more.setContentDescription("Actions for "+p.name);
+    h.body.setContentDescription(title+", "+info+(hasPing?", "+ping+" ms":"")+
+      (hasSpeed?", "+String.format(Locale.US,"%.1f Mbps",speed):""));
+    h.more.setContentDescription("Actions for "+title);
     ((ImageView)h.more.getChildAt(0)).setColorFilter(foreground);
    }
    return recycled;
@@ -409,8 +447,7 @@ public final class MainActivity extends Activity {
   Row boundRow;
   Drawable plainBg,selectedBg;
   LinearLayout outer,body,quotaBox,track;
-  ImageView mark;
-  TextView title,sub,latency,quotaLabel,route,speed,smart;
+  TextView title,sub,latency,quotaLabel,route,speed,smart,test;
   RouteGlobe globe;
   LinearLayout actions;
   TextView refresh;
@@ -715,9 +752,26 @@ public final class MainActivity extends Activity {
    }),-1,-2,0);
   });
  }
- private void tests(String scope){sheet("Connection tests",(b,d)->{add(b,text("Ping measures real proxy delay through Xray. Real Test checks both real delay and download speed. Results stay saved until you re-test or update the subscription.",16,false,muted),-1,-2,0);gap(b,16);if(busy()){add(b,button("Stop connection or test",R.drawable.ic_power,true,()->{d.dismiss();stop();}),-1,-2,0);return;}add(b,button("Real Ping",R.drawable.ic_speed,false,()->{d.dismiss();beginTest(EngineService.PING,scope);}),-1,-2,0);gap(b,10);add(b,button("Real Test",R.drawable.ic_speed,true,()->{d.dismiss();beginTest(EngineService.REAL,scope);}),-1,-2,0);});}
- private void beginTest(String type,String scope){if(!canEdit())return;int n=0;for(Profile p:profiles)if(inScope(p,scope))n++;if(n==0){notice("Add a server first.");return;}Runnable run=()->{for(Profile p:profiles)if(inScope(p,scope)){collapsed.remove(p.group.isEmpty()?"manual":p.group);results.remove(p.id);}rebuild(true);permission(()->command(type,"",scope));};if(type.equals(EngineService.REAL))confirm("Start Real Test?","Tests all "+n+" servers in this group, one at a time. Each server runs a real proxy ping followed by up to 2 MiB (or 4 seconds) of download sampling. Results are saved until you re-test or update the subscription. Disconnect other VPNs first. Tap the main button to stop.","Start test",run);else run.run();}
- private boolean inScope(Profile p,String scope){return scope.isEmpty()||p.group.equals(scope)||(scope.equals("manual")&&p.group.isEmpty());}
+ private void tests(String scope){
+  boolean individual=scope.startsWith("profile:");
+  sheet(individual?"Test server":"Connection tests",(b,d)->{
+   if(busy()){
+    boolean connected=state.equals("connected");
+    String reason=connected?"Disconnect Xenet before measuring a different route.":"A test or connection is already in progress.";
+    add(b,text(reason,15,false,muted),-1,-2,0);
+    gap(b,16);
+    add(b,button(connected?"Disconnect":"Stop",R.drawable.ic_power,true,()->{d.dismiss();stop();}),-1,-2,0);
+    return;
+   }
+   String target=individual?"this server":"servers in this group";
+   add(b,text("Real Ping checks delay for "+target+". Real Test also measures download speed.",15,false,muted),-1,-2,0);
+   gap(b,16);
+   add(b,button("Real Ping",R.drawable.ic_speed,false,()->{d.dismiss();beginTest(EngineService.PING,scope);}),-1,-2,0);
+   gap(b,10);
+   add(b,button("Real Test",R.drawable.ic_speed,true,()->{d.dismiss();beginTest(EngineService.REAL,scope);}),-1,-2,0);
+  });
+ }
+ private void beginTest(String type,String scope){if(!canEdit())return;int n=0;for(Profile p:profiles)if(p.inScope(scope))n++;if(n==0){notice("Add a server first.");return;}Runnable run=()->{for(Profile p:profiles)if(p.inScope(scope)){collapsed.remove(p.group.isEmpty()?"manual":p.group);results.remove(p.id);}rebuild(true);permission(()->command(type,"",scope));};if(type.equals(EngineService.REAL))confirm("Start Real Test?",(n==1?"Tests this server. ":"Tests all "+n+" servers in this group, one at a time. ")+"Each server runs a real proxy ping followed by up to 2 MiB (or 4 seconds) of download sampling. Results are saved until you re-test or update the subscription. Disconnect other VPNs first. Tap the main button to stop.","Start test",run);else run.run();}
  private String appVersion(){try{return getPackageManager().getPackageInfo(getPackageName(),0).versionName;}catch(Exception e){return "unknown";}}
  private TextView updateBadge;
  private String availableVersion="";
@@ -845,7 +899,7 @@ public final class MainActivity extends Activity {
  }
  private void prepareSmart(String scope,String mode){
   pendingSmartMode=mode;
-  int n=0;for(Profile p:profiles)if(inScope(p,scope))n++;
+  int n=0;for(Profile p:profiles)if(p.inScope(scope))n++;
   if(n==0){notice("Add a server first.");return;}
   if(!getSharedPreferences("xenet-controls",0).getBoolean("consent",false)){
    confirm("Before connecting","Xenet routes other apps through your selected server. Engine connections bypass the tunnel to avoid loops. Subscription updates use the active Xenet proxy when available; otherwise they connect directly. Only use trusted servers. This experimental build has not passed security or leak audits.","Continue",()->{getSharedPreferences("xenet-controls",0).edit().putBoolean("consent",true).apply();prepareSmart(scope,mode);});

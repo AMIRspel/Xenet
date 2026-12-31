@@ -124,7 +124,10 @@ final class RouteGlobe extends View {
             invalidate();
         }
         if (!active || timeline.key.isEmpty()) return "";
-        return (a == null ? "Unknown" : a.name) + "  →  " + (b == null ? "Unknown" : b.name);
+        if (a == null && b == null) return "●  Connected";
+        if (a == null) return "VPN exit  ·  " + b.name;
+        if (b == null) return "Origin  ·  " + a.name;
+        return a.name + "  →  " + b.name;
     }
 
     private static float ease(float t) {

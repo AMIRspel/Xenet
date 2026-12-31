@@ -11,15 +11,15 @@ public final class NetDiagnostics {
  public static final String META_URL="https://speed.cloudflare.com/meta";
 
  // Pin the origin to the physical network selected before VPN startup.
- static Call countryCall(Context context,int port){
+ static OkHttpClient countryClient(Context context,int port){
   OkHttpClient client;
   if(port==0){
    Network network=findPhysicalNetwork(context).network;
    if(network==null)return null;
    client=directClient(network,5000);
   }else client=proxyClient(port,5000);
-  return client.newBuilder().callTimeout(5,TimeUnit.SECONDS).followRedirects(false)
-   .connectionPool(new ConnectionPool()).build().newCall(new Request.Builder().url(META_URL).build());
+  return client.newBuilder().callTimeout(8,TimeUnit.SECONDS).followRedirects(false)
+   .connectionPool(new ConnectionPool()).build();
  }
 
  public interface ProgressListener { void onStage(String stage); }

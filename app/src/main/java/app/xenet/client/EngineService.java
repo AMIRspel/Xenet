@@ -30,39 +30,29 @@ public final class EngineService extends VpnService {
   io.execute(()->run(job,profile,scope==null?"":scope));return START_NOT_STICKY;
  }
  private volatile String sourceCountry="",exitCountry="";
- private volatile okhttp3.Call sourceCall,exitCall;
+ private final CountryProbe originProbe=new CountryProbe(main::post);
+ private final CountryProbe exitProbe=new CountryProbe(main::post);
 
  private void locate(int port){
-  boolean source=port==0;
-  okhttp3.Call previous=source?sourceCall:exitCall;
-  if(previous!=null)previous.cancel();
-  if(source)sourceCountry="";else exitCountry="";
+  if(port==0)sourceCountry="";else exitCountry="";
+  CountryProbe probe=port==0?originProbe:exitProbe;
+  okhttp3.OkHttpClient client;
   try{
-   okhttp3.Call call=NetDiagnostics.countryCall(this,port);
-   if(source)sourceCall=call;else exitCall=call;
-   if(call==null)return;
-   call.enqueue(new okhttp3.Callback(){
-    public void onFailure(okhttp3.Call request,IOException e){}
-    public void onResponse(okhttp3.Call request,okhttp3.Response response){
-     try(okhttp3.Response r=response){
-      if(!r.isSuccessful()||r.body()==null)return;
-      String code=new JSONObject(r.peekBody(16384).string()).optString("country","");
-      if(!code.matches("[A-Z]{2}"))return;
-      main.post(()->{
-       if(request.isCanceled()||request!=(source?sourceCall:exitCall))return;
-       if(source)sourceCountry=code;else exitCountry=code;
-       publish();
-      });
-     }catch(Exception ignored){}
-    }
-   });
-  }catch(RuntimeException ignored){}
+   client=NetDiagnostics.countryClient(this,port);
+  }catch(RuntimeException networkGone){
+   probe.cancel();
+   return;
+  }
+  probe.start(client,code->{
+   if(port==0)sourceCountry=code;else exitCountry=code;
+   publish();
+  });
  }
 
  private void run(Tasks.Job job,String selected,String scope){
   Store store=new Store(this);
   try {
-   JSONObject data=store.transaction(null);options=new ConnectionOptions(data.optJSONObject("options"));List<Profile> all=Store.profiles(data);List<Profile> target=new ArrayList<>();for(Profile p:all)if(scope.isEmpty()||p.group.equals(scope)||(scope.equals("manual")&&p.group.isEmpty()))target.add(p);
+   JSONObject data=store.transaction(null);options=new ConnectionOptions(data.optJSONObject("options"));List<Profile> all=Store.profiles(data);List<Profile> target=new ArrayList<>();for(Profile p:all)if(p.inScope(scope))target.add(p);
    total=target.size();job.check();
    if(VPN.equals(job.kind)){
     Profile p=null;for(Profile row:all)if(row.id.equals(selected))p=row;if(p==null)throw new IOException("NO_PROFILE");
@@ -545,12 +535,12 @@ public final class EngineService extends VpnService {
   main.postDelayed(()->{if(tasks.requiresReset(j)){XenetTileService.saveState(this,"idle","");java.lang.Process p=tunnelProcess;if(p!=null)p.destroy();try{if(tun!=null)tun.close();}catch(Exception ignored){}stopForeground(true);android.os.Process.killProcess(android.os.Process.myPid());}},3000);
  }
  private void stopNativeOnly(){
-  okhttp3.Call previous=exitCall;exitCall=null;if(previous!=null)previous.cancel();
+  exitProbe.cancel();
   exitCountry="";
   if(usingHev){TProxyService.stop();usingHev=false;}
   java.lang.Process p=tunnelProcess;tunnelProcess=null;if(p!=null){p.destroy();try{if(Build.VERSION.SDK_INT>=26)p.waitFor(250,TimeUnit.MILLISECONDS);else Thread.sleep(80);}catch(Exception ignored){}}stopCore();stopProbeCores();}
  private void cleanup(){
-  okhttp3.Call previous=sourceCall;sourceCall=null;if(previous!=null)previous.cancel();
+  originProbe.cancel();
   sourceCountry="";
   pendingComparison.set(null);reconnectGate.clear();if(watcher!=null)try{((ConnectivityManager)getSystemService(CONNECTIVITY_SERVICE)).unregisterNetworkCallback(watcher);}catch(Exception ignored){}watcher=null;stopNativeOnly();try{if(tun!=null)tun.close();}catch(Exception ignored){}tun=null;activeProfileId="";activeProfileName="";}
  private void pause(Tasks.Job job,int ms)throws InterruptedException{long end=SystemClock.elapsedRealtime()+ms;while(SystemClock.elapsedRealtime()<end){job.check();Thread.sleep(Math.min(100,Math.max(1,end-SystemClock.elapsedRealtime())));}job.check();}

@@ -578,7 +578,9 @@ func (a *App) launch(p model.Profile, opts model.ConnectionOptions, health *reco
 	// TUN changes kernel routes. Finish the direct probe before installing it.
 	// Proxy mode leaves direct sockets alone, so startup can run concurrently.
 	if enableTUN {
-		a.locateSource(context.Background())
+		ctx, cancel := context.WithTimeout(context.Background(), 1500*time.Millisecond)
+		a.locateSource(ctx)
+		cancel()
 	} else {
 		ctx, cancel := context.WithCancel(context.Background())
 		a.mu.Lock()
@@ -709,6 +711,12 @@ func (a *App) scopedProfiles(scope string) ([]model.Profile, model.ConnectionOpt
 	d := a.store.Load()
 	var target []model.Profile
 	for _, p := range d.Profiles {
+		if strings.HasPrefix(scope, "profile:") {
+			if scope == "profile:"+p.ID {
+				return []model.Profile{p}, d.Options
+			}
+			continue
+		}
 		if scope == "" || p.Group == scope || (scope == "manual" && p.Group == "") {
 			target = append(target, p)
 		}
@@ -843,7 +851,7 @@ func (a *App) StartRealTest(scope string) error {
 	return nil
 }
 
-const DesktopVersion = "1.7.9"
+const DesktopVersion = "1.8.0"
 
 // RunSpeedTest runs the dedicated Cloudflare Speed Test (Direct + VPN if connected).
 func (a *App) RunSpeedTest() model.SpeedReport {
@@ -914,7 +922,7 @@ func (a *App) autoSubLoop() {
 	}
 }
 
-// An unavailable source is shown as unknown. Discard replies from a previous connection.
+// Discard replies from a previous connection.
 func (a *App) locateSource(ctx context.Context) {
 	source := nettest.Country(ctx, 0)
 	a.mu.Lock()

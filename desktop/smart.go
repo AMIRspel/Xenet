@@ -51,7 +51,10 @@ func (a *App) SmartConnect(scope, mode string) error {
 	go func() {
 		defer cancel()
 		if port == 0 {
-			a.locateSource(ctx)
+			// Leave time for the server comparison even on a slow network.
+			origin, stop := context.WithTimeout(ctx, 1500*time.Millisecond)
+			a.locateSource(origin)
+			stop()
 		}
 		a.selectTunnel(ctx, cancel, profiles, opts, mode, id, port)
 	}()

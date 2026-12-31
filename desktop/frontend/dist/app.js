@@ -12,7 +12,6 @@
 
   const ICONS = {
     more: '<svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="12" cy="5" r="1.7"/><circle cx="12" cy="12" r="1.7"/><circle cx="12" cy="19" r="1.7"/></svg>',
-    chain: '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7L12 5M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7L12 19"/></svg>',
     chev: '<svg class="group-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>',
     bolt: '<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>',
     refresh: '<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>',
@@ -20,7 +19,6 @@
     trash: '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/></svg>',
     edit: '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>',
     copy: '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>',
-    server: '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="6" rx="2"/><rect x="3" y="14" width="18" height="6" rx="2"/></svg>',
   };
 
   const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)');
@@ -383,8 +381,8 @@
       head.setAttribute('aria-expanded', String(!isCollapsed));
       head.className = 'group-head';
       const upd = updatingGroupId === sec.id ? 'Updating servers…' : `${sec.items.length} server${sec.items.length === 1 ? '' : 's'}`;
-      head.title = isCollapsed ? "Show servers" : "Hide servers";
-      head.innerHTML = `${sec.group ? ICONS.chain : ICONS.server}<div class="group-meta"><div class="group-title">${esc(sec.name)}</div><div class="group-sub">${upd}</div></div>`;
+      head.title = sec.name + (isCollapsed ? ' · Show servers' : ' · Hide servers');
+      head.innerHTML = `<div class="group-meta"><div class="group-title">${esc(sec.name)}</div><div class="group-sub">${upd}</div></div>`;
       const toggleCollapse = () => {
         if (collapsed.has(sec.id)) collapsed.delete(sec.id); else collapsed.add(sec.id);
         render();
@@ -455,10 +453,8 @@
         $('dlg-smart').showModal();
       });
       smart.disabled = busy && snap.state !== 'connected';
-      addAction('Speed Test', ICONS.speed, 'Speed Test', () => {
-        testScope = sec.id;
-        $('dlg-test').showModal();
-      });
+      const speed = addAction('Speed Test', ICONS.speed, 'Speed Test', () => openTests(sec.id));
+      speed.disabled = busy && snap.state !== 'connected';
       if (sec.group) {
         const refresh = addAction('Update', ICONS.refresh, 'Update subscription', async () => {
           try {
@@ -484,19 +480,33 @@
           row.className = 'server-row' + (sel ? ' selected' : '');
           const q = qualityLabel(results[p.id]);
           const measurement = results[p.id];
-          const ping = measurement && !measurement.error && measurement.ping > 0 ? measurement.ping : '—';
-          const speed = measurement?.mbps > 0 ? measurement.mbps.toFixed(1) : '—';
-          const qHtml = `<span class="measurements" title="${q ? esc(q.text) : 'Not tested'}">
-            <span>${ping} ms <svg viewBox="0 0 18 16"><path d="M1 8h4l3-6 3 12 3-6h3"/></svg></span>
-            <span>${speed} Mbps <svg viewBox="0 0 18 16"><path d="M9 1v10m-4-4 4 4 4-4M3 14h12"/></svg></span>
-          </span>`;
+          const details = [];
+          if (measurement?.ping > 0 && !measurement.error) {
+            details.push(`<span>${Number(measurement.ping)} ms <svg viewBox="0 0 18 16"><path d="M1 8h4l3-6 3 12 3-6h3"/></svg></span>`);
+          }
+          if (measurement?.mbps > 0) {
+            details.push(`<span>${Number(measurement.mbps).toFixed(1)} Mbps <svg viewBox="0 0 18 16"><path d="M9 1v10m-4-4 4 4 4-4M3 14h12"/></svg></span>`);
+          }
+          const qHtml = details.length
+            ? `<span class="measurements" title="${q ? esc(q.text) : ''}">${details.join('')}</span>`
+            : `<button type="button" class="profile-test" ${busy && snap.state !== "connected" ? 'disabled' : ''}>${ICONS.speed}${measurement?.error ? 'Retry' : 'Test'}</button>`;
           row.innerHTML = `
             <button type="button" class="server-info" aria-pressed="${sel}">
-              <div class="server-name">${esc(p.name)}</div>
+              <div class="server-name">${esc(p.name?.trim() || p.host || p.protocol.toUpperCase())}</div>
               <div class="server-meta">${esc(p.protocol.toUpperCase())}</div>
             </button>
             ${qHtml}
           `;
+          const test = row.querySelector('.profile-test');
+          if (test) {
+            test.title = q?.text || 'Test this server';
+            test.setAttribute('aria-label', test.textContent + ' ' + p.name);
+            test.dataset.focusKey = 'test-' + p.id;
+            test.addEventListener('click', event => {
+              event.stopPropagation();
+              openTests('profile:' + p.id);
+            });
+          }
           row.querySelector('.server-info').title = [p.host, p.port].filter(Boolean).join(':');
           row.querySelector('.server-info').dataset.focusKey = 'profile-' + p.id;
           row.addEventListener('click', () => callSafe(() => api().SelectProfile(p.id)));
@@ -884,6 +894,14 @@
       $('dlg-smart').close();
       callSafe(() => api().SmartConnect(smartScope, mode));
     });
+  }
+  function openTests(scope) {
+    testScope = scope;
+    const single = scope.startsWith('profile:');
+    $('dlg-test-title').textContent = single ? 'Test server' : 'Connection tests';
+    $('btn-run-ping').textContent = single ? 'Real Ping' : 'Real Ping (5× parallel)';
+    $('test-warning').hidden = snap.state !== 'connected';
+    $('dlg-test').showModal();
   }
   $('btn-run-ping').addEventListener('click', () => { $('dlg-test').close(); callSafe(() => api().StartPing(testScope)); });
   $('btn-run-real').addEventListener('click', () => { $('dlg-test').close(); callSafe(() => api().StartRealTest(testScope)); });
