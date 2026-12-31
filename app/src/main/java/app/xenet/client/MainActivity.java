@@ -3,14 +3,14 @@ import android.Manifest;import android.app.*;import android.os.*;import android.
 /** English-only native UI. No network or disk waits on the UI thread. */
 public final class MainActivity extends Activity {
  private final ExecutorService io=Executors.newSingleThreadExecutor();private final Handler main=new Handler(Looper.getMainLooper());
- private final Map<String,Typeface> fonts=new HashMap<>();private final Set<String> collapsed=new HashSet<>();private final Map<String,JSONObject> results=new HashMap<>();private final List<Row> rows=new ArrayList<>();private List<Profile> profiles=new ArrayList<>();private JSONObject data;
+ private final Map<String,Typeface> fonts=new HashMap<>();private final Map<String,JSONObject> results=new HashMap<>();private final List<Row> rows=new ArrayList<>();private List<Profile> profiles=new ArrayList<>();private JSONObject data;
  private int scrollState;private boolean pendingRebuild;private LinearLayout root;private InlineNotice homeNotice,sheetNotice;private Dialog currentSheet;private ScrollView sheetScroll;private ListView list;private TextView status,helper,activeLabel;private Power power;private Adapter adapter;private View sectionBlock;private int ink,paper,card,muted,line;private boolean dark,bound,working;private String state="idle",kind="",lastError="",pendingProfile="",pendingSmartScope="",pendingApplyProfile="",updating="",activeName="";private int done,total,subscriptionProxyPort;private Messenger remote;private Runnable afterPermission;
  private final RouteMap.Timeline routeTimeline=new RouteMap.Timeline();
  private String activeId="",sourceCountry="",exitCountry="";
  private final Messenger receiver=new Messenger(new Handler(Looper.getMainLooper(),m->{if(m.what==EngineService.STATE){Bundle b=m.getData();state=b.getString("state","idle");activeName=b.getString("activeProfileName","");activeId=b.getString("activeProfileId","");sourceCountry=b.getString("sourceCountry","");exitCountry=b.getString("exitCountry","");if(data!=null&&!activeId.isEmpty()&&EngineService.VPN.equals(b.getString("kind",""))){try{data.put("selected",activeId);}catch(Exception ignored){}}String next=b.getString("kind","");if(!next.isEmpty())kind=next;done=b.getInt("done");total=b.getInt("total");subscriptionProxyPort=b.getInt("subscriptionProxyPort");checkEntryUpdate();String e=b.getString("error","");lastError=e.equals("CANCELLED")||e.equals("BUSY")||EngineService.DIAG.equals(kind)?"":e;try{JSONArray a=new JSONArray(b.getString("results","[]"));for(int i=0;i<a.length();i++){JSONObject r=a.getJSONObject(i);results.put(r.getString("id"),r);}}catch(Exception ignored){}if(state.equals("idle")&&!pendingApplyProfile.isEmpty()){String reconnectId=pendingApplyProfile;pendingApplyProfile="";command(EngineService.VPN,reconnectId,"");}updateStatus();rebuild(true);}return true;}));
  private final SubscriptionJob.Listener subscriptionListener=this::subscriptionChanged;
  private final ServiceConnection connection=new ServiceConnection(){public void onServiceConnected(ComponentName n,IBinder b){remote=new Messenger(b);try{Message m=Message.obtain(null,EngineService.REGISTER);m.replyTo=receiver;remote.send(m);}catch(Exception ignored){}}public void onServiceDisconnected(ComponentName n){remote=null;state="idle";lastError="ENGINE_RESET";updateStatus();}};
- @Override public void onCreate(Bundle saved){super.onCreate(saved);dark=getSharedPreferences("xenet-ui",0).getBoolean("dark",false);collapsed.addAll(getPreferences(0).getStringSet("collapsed",new HashSet<>()));if(saved!=null){pendingProfile=saved.getString("profile","");pageId=saved.getString("serverPage");pendingSmartScope=saved.getString("smartScope","");}layout();load();}
+ @Override public void onCreate(Bundle saved){super.onCreate(saved);dark=getSharedPreferences("xenet-ui",0).getBoolean("dark",false);if(saved!=null){pendingProfile=saved.getString("profile","");pageId=saved.getString("serverPage");pendingSmartScope=saved.getString("smartScope","");}layout();load();}
  @Override protected void onStart(){super.onStart();checkOnEntry=true;SubscriptionJob.attach(subscriptionListener);if(power!=null)power.setActive(true);bound=bindService(new Intent(this,EngineService.class).setAction(EngineService.CONTROL),connection,BIND_AUTO_CREATE);}
  @Override protected void onResume(){super.onResume();checkAutoUpdateSubscriptions();}
  @Override protected void onStop(){checkOnEntry=false;SubscriptionJob.detach(subscriptionListener);if(power!=null)power.setActive(false);if(bound){try{if(remote!=null){Message unregister=Message.obtain(null,EngineService.UNREGISTER);unregister.replyTo=receiver;remote.send(unregister);}unbindService(connection);}catch(Exception ignored){}bound=false;}super.onStop();}
@@ -76,6 +76,7 @@ public final class MainActivity extends Activity {
  private void showError(Exception e){String code=Net.error(e);main.post(()->{if(isDestroyed())return;working=false;updating="";rebuild(true);sheet("Couldn't complete this action",(b,d)->{add(b,text(message(code),16,false,muted),-1,-2,0);gap(b,12);add(b,text("Error code: "+code,14,false,muted),-1,-2,0);gap(b,20);add(b,button("Close",0,true,d::dismiss),-1,-2,0);});});}
  private static final class Row {final Profile p;final JSONObject group;final String id,title;final int count;Row(String id,String title,Profile p,JSONObject g,int count){this.id=id;this.title=title;this.p=p;group=g;this.count=count;}String key(){return p!=null?"p:"+p.id:"g:"+id;}}
  private String pageId;
+ private boolean pageCollapsed;
  private int pageIndex,pageCount;
  private TextView pageNumber;
  private LinearLayout pageDots;
@@ -108,7 +109,7 @@ public final class MainActivity extends Activity {
   pageDots.setPadding(0,dp(14),0,dp(8));
   int count=Math.min(7,pageCount);
   int active=pageIndex-Math.max(0,Math.min(pageIndex-3,pageCount-count));
-  if(pageDots.getChildCount()==count&&pageDots.getTag()!=null&&pageDots.getTag().equals(active))return;
+  if(pageDots.getChildCount()==Math.max(0,2*count-1)&&pageDots.getTag()!=null&&pageDots.getTag().equals(active))return;
   pageDots.setTag(active);
   pageDots.removeAllViews();
   for(int i=0;i<count;i++){
@@ -125,6 +126,7 @@ public final class MainActivity extends Activity {
   int top=heroVisible?list.getChildAt(0).getTop():0;
   pageIndex=target;
   pageId="";
+  pageCollapsed=false;
   rebuild(false);
   list.setSelectionFromTop(heroVisible?0:1,top);
   if(power.motion()){
@@ -200,7 +202,7 @@ public final class MainActivity extends Activity {
   pageCount=pages.size();
   sectionBlock.setVisibility(pageCount==0?View.GONE:View.VISIBLE);
   if(pages.isEmpty()){
-   if(data!=null)pageId=null;
+   if(data!=null){pageId=null;pageCollapsed=false;}
    pageIndex=0;
    rows.add(new Row("empty","Your first connection",null,null,0));
   }else{
@@ -208,13 +210,16 @@ public final class MainActivity extends Activity {
    pageIndex=Math.min(pageIndex,pageCount-1);
    for(int i=0;i<pageCount;i++)if(pages.get(i).id.equals(target)){pageIndex=i;break;}
    Row page=pages.get(pageIndex);
-   if(pageId!=null&&!pageId.isEmpty()&&!pageId.equals(page.id))index=y=0;
+   if(pageId!=null&&!pageId.isEmpty()&&!pageId.equals(page.id)){
+    index=y=0;
+    pageCollapsed=false;
+   }
    pageId=page.id;
    append(page.id,page.title,page.group==null?manual:byGroup.getOrDefault(page.id,Collections.emptyList()),page.group);
   }
   updatePager();
   adapter.notifyDataSetChanged();if(preserve){int position=index;if(!anchor.isEmpty())for(int i=0;i<rows.size();i++)if(rows.get(i).key().equals(anchor)){position=i+1;break;}list.setSelectionFromTop(Math.min(position,rows.size()),y);}}
- private void append(String id,String title,List<Profile> found,JSONObject group){rows.add(new Row(id,title,null,group,found.size()));if(!collapsed.contains(id))for(Profile p:SpeedRanker.sort(found,results))rows.add(new Row(id,p.name,p,group,0));}
+ private void append(String id,String title,List<Profile> found,JSONObject group){rows.add(new Row(id,title,null,group,found.size()));if(!pageCollapsed)for(Profile p:SpeedRanker.sort(found,results))rows.add(new Row(id,p.name,p,group,0));}
  private TextView groupButton(LinearLayout bar,String label,int iconId,float weight,Runnable run){
   int size=getResources().getConfiguration().screenWidthDp<380?10:11;
   TextView button=text(label,size,false,Color.WHITE);
@@ -293,11 +298,21 @@ public final class MainActivity extends Activity {
     gap(labels,4);
     add(labels,h.sub,-1,-2,0);
     add(h.body,labels,0,-2,1);
-    if(header)add(h.body,new Space(MainActivity.this),0,1,1);
+    if(header){
+     h.toggle=icon(R.drawable.ic_right,Color.WHITE);
+     h.toggle.setPadding(dp(12),dp(12),dp(12),dp(12));
+     tap(h.toggle,22,()->{pageCollapsed=!pageCollapsed;rebuild(true);});
+     h.toggle.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_YES);
+     add(h.body,h.toggle,48,48,0);
+    }
     else add(h.body,new Space(MainActivity.this),8,1,0);
     add(info,h.body,-1,-2,0);
     if(header){
-     h.body.setOnClickListener(v->{Row cur=h.boundRow;if(cur==null)return;if(cur.id.equals("empty"))addMenu();else{if(!collapsed.add(cur.id))collapsed.remove(cur.id);getPreferences(0).edit().putStringSet("collapsed",new HashSet<>(collapsed)).apply();rebuild(true);}});
+     h.body.setOnClickListener(v->{
+      if(h.boundRow==null)return;
+      if(h.boundRow.id.equals("empty"))addMenu();
+      else if(pageCollapsed)h.toggle.performClick();
+     });
      h.quotaBox=col();
      h.quotaBox.setPadding(dp(16),dp(4),dp(4),dp(6));
      h.quotaLabel=text("",getResources().getConfiguration().screenWidthDp<360?12:14,false,0xffd5d5d5);
@@ -392,7 +407,12 @@ public final class MainActivity extends Activity {
     String usage=meta.formatUsage().replace(".0 GB"," GB").replace(".0 MB"," MB");
     String expiry=meta.formatExpiry(System.currentTimeMillis());
     h.sub.setText(empty?"Add a config or subscription to get started.":count+(expiry.isEmpty()?"":" · "+expiry));
-    h.body.setContentDescription(empty?r.title:r.title+", "+h.sub.getText()+", "+getString(collapsed.contains(r.id)?R.string.show_servers:R.string.hide_servers));
+    if(pageCollapsed)h.sub.setText(count+" · "+getString(R.string.show_servers));
+    h.body.setClickable(empty||pageCollapsed);
+    h.body.setContentDescription(empty?r.title:r.title+", "+h.sub.getText());
+    h.toggle.setVisibility(empty?View.GONE:View.VISIBLE);
+    h.toggle.setRotation(pageCollapsed?90f:-90f);
+    h.toggle.setContentDescription(getString(pageCollapsed?R.string.show_servers:R.string.hide_servers));
     h.quotaBox.setVisibility(usage.isEmpty()?View.GONE:View.VISIBLE);
     if(!usage.isEmpty()){
      int separator=usage.indexOf(" / ");
@@ -438,6 +458,7 @@ public final class MainActivity extends Activity {
  }
  private static final class Holder {
   Row boundRow;
+  ImageView toggle;
   Drawable plainBg,selectedBg;
   LinearLayout outer,body,quotaBox,track;
   TextView title,sub,latency,quotaLabel,route,speed,smart;
@@ -769,7 +790,7 @@ public final class MainActivity extends Activity {
    add(b,button("Real Test",R.drawable.ic_speed,true,()->{d.dismiss();beginTest(EngineService.REAL,scope);}),-1,-2,0);
   });
  }
- private void beginTest(String type,String scope){if(!canEdit())return;int n=0;for(Profile p:profiles)if(p.inScope(scope))n++;if(n==0){notice("Add a server first.");return;}Runnable run=()->{for(Profile p:profiles)if(p.inScope(scope)){collapsed.remove(p.group.isEmpty()?"manual":p.group);results.remove(p.id);}rebuild(true);permission(()->command(type,"",scope));};if(type.equals(EngineService.REAL))confirm("Start Real Test?",(n==1?"Tests this server. ":"Tests all "+n+" servers in this group, one at a time. ")+"Each server runs a real proxy ping followed by up to 2 MiB (or 4 seconds) of download sampling. Results are saved until you re-test or update the subscription. Disconnect other VPNs first. Tap the main button to stop.","Start test",run);else run.run();}
+ private void beginTest(String type,String scope){if(!canEdit())return;int n=0;for(Profile p:profiles)if(p.inScope(scope))n++;if(n==0){notice("Add a server first.");return;}Runnable run=()->{pageCollapsed=false;for(Profile p:profiles)if(p.inScope(scope)){results.remove(p.id);}rebuild(true);permission(()->command(type,"",scope));};if(type.equals(EngineService.REAL))confirm("Start Real Test?",(n==1?"Tests this server. ":"Tests all "+n+" servers in this group, one at a time. ")+"Each server runs a real proxy ping followed by up to 2 MiB (or 4 seconds) of download sampling. Results are saved until you re-test or update the subscription. Disconnect other VPNs first. Tap the main button to stop.","Start test",run);else run.run();}
  private String appVersion(){try{return getPackageManager().getPackageInfo(getPackageName(),0).versionName;}catch(Exception e){return "unknown";}}
  private TextView updateBadge;
  private String availableVersion="";

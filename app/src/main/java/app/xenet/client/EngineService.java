@@ -256,9 +256,15 @@ public final class EngineService extends VpnService {
    boolean offline=offlineTicks>=4;
    boolean failed=!(usingHev?TProxyService.running():tunnelProcess!=null&&alive(tunnelProcess))||core==null||!core.getIsRunning()||(sshTunnel!=null&&!sshTunnel.isConnected());
    long now=SystemClock.elapsedRealtime();
-   boolean changed=networkVersion!=seen&&RetryPolicy.settled(now,lastNetworkChange);
-   if(manual||offline||changed)conservativeMtu=false;
-   if(options.reconnect&&!offline&&!changed&&!failed&&!manual){
+   long version=networkVersion;
+   boolean changed=version!=seen&&RetryPolicy.settled(now,lastNetworkChange);
+   if(manual||offline)conservativeMtu=false;
+   if(options.reconnect&&offlineTicks==0&&!failed&&!manual){
+    // A second transport becoming available does not imply the current tunnel broke.
+    if(changed){
+     seen=version;
+     health.networkChanged(now);
+    }
     failed=health.check(now,closer,vpnHttp,options.pingUrl);
     if(failed&&options.autoMtu)conservativeMtu=true;
    }
@@ -288,7 +294,7 @@ public final class EngineService extends VpnService {
     seen=networkVersion;stable=SystemClock.elapsedRealtime();health.reset(stable);state="connected";locate(vpnHttp);publish();
     continue;
    }
-   if(manual||failed||(options.reconnect&&changed)){
+   if(manual||failed){
     if(!options.reconnect&&!manual)throw new IOException("TUN_EXIT");
     state="reconnecting";publish();
     if(manual||now-stable>60000)attempts=0;
@@ -298,7 +304,7 @@ public final class EngineService extends VpnService {
      if(!physicalNetwork()){stopNativeOnly();state="waiting_network";publish();while(!physicalNetwork()){pause(job,800);}pause(job,1500);state="reconnecting";publish();attempts=0;}
      int delay=RetryPolicy.delayMillis(++attempts,options.retryCount,options.retryDelay);
      if(delay<0)throw new IOException("RECONNECT_FAILED");
-     if(!(manual&&attempts==1)&&attempts>1)pause(job,delay);
+     if(attempts>1)pause(job,delay);
      job.check();
      try{reconnectNative(job,p);restored=true;}
      catch(InterruptedException stop){throw stop;}

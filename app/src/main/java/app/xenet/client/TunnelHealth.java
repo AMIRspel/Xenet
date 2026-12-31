@@ -19,10 +19,19 @@ final class TunnelHealth {
  }
 
  void reset(long now){
+  schedule(now+25000);
+ }
+
+ void networkChanged(long now){
+  // Ignore any result from the old path and verify the new one immediately.
+  schedule(now);
+ }
+
+ private void schedule(long when){
   if(pending!=null)pending.cancel(true);
   pending=null;
   misses=0;
-  next=now+25000;
+  next=when;
  }
 
  boolean check(long now,ExecutorService pool,int port,String key)throws Exception{

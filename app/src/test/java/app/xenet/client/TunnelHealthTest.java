@@ -1,10 +1,29 @@
 package app.xenet.client;
 
 import org.junit.Test;
+import java.util.concurrent.*;
 import org.json.*;
 import static org.junit.Assert.*;
 
 public class TunnelHealthTest {
+ @Test public void handoffDiscardsOldFailuresAndProbesImmediately()throws Exception{
+  TunnelHealth h=new TunnelHealth();
+  h.reset(0);
+  assertFalse(h.sample(false));
+  assertFalse(h.sample(false));
+  // Capture the probe without opening a socket.
+  ThreadPoolExecutor pool=new ThreadPoolExecutor(1,1,0,TimeUnit.SECONDS,new LinkedBlockingQueue<>()){
+   @Override public void execute(Runnable task){getQueue().add(task);}
+  };
+  try{
+   assertFalse(h.check(2000,pool,0,""));
+   assertTrue(pool.getQueue().isEmpty());
+   h.networkChanged(2000);
+   assertFalse(h.sample(false));
+   assertFalse(h.check(2000,pool,0,""));
+   assertEquals(1,pool.getQueue().size());
+  }finally{pool.shutdownNow();}
+ }
  @Test public void stableRecoveryWithoutRestartLoops(){
   TunnelHealth h=new TunnelHealth();
   assertFalse(h.sample(false));

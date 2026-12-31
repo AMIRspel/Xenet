@@ -446,15 +446,20 @@ dialog::backdrop { background: rgba(0, 0, 0, .54); backdrop-filter: blur(5px); o
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }
 }
-.group-head, .server-info, .empty-card {
+.group-toggle, .server-info, .empty-card {
   color: inherit;
   font: inherit;
   text-align: left;
   cursor: pointer;
 }
-.group-head, .server-info { background: transparent; border: 0; }
+.group-toggle, .server-info { background: transparent; border: 0; }
 .group-head, .empty-card { width: 100%; }
-.group-head:focus-visible { outline-offset: -4px; border-radius: 16px; }
+.group-toggle { margin-left: auto; margin-right: 8px; width: 44px; height: 44px; display: grid; place-items: center; border-radius: 50%; }
+.group-toggle:hover { background: #ffffff24; }
+.group-toggle:focus-visible { outline-offset: -4px; }
+.group-toggle .group-chev { color: white; transform: rotate(90deg); }
+.group-card.open .group-toggle .group-chev { transform: rotate(-90deg); }
+.group-card:not(.open) .group-meta { cursor: pointer; }
 .server-meta { overflow-wrap: anywhere; }
 .group-title { text-align: left; unicode-bidi: plaintext; }
 .server-name { direction: ltr; text-align: left; }

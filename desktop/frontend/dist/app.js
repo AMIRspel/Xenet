@@ -3,7 +3,7 @@
   const $ = (id) => document.getElementById(id);
 
   let snap = null;
-  let collapsed = new Set();
+  let collapsedPage = null;
   let testScope = '';
   let lastSpeedReport = null;
   let toastTimer = null;
@@ -241,6 +241,7 @@
     const found = sections.findIndex(section => section.id === pageId);
     pageIndex = found >= 0 ? found : Math.max(0, Math.min(pageIndex, pageCount - 1));
     pageId = sections[pageIndex]?.id ?? null;
+    if (collapsedPage !== pageId) collapsedPage = null;
     if (pageCount < 2) return;
     $('prev-page').disabled = pageIndex === 0;
     $('next-page').disabled = pageIndex === pageCount - 1;
@@ -356,22 +357,27 @@
     {
       const sec = sections[pageIndex];
       if (sec.group) sec.items = profiles.filter(p => p.group === sec.id);
-      const isCollapsed = collapsed.has(sec.id);
+      const isCollapsed = collapsedPage === sec.id;
       const card = document.createElement('div');
       card.className = 'group-card' + (isCollapsed ? '' : ' open');
 
-      const head = document.createElement('button');
-      head.dataset.focusKey = 'group-' + sec.id;
-      head.setAttribute('aria-expanded', String(!isCollapsed));
+      const head = document.createElement('div');
       head.className = 'group-head';
       const upd = updatingGroupId === sec.id ? 'Updating servers…' : `${sec.items.length} server${sec.items.length === 1 ? '' : 's'}`;
-      head.title = sec.name + (isCollapsed ? ' · Show servers' : ' · Hide servers');
-      head.innerHTML = `<div class="group-meta"><div class="group-title">${esc(sec.name)}</div><div class="group-sub">${upd}</div></div>`;
-      const toggleCollapse = () => {
-        if (collapsed.has(sec.id)) collapsed.delete(sec.id); else collapsed.add(sec.id);
+      head.innerHTML = `<div class="group-meta"><div class="group-title">${esc(sec.name)}</div><div class="group-sub">${upd}${isCollapsed ? ' · Show servers' : ''}</div></div>`;
+      const toggle = document.createElement('button');
+      toggle.className = 'group-toggle';
+      toggle.dataset.focusKey = 'group-' + sec.id;
+      toggle.setAttribute('aria-expanded', String(!isCollapsed));
+      toggle.title = sec.name + (isCollapsed ? ' · Show servers' : ' · Hide servers');
+      toggle.setAttribute('aria-label', toggle.title);
+      toggle.innerHTML = ICONS.chev;
+      toggle.addEventListener('click', () => {
+        collapsedPage = isCollapsed ? null : sec.id;
         render();
-      };
-      head.addEventListener('click', toggleCollapse);
+      });
+      if (isCollapsed) head.querySelector('.group-meta').onclick = () => toggle.click();
+      head.appendChild(toggle);
       const subscription = document.createElement('div');
       subscription.className = 'subscription';
       subscription.appendChild(head);
