@@ -15,8 +15,8 @@
     chev: '<svg class="group-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>',
     bolt: '<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>',
     refresh: '<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>',
-    speed: '<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M12 14l4-4"/><path d="M3.34 19a10 10 0 1 1 17.32 0"/></svg>',
-    trash: '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/></svg>',
+    speed: '<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M12 14l4-4M3.3 14h2M5.5 8.5l1.4 1.4M12 5.2v2M18.5 8.5l-1.4 1.4M18.7 14h2"/><path d="M3.34 19a10 10 0 1 1 17.32 0"/></svg>',
+    trash: '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2M10 11v6M14 11v6"/></svg>',
     edit: '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>',
     copy: '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>',
   };
@@ -373,10 +373,7 @@
       head.addEventListener('click', toggleCollapse);
       const subscription = document.createElement('div');
       subscription.className = 'subscription';
-      const top = document.createElement('div');
-      top.className = 'subscription-top';
-      top.appendChild(head);
-      subscription.appendChild(top);
+      subscription.appendChild(head);
       card.appendChild(subscription);
 
       if (sec.group && (sec.group.upload || sec.group.download || sec.group.total || sec.group.expire)) {
@@ -397,7 +394,10 @@
         if (totalB > 0 || used > 0) {
           const label = document.createElement('div');
           label.className = 'quota-text';
-          label.textContent = totalB > 0 ? fmtBytes(used) + ' / ' + fmtBytes(totalB) : fmtBytes(used) + ' used';
+          const usedText = document.createElement('strong');
+          const usageText = bytes => fmtBytes(bytes).replace(/\.0 (GB|MB)$/, ' $1');
+          usedText.textContent = usageText(used);
+          label.append(usedText, totalB > 0 ? ' / ' + usageText(totalB) : ' used');
           qb.appendChild(label);
           if (ratio >= 0) {
             const track = document.createElement('div');
@@ -413,7 +413,7 @@
       }
 
       const active = connected && sec.items.some(p => p.id === snap.activeId);
-      routeGlobe(subscription, active && (connectedAt || snap.activeId), active && snap.sourceCountry, active && snap.exitCountry);
+      routeMap(subscription, active && (connectedAt || snap.activeId), active && snap.sourceCountry, active && snap.exitCountry);
       const actions = document.createElement('div');
       actions.className = 'subscription-actions';
       subscription.appendChild(actions);

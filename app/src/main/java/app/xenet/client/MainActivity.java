@@ -5,7 +5,7 @@ public final class MainActivity extends Activity {
  private final ExecutorService io=Executors.newSingleThreadExecutor();private final Handler main=new Handler(Looper.getMainLooper());
  private final Map<String,Typeface> fonts=new HashMap<>();private final Set<String> collapsed=new HashSet<>();private final Map<String,JSONObject> results=new HashMap<>();private final List<Row> rows=new ArrayList<>();private List<Profile> profiles=new ArrayList<>();private JSONObject data;
  private int scrollState;private boolean pendingRebuild;private LinearLayout root;private InlineNotice homeNotice,sheetNotice;private Dialog currentSheet;private ScrollView sheetScroll;private ListView list;private TextView status,helper,activeLabel;private Power power;private Adapter adapter;private View sectionBlock;private int ink,paper,card,muted,line;private boolean dark,bound,working;private String state="idle",kind="",lastError="",pendingProfile="",pendingSmartScope="",pendingApplyProfile="",updating="",activeName="";private int done,total,subscriptionProxyPort;private Messenger remote;private Runnable afterPermission;
- private final RouteGlobe.Timeline routeTimeline=new RouteGlobe.Timeline();
+ private final RouteMap.Timeline routeTimeline=new RouteMap.Timeline();
  private String activeId="",sourceCountry="",exitCountry="";
  private final Messenger receiver=new Messenger(new Handler(Looper.getMainLooper(),m->{if(m.what==EngineService.STATE){Bundle b=m.getData();state=b.getString("state","idle");activeName=b.getString("activeProfileName","");activeId=b.getString("activeProfileId","");sourceCountry=b.getString("sourceCountry","");exitCountry=b.getString("exitCountry","");if(data!=null&&!activeId.isEmpty()&&EngineService.VPN.equals(b.getString("kind",""))){try{data.put("selected",activeId);}catch(Exception ignored){}}String next=b.getString("kind","");if(!next.isEmpty())kind=next;done=b.getInt("done");total=b.getInt("total");subscriptionProxyPort=b.getInt("subscriptionProxyPort");checkEntryUpdate();String e=b.getString("error","");lastError=e.equals("CANCELLED")||e.equals("BUSY")||EngineService.DIAG.equals(kind)?"":e;try{JSONArray a=new JSONArray(b.getString("results","[]"));for(int i=0;i<a.length();i++){JSONObject r=a.getJSONObject(i);results.put(r.getString("id"),r);}}catch(Exception ignored){}if(state.equals("idle")&&!pendingApplyProfile.isEmpty()){String reconnectId=pendingApplyProfile;pendingApplyProfile="";command(EngineService.VPN,reconnectId,"");}updateStatus();rebuild(true);}return true;}));
  private final SubscriptionJob.Listener subscriptionListener=this::subscriptionChanged;
@@ -216,27 +216,20 @@ public final class MainActivity extends Activity {
   adapter.notifyDataSetChanged();if(preserve){int position=index;if(!anchor.isEmpty())for(int i=0;i<rows.size();i++)if(rows.get(i).key().equals(anchor)){position=i+1;break;}list.setSelectionFromTop(Math.min(position,rows.size()),y);}}
  private void append(String id,String title,List<Profile> found,JSONObject group){rows.add(new Row(id,title,null,group,found.size()));if(!collapsed.contains(id))for(Profile p:SpeedRanker.sort(found,results))rows.add(new Row(id,p.name,p,group,0));}
  private TextView groupButton(LinearLayout bar,String label,int iconId,float weight,Runnable run){
-  if(bar.getChildCount()>0){
-   View divider=new View(this);
-   divider.setBackgroundColor(0x20ffffff);
-   add(bar,divider,1,29,0);
-  }
-  int size=getResources().getConfiguration().screenWidthDp<380?11:12;
-  TextView button=text(label,size,true,0xffdedfe1);
+  int size=getResources().getConfiguration().screenWidthDp<380?10:11;
+  TextView button=text(label,size,false,Color.WHITE);
   button.setGravity(Gravity.CENTER);
-  button.setMinimumHeight(dp(60));
+  button.setMinimumHeight(dp(53));
   button.setPadding(dp(1),dp(7),dp(1),dp(7));
   Drawable glyph=getDrawable(iconId).mutate();
   glyph.setTint(Color.WHITE);
-  glyph.setBounds(0,0,dp(20),dp(20));
-  button.setCompoundDrawablePadding(dp(6));
+  glyph.setBounds(0,0,dp(22),dp(22));
+  button.setCompoundDrawablePadding(dp(5));
   button.setCompoundDrawables(null,glyph,null,null);
   button.setContentDescription(label);
   button.setBackground(new RippleDrawable(ColorStateList.valueOf(0x26ffffff),null,shape(Color.WHITE,12)));
   button.setFocusable(true);
   button.setOnClickListener(v->run.run());
-  // MATCH_PARENT in a wrapping horizontal row would let the short
-  // dividers determine the height instead of measuring the captions.
   add(bar,button,0,-2,weight);
   return button;
  }
@@ -264,71 +257,85 @@ public final class MainActivity extends Activity {
     h.outer=col();
     h.outer.setPadding(0,dp(header?0:6),0,dp(header?12:0));
     LinearLayout panel=col();
-    add(h.outer,panel,-1,-2,0);
     h.body=row();
-    h.body.setPadding(dp(header?16:14),dp(header?12:8),dp(4),dp(header?12:8));
-    if(!header)h.body.setMinimumHeight(dp(68));
+    h.body.setPadding(dp(header?16:14),dp(header?21:8),dp(4),dp(header?12:8));
     LinearLayout info=panel;
     if(header){
-     panel.setBackground(outlined(Color.BLACK,0xff303030,20));
-     LinearLayout overview=row();
+     h.actions=row();
+     h.map=new RouteMap(MainActivity.this,h.actions);
+     h.map.setBackground(shape(Color.BLACK,20));
+     h.map.setForeground(outlined(Color.TRANSPARENT,0x55ffffff,20));
+     h.map.addView(panel,new FrameLayout.LayoutParams(-1,-2));
+     add(h.outer,h.map,-1,-2,0);
      info=col();
-     h.globe=new RouteGlobe(MainActivity.this);
-     int globeSize=Math.min(210,Math.round((getResources().getConfiguration().screenWidthDp-40)*.54f));
-     add(overview,info,0,-2,.46f);
-     add(overview,h.globe,0,globeSize,.54f);
-     add(panel,overview,-1,-2,0);
+     int width=getResources().getConfiguration().screenWidthDp-40;
+     info.setMinimumHeight(dp(Math.max(159,Math.min(205,Math.round(width*.465f)))));
+     add(panel,info,-1,-2,0);
      h.body.setBackground(new RippleDrawable(ColorStateList.valueOf(0x18888888),null,shape(Color.WHITE,20)));
+    }else{
+     add(h.outer,panel,-1,-2,0);
+     h.body.setMinimumHeight(dp(68));
     }
     LinearLayout labels=col();
-    h.title=text("",header?17:15,true,header?Color.WHITE:ink);
+    h.title=text("",header?18:15,true,header?Color.WHITE:ink);
+    if(header)h.title.setTypeface(fonts.get("fonts/Manrope-800.ttf"));
     h.title.setTextAlignment(View.TEXT_ALIGNMENT_VIEW_START);
     h.title.setMaxLines(header?2:1);
     h.title.setEllipsize(TextUtils.TruncateAt.END);
-    h.sub=text("",13,false,header?0xffbebebe:muted);
+    h.sub=text("",header?14:13,false,header?0xffbebebe:muted);
     h.sub.setMaxLines(header?3:1);
     add(labels,h.title,-1,-2,0);
     gap(labels,4);
     add(labels,h.sub,-1,-2,0);
     add(h.body,labels,0,-2,1);
-    if(!header)add(h.body,new Space(MainActivity.this),8,1,0);
+    if(header)add(h.body,new Space(MainActivity.this),0,1,1);
+    else add(h.body,new Space(MainActivity.this),8,1,0);
     add(info,h.body,-1,-2,0);
     if(header){
      h.body.setOnClickListener(v->{Row cur=h.boundRow;if(cur==null)return;if(cur.id.equals("empty"))addMenu();else{if(!collapsed.add(cur.id))collapsed.remove(cur.id);getPreferences(0).edit().putStringSet("collapsed",new HashSet<>(collapsed)).apply();rebuild(true);}});
      h.quotaBox=col();
-     h.quotaBox.setPadding(dp(16),dp(2),dp(4),dp(7));
-     h.quotaLabel=text("",13,true,Color.WHITE);
+     h.quotaBox.setPadding(dp(16),dp(4),dp(4),dp(6));
+     h.quotaLabel=text("",getResources().getConfiguration().screenWidthDp<360?12:14,false,0xffd5d5d5);
      add(h.quotaBox,h.quotaLabel,-1,-2,0);
      h.track=row();
      h.track.setBackground(shape(0xff505153,99));
+     h.track.setClipToOutline(true);
      h.fill=new View(MainActivity.this);
      h.fill.setBackground(shape(Color.WHITE,99));
      h.rest=new View(MainActivity.this);
      add(h.track,h.fill,0,6,0);
      add(h.track,h.rest,0,6,1);
      gap(h.quotaBox,7);
-     add(h.quotaBox,h.track,-1,6,0);
-     add(info,h.quotaBox,-1,-2,0);
-     h.route=text("",12,true,0xffafe7cd);
-     h.route.setPadding(dp(16),dp(3),dp(4),dp(12));
+     LinearLayout meter=row();
+     add(meter,h.track,0,6,.68f);
+     add(meter,new Space(MainActivity.this),0,1,.32f);
+     add(h.quotaBox,meter,-1,-2,0);
+     LinearLayout usageRow=row();
+     add(usageRow,h.quotaBox,0,-2,.54f);
+     add(usageRow,new Space(MainActivity.this),0,1,.46f);
+     add(info,usageRow,-1,-2,0);
+     add(info,new Space(MainActivity.this),-1,0,1);
+     h.route=text("",14,true,0xffbef6d8);
+     h.route.setPadding(dp(16),dp(9),dp(4),dp(21));
+     h.route.setShadowLayer(dp(4),0,dp(1),Color.BLACK);
      h.route.setTextDirection(View.TEXT_DIRECTION_LTR);
-     add(info,h.route,-1,-2,0);
-     h.actions=row();
-     h.actions.setBackground(outlined(0x99101113,0x1affffff,15));
-     h.actions.setPadding(dp(3),dp(3),dp(3),dp(3));
-     h.smart=groupButton(h.actions,"Smart Connect",R.drawable.ic_bolt,1.36f,()->smartConnect(h.boundRow.id));
-     h.smart.setTextColor(Color.WHITE);
-     groupButton(h.actions,"Speed Test",R.drawable.ic_speed,1.1f,()->tests(h.boundRow.id));
-     h.refresh=groupButton(h.actions,"Update",R.drawable.ic_refresh,.85f,()->{
+     LinearLayout routeRow=row();
+     add(routeRow,h.route,0,-2,.58f);
+     add(routeRow,new Space(MainActivity.this),0,1,.42f);
+     add(info,routeRow,-1,-2,0);
+     h.actions.setBackgroundColor(0xea080809);
+     h.rule=new View(MainActivity.this);
+     h.rule.setBackgroundColor(0x50ffffff);
+     add(panel,h.rule,-1,1,0);
+     h.smart=groupButton(h.actions,"Smart Connect",R.drawable.ic_auto_connect,1.2f,()->smartConnect(h.boundRow.id));
+     groupButton(h.actions,"Speed Test",R.drawable.ic_speed,1f,()->tests(h.boundRow.id));
+     h.refresh=groupButton(h.actions,"Update",R.drawable.ic_update_sub,1f,()->{
       Row cur=h.boundRow;
       if(cur!=null&&cur.group!=null)refresh(cur.group);
      });
      h.refresh.setContentDescription("Update subscription");
-     h.refreshDivider=h.actions.getChildAt(h.actions.indexOfChild(h.refresh)-1);
-     groupButton(h.actions,"Delete",R.drawable.ic_trash,.85f,()->deleteGroup(h.boundRow));
-     LinearLayout.LayoutParams barParams=new LinearLayout.LayoutParams(-1,-2);
-     barParams.setMargins(dp(10),0,dp(10),dp(10));
-     panel.addView(h.actions,barParams);
+     groupButton(h.actions,"Delete",R.drawable.ic_trash,1f,()->deleteGroup(h.boundRow));
+     add(panel,h.actions,-1,-2,0);
     }else{
      h.plainBg=new RippleDrawable(ColorStateList.valueOf(0x24888888),outlined(card,dark?0xff555555:line,12),shape(Color.WHITE,12));
      h.selectedBg=new RippleDrawable(ColorStateList.valueOf(0x24888888),shape(ink,12),shape(Color.WHITE,12));
@@ -360,7 +367,7 @@ public final class MainActivity extends Activity {
    if(header){
     int refreshVisibility=r.group==null?View.GONE:View.VISIBLE;
     h.refresh.setVisibility(refreshVisibility);
-    h.refreshDivider.setVisibility(refreshVisibility);
+    h.rule.setVisibility(empty?View.GONE:View.VISIBLE);
     h.refresh.setEnabled(!working);
     h.refresh.setAlpha(working?.4f:1f);
     h.actions.setVisibility(empty?View.GONE:View.VISIBLE);
@@ -373,17 +380,23 @@ public final class MainActivity extends Activity {
       break;
      }
     }
-    h.route.setText(h.globe.bind(active,routeTimeline));
+    h.route.setText(h.map.bind(active,routeTimeline));
     h.route.setVisibility(h.route.length()==0?View.GONE:View.VISIBLE);
-    h.globe.setVisibility(empty?View.GONE:View.VISIBLE);
     String count=r.id.equals(updating)?"Updating servers…":r.count+(r.count==1?" server":" servers");
     SubMeta meta=SubMeta.fromGroup(r.group);
-    String usage=meta.formatUsage();
+    String usage=meta.formatUsage().replace(".0 GB"," GB").replace(".0 MB"," MB");
     String expiry=meta.formatExpiry(System.currentTimeMillis());
     h.sub.setText(empty?"Add a config or subscription to get started.":count+(expiry.isEmpty()?"":" · "+expiry));
     h.body.setContentDescription(empty?r.title:r.title+", "+h.sub.getText()+", "+getString(collapsed.contains(r.id)?R.string.show_servers:R.string.hide_servers));
     h.quotaBox.setVisibility(usage.isEmpty()?View.GONE:View.VISIBLE);
-    h.quotaLabel.setText(usage);
+    if(!usage.isEmpty()){
+     int separator=usage.indexOf(" / ");
+     int end=separator<0?usage.length():separator;
+     SpannableString display=new SpannableString(usage);
+     display.setSpan(new android.text.style.StyleSpan(Typeface.BOLD),0,end,Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+     display.setSpan(new android.text.style.ForegroundColorSpan(Color.WHITE),0,end,Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+     h.quotaLabel.setText(display);
+    }
     float ratio=meta.usageRatio();
     h.track.setVisibility(ratio<0?View.GONE:View.VISIBLE);
     ((LinearLayout.LayoutParams)h.fill.getLayoutParams()).weight=Math.max(0,ratio);
@@ -423,10 +436,10 @@ public final class MainActivity extends Activity {
   Drawable plainBg,selectedBg;
   LinearLayout outer,body,quotaBox,track;
   TextView title,sub,latency,quotaLabel,route,speed,smart;
-  RouteGlobe globe;
+  RouteMap map;
   LinearLayout actions;
   TextView refresh;
-  View refreshDivider;
+  View rule;
   FrameLayout more;View fill,rest;
  }
  private String facts(Profile p){
